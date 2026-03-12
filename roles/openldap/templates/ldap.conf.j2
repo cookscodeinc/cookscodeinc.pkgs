@@ -1,3 +1,24 @@
+{#
+# ldap.conf.j2 for jcook3701.pkgs
+#
+# SPDX-FileCopyrightText: Jared Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#}
+
+{%- macro ldap_conf() -%}
 #
 # LDAP Defaults
 #
@@ -14,10 +35,13 @@
 
 # Turning this off breaks GSSAPI used with krb5 when rdns = false
 SASL_NOCANON	{{ openldap_conf.sasl_nocanon }}
-URI ldaps://server2.{{ openldap_conf.domain_name }}/
-BASE dc={{ openldap_conf.second_level_domain }},dc={{ openldap_conf.top_level_domain }}
+URI {{ 'ldaps' if openldap_conf.port == '636' else 'ldap' }}://{{ ansible_hostname }}.{{ openldap_domain_name }}/
+BASE dc={{ openldap_second_level_domain }},dc={{ openldap_top_level_domain }}
 
 # TLS_CACERT /etc/openldap/certs/cert.pem
 TLS_CERT {{ openldap_key.tls_cert }}
 TLS_KEY {{ openldap_key.tls_key }}
 TLS_REQCERT {{ openldap_conf.tls_reqcert }}
+{%- endmacro -%}
+
+{{- ldap_conf() }}
