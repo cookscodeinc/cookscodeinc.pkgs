@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+common_roles:
+  - jcook3701.pkgs.bash
+  - jcook3701.pkgs.nano
