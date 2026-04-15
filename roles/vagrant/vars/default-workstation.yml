@@ -6,8 +6,8 @@ vagrant_vm_name: "default-workstation"
 vagrant_box: "ubuntu/jammy64" # (Ubuntu 22.04)
 vagrant_box_version: ">= 0"
 vagrant_os_family: "ubuntu"
-vagrant_memory_mb: 2048
-vagrant_cpus: 1
+vagrant_memory_mb: 4096
+vagrant_cpus: 2
 vagrant_gui_enabled: true
 vagrant_ip: "192.0.2.100"
 vagrant_netmask: "255.0.0.0"
