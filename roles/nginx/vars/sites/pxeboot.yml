@@ -4,6 +4,6 @@
 nginx_site:
   server_name: "pxeboot"
   listen: 80
-  root: "/var/www/html"
-  location_path: "/pub/"
+  root: "/var/www/html/pxe"
+  location_path: "/"
   autoindex: "on"
