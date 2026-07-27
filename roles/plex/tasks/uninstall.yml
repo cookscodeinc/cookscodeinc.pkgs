@@ -10,5 +10,5 @@
 
 - name: Uninstall Plex packages
   ansible.builtin.package:
-    name: "{{ plex_pkgs }}"
+    name: "{{ plex_pkg_names }}"
     state: absent
