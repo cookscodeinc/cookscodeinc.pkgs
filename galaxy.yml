@@ -34,7 +34,6 @@ tags:
   - infrastructure
 
 dependencies:
-  example-site: ">=1.0.0"
   jcook3701.utils: ">=1.0.0"
   community.general: ">=12.0.0"
 
