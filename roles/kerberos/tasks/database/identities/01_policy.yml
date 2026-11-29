@@ -3,7 +3,7 @@
 ---
 - name: Check if the default realm password policy already exists in KDC
   ansible.builtin.command: "kadmin.local -q 'get_policy default_user_policy'"
-  register: kadmin_policy_check
+  register: kerberos_kadmin_policy_check
   changed_when: false
   failed_when: false
   become: true
@@ -17,5 +17,5 @@
     default_user_policy"
   become: true
   when:
-    - kadmin_policy_check.stderr is defined
-    - "'policy does not exist' in kadmin_policy_check.stderr | lower"
+    - kerberos_kadmin_policy_check.stderr is defined
+    - "'policy does not exist' in kerberos_kadmin_policy_check.stderr | lower"

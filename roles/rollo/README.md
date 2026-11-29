@@ -51,7 +51,7 @@ Maintained by **Jared W. Cook** as part of the core infrastructure and container
 - name: Query current CUPS device path mapping status
   ansible.builtin.command: >-
     lpstat -v "{{ rollo_printer_name }}"
-  register: existing_device_map
+  register: rollo_existing_device_map
   failed_when: false
   changed_when: false
 
@@ -63,7 +63,7 @@ Maintained by **Jared W. Cook** as part of the core infrastructure and container
     -m rollo-x1038.ppd
     -L "{{ rollo_printer_location }}"
     -o color-model-device-type=none
-  when: existing_device_map.rc != 0 or rollo_node not in existing_device_map.stdout
+  when: rollo_existing_device_map.rc != 0 or rollo_node not in rollo_existing_device_map.stdout
   changed_when: true
   notify: "Restart CUPS"
 

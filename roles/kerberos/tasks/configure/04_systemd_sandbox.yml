@@ -35,7 +35,7 @@
   loop_control:
     loop_var: service_name
     label: "Systemd Storage Sandbox Configuration -> {{ override_conf }}"
-  register: _sandbox_overrides_copied
+  register: _kerberos_sandbox_overrides_copied
   when: kerberos_node_type in ['master', 'replica']
 
 - name: Force immediate systemd configuration refresh
@@ -43,4 +43,4 @@
     daemon_reload: true
   when:
     - kerberos_node_type in ['master', 'replica']
-    - _sandbox_overrides_copied.changed
+    - _kerberos_sandbox_overrides_copied.changed

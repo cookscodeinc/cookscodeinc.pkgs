@@ -34,12 +34,12 @@
   loop_control:
     loop_var: schema
     label: "loading: {{ schema }}"
-  register: schema_load_result
+  register: openldap_schema_load_result
   failed_when:
-    - schema_load_result.rc != 0
-    - "'duplicate ' not in schema_load_result.stderr | lower"
-    - "'already exists' not in schema_load_result.stderr | lower"
-  changed_when: "'adding new entry' in schema_load_result.stdout | lower"
+    - openldap_schema_load_result.rc != 0
+    - "'duplicate ' not in openldap_schema_load_result.stderr | lower"
+    - "'already exists' not in openldap_schema_load_result.stderr | lower"
+  changed_when: "'adding new entry' in openldap_schema_load_result.stdout | lower"
   become: true
 
 - name: Verify loaded LDAP schemas
@@ -48,7 +48,7 @@
     command: >-
       ldapsearch -Q -LLL -Y EXTERNAL -H ldapi:///
       -b "cn=schema,cn=config" "(objectClass=olcSchemaConfig)" cn
-  register: ldap_schema_list
+  register: openldap_ldap_schema_list
   changed_when: false
   become: true
 
@@ -56,7 +56,7 @@
   ansible.builtin.debug:
     msg: >-
       The following schemas are active:
-      {{ ldap_schema_list.stdout_lines | select('match', '^cn:.*') | list }}
+      {{ openldap_ldap_schema_list.stdout_lines | select('match', '^cn:.*') | list }}
 
 - name: Deploy Database Online Configuration LDIF
   ansible.builtin.template:
@@ -72,12 +72,12 @@
       -f {{ config_database_file }}
   vars:
     config_database_file: "{{ openldap_host_staging.database_config }}"
-  register: ldap_modify_result
+  register: openldap_ldap_modify_result
   failed_when:
-    - ldap_modify_result.rc != 0
-    - "'already exists' not in ldap_modify_result.stderr | lower"
-    - "'type or value exists' not in ldap_modify_result.stderr | lower"
-  changed_when: "'modifying entry' in ldap_modify_result.stdout | lower"
+    - openldap_ldap_modify_result.rc != 0
+    - "'already exists' not in openldap_ldap_modify_result.stderr | lower"
+    - "'type or value exists' not in openldap_ldap_modify_result.stderr | lower"
+  changed_when: "'modifying entry' in openldap_ldap_modify_result.stdout | lower"
 
 - name: Deploy base domain structure LDIF
   ansible.builtin.template:
@@ -99,10 +99,10 @@
       -D "{{ bind_dn }}"
       -w "{{ openldap_admin_password }}"
       -f {{ data_structure_file }}
-  register: base_dn_result
+  register: openldap_base_dn_result
   failed_when:
-    - base_dn_result.rc != 0
-    - "'already exists' not in base_dn_result.stderr | lower"
-  changed_when: "'adding new entry' in base_dn_result.stdout | lower"
+    - openldap_base_dn_result.rc != 0
+    - "'already exists' not in openldap_base_dn_result.stderr | lower"
+  changed_when: "'adding new entry' in openldap_base_dn_result.stdout | lower"
   become: true
   when: openldap_node_type == 'master'

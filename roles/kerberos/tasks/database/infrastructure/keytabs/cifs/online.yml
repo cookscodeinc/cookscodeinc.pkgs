@@ -10,7 +10,7 @@
 
 - name: Determine if Samba environment requirements are met
   ansible.builtin.set_fact:
-    _samba_environment_ready: >-
+    _kerberos_samba_environment_ready: >-
       {{ ansible_facts.getent_group is defined and
           (kerberos_samba_group | default('sambashare')) in ansible_facts.getent_group and
           ansible_facts.getent_group[kerberos_samba_group | default('sambashare')] is not none }}
@@ -19,12 +19,12 @@
 - name: Execute Samba Runtime Configuration and Service Reloads
   when:
     - inventory_hostname in (kerberos_samba_file_servers | default([]) + kerberos_samba_client_nodes | default([]))
-    - _samba_environment_ready | default(false) | bool
+    - _kerberos_samba_environment_ready | default(false) | bool
   block:
 
     - name: Verify if Samba service keys are already present on target endpoint for engine activation
       ansible.builtin.command: "klist -k {{ kerberos_keytabs.cifs_default }}"
-      register: endpoint_cifs_engine_check
+      register: kerberos_endpoint_cifs_engine_check
       changed_when: false
       failed_when: false
 
@@ -36,8 +36,8 @@
         mode: "0640"
       become: true
       when:
-        - endpoint_cifs_engine_check.stdout is defined
-        - ('cifs/' in endpoint_cifs_engine_check.stdout | lower)
+        - kerberos_endpoint_cifs_engine_check.stdout is defined
+        - ('cifs/' in kerberos_endpoint_cifs_engine_check.stdout | lower)
 
     - name: Populate system service availability facts for Samba orchestration
       ansible.builtin.service_facts:
@@ -54,5 +54,5 @@
       when:
         - inventory_hostname in (kerberos_samba_file_servers | default([]))
         - samba_service + '.service' in services or samba_service in services
-        - endpoint_cifs_engine_check.stdout is defined
-        - ('cifs/' in endpoint_cifs_engine_check.stdout | lower)
+        - kerberos_endpoint_cifs_engine_check.stdout is defined
+        - ('cifs/' in kerberos_endpoint_cifs_engine_check.stdout | lower)
