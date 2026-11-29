@@ -3,7 +3,7 @@
 ---
 - name: Query Current VirtualBox Default Machine Folder Configuration
   ansible.builtin.command: "VBoxManage list systemproperties"
-  register: vbox_system_properties
+  register: virtualbox_vbox_system_properties
   changed_when: false
   become: true
 
@@ -13,7 +13,7 @@
   when:
     - virtualbox_default_machine_folder is defined
     - virtualbox_default_machine_folder | length > 0
-    - "('Default machine folder: ' ~ virtualbox_default_machine_folder) not in vbox_system_properties.stdout"
+    - "('Default machine folder: ' ~ virtualbox_default_machine_folder) not in virtualbox_vbox_system_properties.stdout"
 
 - name: Enforce VRDE Authentication Library Preferences via Custom Properties
   ansible.builtin.command: "VBoxManage setproperty vrdeauthlibrary '{{ custom_property.key }}'"

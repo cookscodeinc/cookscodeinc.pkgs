@@ -6,11 +6,11 @@
     path: "{{ openldap_directory.backup }}/ldap_backup_{{ ansible_date_time.date }}.ldif"
   delegate_to: localhost
   run_once: true
-  register: local_backup_status
+  register: openldap_local_backup_status
 
 - name: --- OPENLDAP RESTORATION AND DATABASE IMPORT ---
   become: true
-  when: local_backup_status.stat.exists
+  when: openldap_local_backup_status.stat.exists
   block:
     - name: Ensure targeted node has the required directory layout
       ansible.builtin.file:
@@ -35,11 +35,11 @@
         import_file: "/tmp/ldap_restore.ldif"
         base_dn: "dc={{ openldap_second_level_domain }},dc={{ openldap_top_level_domain }}"
         command: "slapadd -F {{ config_dir }} -b '{{ base_dn }}' -l {{ import_file }}"
-      register: slapadd_cmd
+      register: openldap_slapadd_cmd
       changed_when: true
       failed_when:
-        - slapadd_cmd.rc != 0
-        - "'error' in slapadd_cmd.stderr | lower"
+        - openldap_slapadd_cmd.rc != 0
+        - "'error' in openldap_slapadd_cmd.stderr | lower"
 
     - name: Correct storage directory backend file permissions after raw import
       ansible.builtin.file:

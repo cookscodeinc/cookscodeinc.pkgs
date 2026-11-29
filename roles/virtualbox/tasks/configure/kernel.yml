@@ -7,12 +7,12 @@
     state: "present"
   become: true
   failed_when: false
-  register: vbox_modprobe_result
+  register: virtualbox_vbox_modprobe_result
 
 - name: Recompile and load VirtualBox kernel modules via vboxconfig fallback
   ansible.builtin.command: "{{ virtualbox_command.vboxconfig }}"
   become: true
   when:
     - virtualbox_recompile_drivers | default(true) | bool
-    - vbox_modprobe_result.rc is defined
-    - vbox_modprobe_result.rc != 0
+    - virtualbox_vbox_modprobe_result.rc is defined
+    - virtualbox_vbox_modprobe_result.rc != 0

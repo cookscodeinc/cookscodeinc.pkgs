@@ -5,7 +5,7 @@
   ansible.builtin.command: "kadmin.local -q 'get_principal {{ service_principal }}'"
   vars:
     service_principal: "cifs/{{ cifs_server_fqdn }}"
-  register: master_cifs_db_check
+  register: kerberos_master_cifs_db_check
   changed_when: false
   failed_when: false
   loop: "{{ kerberos_samba_file_servers | default([]) + kerberos_samba_client_nodes | default([]) }}"
@@ -27,15 +27,15 @@
     loop_var: cifs_server_fqdn
     index_var: loop_idx
     label: "Seeding database entry for: cifs/{{ cifs_server_fqdn }}"
-  register: _samba_db_seeding
+  register: _kerberos_samba_db_seeding
   changed_when: >-
-    'principal' in _samba_db_seeding.stdout | lower and
-    'created' in _samba_db_seeding.stdout | lower
+    'principal' in _kerberos_samba_db_seeding.stdout | lower and
+    'created' in _kerberos_samba_db_seeding.stdout | lower
   failed_when: >-
-    (_samba_db_seeding.rc is defined and _samba_db_seeding.rc != 0) and
-    ('already exists' not in _samba_db_seeding.stderr | lower)
+    (_kerberos_samba_db_seeding.rc is defined and _kerberos_samba_db_seeding.rc != 0) and
+    ('already exists' not in _kerberos_samba_db_seeding.stderr | lower)
   when:
     - (kerberos_samba_file_servers | default([]) + kerberos_samba_client_nodes | default([])) | length > 0
     - inventory_hostname in (kerberos_admin_servers | default([]))
-    - ('principal does not exist' in master_cifs_db_check.results[loop_idx].stderr | lower)
+    - ('principal does not exist' in kerberos_master_cifs_db_check.results[loop_idx].stderr | lower)
   become: true

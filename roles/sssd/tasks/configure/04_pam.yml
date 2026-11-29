@@ -6,16 +6,16 @@
     pam-auth-update --package --enable sss --enable mkhomedir
   environment:
     DEBIAN_FRONTEND: noninteractive
-  register: pam_enable_cmd
-  changed_when: pam_enable_cmd.rc == 0
+  register: sssd_pam_enable_cmd
+  changed_when: sssd_pam_enable_cmd.rc == 0
   become: true
   when: ansible_facts['os_family'] == 'Debian'
 
 - name: Forcefully select SSSD profile within Red Hat system authselect stacks
   ansible.builtin.command: >-
     authselect select sssd with-mkhomedir --force
-  register: authselect_cmd
-  changed_when: authselect_cmd.rc == 0
+  register: sssd_authselect_cmd
+  changed_when: sssd_authselect_cmd.rc == 0
   become: true
   when: ansible_facts['os_family'] == 'RedHat'
 

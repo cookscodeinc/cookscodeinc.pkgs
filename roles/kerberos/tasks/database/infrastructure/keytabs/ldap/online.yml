@@ -10,7 +10,7 @@
 
 - name: Determine if LDAP environment requirements are met
   ansible.builtin.set_fact:
-    _ldap_environment_ready: >-
+    _kerberos_ldap_environment_ready: >-
       {{ ansible_facts.getent_group is defined and
          (kerberos_ldap_group | default('openldap')) in ansible_facts.getent_group and
          ansible_facts.getent_group[kerberos_ldap_group | default('openldap')] is not none }}
@@ -19,12 +19,12 @@
 - name: Execute LDAP Runtime Configuration and Service Reloads
   when:
     - inventory_hostname in (kerberos_ldap_servers | default([]))
-    - _ldap_environment_ready | default(false) | bool
+    - _kerberos_ldap_environment_ready | default(false) | bool
   block:
 
     - name: Verify if LDAP service keys are already present on target endpoint for engine activation
       ansible.builtin.command: "klist -k {{ kerberos_keytabs.ldap_default }}"
-      register: endpoint_ldap_engine_check
+      register: kerberos_endpoint_ldap_engine_check
       changed_when: false
       failed_when: false
 
@@ -36,8 +36,8 @@
         mode: "0640"
       become: true
       when:
-        - endpoint_ldap_engine_check.stdout is defined
-        - ('ldap/' in endpoint_ldap_engine_check.stdout | lower)
+        - kerberos_endpoint_ldap_engine_check.stdout is defined
+        - ('ldap/' in kerberos_endpoint_ldap_engine_check.stdout | lower)
 
     - name: Populate system service availability facts for LDAP orchestration
       ansible.builtin.service_facts:
@@ -50,5 +50,5 @@
       when:
         - (kerberos_ldap_service | default('slapd') + '.service' in services
             or kerberos_ldap_service | default('slapd') in services)
-        - endpoint_ldap_engine_check.stdout is defined
-        - ('ldap/' in endpoint_ldap_engine_check.stdout | lower)
+        - kerberos_endpoint_ldap_engine_check.stdout is defined
+        - ('ldap/' in kerberos_endpoint_ldap_engine_check.stdout | lower)

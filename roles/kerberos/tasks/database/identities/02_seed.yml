@@ -7,7 +7,7 @@
   loop_control:
     loop_var: user
     label: "Verifying account presence: {{ user.username }}"
-  register: kadmin_user_checks
+  register: kerberos_kadmin_user_checks
   changed_when: false
   failed_when: false
   become: true
@@ -18,17 +18,20 @@
     -policy default_user_policy
     -pw {{ check_result.user.password }}
     {{ check_result.user.username }}"
-  loop: "{{ kadmin_user_checks.results | default([]) }}"
+  loop: "{{ kerberos_kadmin_user_checks.results | default([]) }}"
   loop_control:
     loop_var: check_result
     label: "Provisioning account principal: {{ check_result.user.username }}"
   no_log: true
   become: true
-  register: identity_seed_cmd
+  register: kerberos_identity_seed_cmd
   failed_when:
-    - identity_seed_cmd.rc != 0 or ('error' in identity_seed_cmd.stderr | lower or 'failed' in identity_seed_cmd.stderr
-      | lower or 'does not contain enough character classes' in identity_seed_cmd.stderr | lower or 'does not contain
-      enough character classes' in identity_seed_cmd.stdout | lower)
+    - >-
+      kerberos_identity_seed_cmd.rc != 0 or
+      ('error' in kerberos_identity_seed_cmd.stderr | lower or
+      'failed' in kerberos_identity_seed_cmd.stderr | lower or
+      'does not contain enough character classes' in kerberos_identity_seed_cmd.stderr | lower or
+      'does not contain enough character classes' in kerberos_identity_seed_cmd.stdout | lower)
   when:
     - check_result.stderr is defined
     - "'principal does not exist' in check_result.stderr | lower"
