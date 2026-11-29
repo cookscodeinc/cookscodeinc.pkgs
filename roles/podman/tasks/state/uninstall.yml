@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Remove Podman packages
+  ansible.builtin.package:
+    name: "{{ podman_pkg_names }}"
+    state: "absent"
+  become: true

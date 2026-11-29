@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure vagrant role inputs."
+    options:
+      vagrant_state:
+        type: "str"
+        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        default: "present"
+      vagrant_top_level_domain:
+        type: "str"
+        description: "Top-level domain component."
+        default: "com"
+      vagrant_second_level_domain:
+        type: "str"
+        description: "Second-level domain component."
+        default: "example"
+      vagrant_domain_name:
+        type: "str"
+        description: "DNS domain used by the service."
+      vagrant_enabled_boxes:
+        type: "list"
+        description: "Vagrant box configuration list."
+      vagrant_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

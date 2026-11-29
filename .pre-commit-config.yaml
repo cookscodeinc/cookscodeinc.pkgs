@@ -1,6 +1,6 @@
-# pre-commit-config.yaml for jcook3701.pkgs
+# pre-commit-config.yaml for cookscodeinc.pkgs
 #
-# SPDX-FileCopyrightText: Jared Cook
+# SPDX-FileCopyrightText: Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # This program is free software: you can redistribute it and/or modify
@@ -30,17 +30,25 @@ repos:
         pass_filenames: false
         stages: [manual]
         additional_dependencies:
-          - ansible-core<2.16
+          - ansible-core<2.18.0
           - ansible
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
       - id: end-of-file-fixer
-        exclude: "docs/jekyll/ansible-docs/ansible-autodoc.md"
+        exclude: |
+          (?x)^(
+            docs/jekyll/ansible-docs/ansible-autodoc\.md|
+            roles/openldap/files/schema/samba\.ldif
+          )$
       - id: trailing-whitespace
         args: [--markdown-linebreak-ext=md, --markdown-linebreak-ext=mdx]
-        exclude: "docs/jekyll/ansible-docs/ansible-autodoc.md"
+        exclude: |
+          (?x)^(
+            docs/jekyll/ansible-docs/ansible-autodoc\.md|
+            roles/openldap/files/schema/samba\.ldif
+          )$
       - id: mixed-line-ending
         args: [--fix=lf]
       - id: check-yaml

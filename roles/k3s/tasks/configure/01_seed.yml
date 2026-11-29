@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure K3s configuration directory exists
+  ansible.builtin.file:
+    path: "{{ k3s_config_dir }}"
+    state: "directory"
+    owner: "root"
+    group: "root"
+    mode: "0700"
+  become: true
+
+- name: Write K3s configuration
+  ansible.builtin.template:
+    src: "config.yaml.j2"
+    dest: "{{ k3s_file.config }}"
+    owner: "root"
+    group: "root"
+    mode: "0600"
+  become: true
+  no_log: true
+  notify: Restart K3s

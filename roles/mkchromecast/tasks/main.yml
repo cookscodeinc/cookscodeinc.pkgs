@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display mkchromecast role state
+  ansible.builtin.debug:
+    msg: "{{ mkchromecast_state }}"
+  when: mkchromecast_debug | bool
+
+- name: Load Mkchromecast OS-specific variables
+  ansible.builtin.include_vars: "{{ mkchromecast_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: mkchromecast_vars_file
+    label: "{{ mkchromecast_vars_file }}"
+
+
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Collect running user facts
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.general
+    tasks_from: sudo_user_facts.yml
+  when: sudo_user is not defined
+
+- name: Install Mkchromecast packages
+  ansible.builtin.include_tasks: install.yml
+  when:
+    - mkchromecast_state | default('present') == 'present'
+    - mkchromecast_pkg_names[0] not in ansible_facts.packages
+
+- name: Uninstall Mkchromecast packages
+  ansible.builtin.include_tasks: uninstall.yml
+  when:
+    - mkchromecast_state | default('present') == 'absent'
+    - mkchromecast_pkg_names[0] in ansible_facts.packages

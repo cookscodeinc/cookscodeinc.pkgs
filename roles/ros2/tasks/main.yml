@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display ros2 role state
+  ansible.builtin.debug:
+    msg: "{{ ros2_state }}"
+  when: ros2_debug | bool
+
+- name: Load ros2 OS-specific variables
+  ansible.builtin.include_vars: "{{ ros2_vars_file }}"
+  with_first_found:
+    - "{{ ansible_distribution | lower }}.yml"
+    - "{{ ansible_os_family | lower }}.yml"
+    - "default.yml"
+  loop_control:
+    loop_var: ros2_vars_file
+    label: "{{ ros2_vars_file }}"
+
+
+- name: Verify Ubuntu LTS compatibility for ROS 2
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution_release in ros2_distro_map.keys()
+    fail_msg: "Ubuntu {{ ansible_distribution_release }} is not in the supported ROS 2 LTS map!"
+  when: ansible_os_family == 'Debian'
+
+- name: Prepare ros2 repositories for {{ ansible_distribution }}
+  ansible.builtin.include_tasks: "{{ ros2_vars_file }}"
+  with_first_found:
+    - "repo-{{ ansible_distribution | lower }}.yml"
+    - "repo-{{ ansible_os_family | lower }}.yml"
+    - "repo-default.yml"
+  loop_control:
+    loop_var: ros2_vars_file
+    label: "{{ ros2_vars_file }}"
+  # Arch doesn't need repo prep, so we skip it
+  when: ansible_distribution in ['Ubuntu', 'Debian', 'RedHat']
+
+
+- name: Install ros2
+  ansible.builtin.include_tasks: pkg-manager.yml

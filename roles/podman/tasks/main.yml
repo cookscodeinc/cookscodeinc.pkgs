@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Load Podman OS-specific variables
+  ansible.builtin.include_vars: "{{ podman_vars }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: podman_vars
+    label: "{{ podman_vars }}"
+
+- name: Display Podman configuration
+  ansible.builtin.debug:
+    msg: "{{ podman_state }}"
+  when: podman_debug | bool
+
+- name: Install Podman
+  ansible.builtin.include_tasks: "state/install.yml"
+  when: podman_state == 'present'
+
+- name: Remove Podman
+  ansible.builtin.include_tasks: "state/uninstall.yml"
+  when: podman_state == 'absent'
+
+- name: Teardown Podman
+  ansible.builtin.include_tasks: "state/teardown.yml"
+  when: podman_state == 'teardown'

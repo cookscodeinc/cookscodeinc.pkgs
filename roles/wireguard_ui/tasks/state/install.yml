@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Install WireGuard UI packages
+  ansible.builtin.package:
+    name: "{{ wireguard_ui_pkg_names + wireguard_ui_dep_pkg_names }}"
+    state: "present"
+  become: true

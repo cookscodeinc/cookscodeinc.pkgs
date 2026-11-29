@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure lightdm role inputs."
+    options:
+      lightdm_state:
+        type: "str"
+        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        default: "present"
+      lightdm_desktop_envs:
+        type: "list"
+        description: "Available desktop environments."
+        elements: "str"
+      lightdm_window_manager:
+        type: "str"
+        description: "Window manager."
+        default: "xfce4"
+      lightdm_session_manager:
+        type: "str"
+        description: "Desktop session manager."
+        default: "xfce4-session"
+      lightdm_greeter:
+        type: "str"
+        description: "Display-manager greeter."
+        default: "lightdm-gtk-greeter"
+      lightdm_greeter_show_manual_login:
+        type: "bool"
+        description: "Allow manual login in the greeter."
+        default: true
+      lightdm_greeter_hide_users:
+        type: "bool"
+        description: "Hide the user list in the greeter."
+        default: false
+      lightdm_directory:
+        type: "dict"
+        description: "Role directory mapping."
+      lightdm_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

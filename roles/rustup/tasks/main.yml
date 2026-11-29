@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display rustup role state
+  ansible.builtin.debug:
+    msg: "{{ rustup_state }}"
+  when: rustup_debug | bool
+
+- name: Collect running user facts
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.general
+    tasks_from: sudo_user_facts.yml
+  when: sudo_user is not defined
+
+- name: Rustup Install
+  ansible.builtin.include_tasks: install.yml
+  when: rustup_state | default('present') == 'present'

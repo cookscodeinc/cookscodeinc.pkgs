@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display handbrake role state
+  ansible.builtin.debug:
+    msg: "{{ handbrake_state }}"
+  when: handbrake_debug | bool
+
+- name: Load Handbrake OS-specific variables
+  ansible.builtin.include_vars: "{{ handbrake_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: handbrake_vars_file
+    label: "{{ handbrake_vars_file }}"
+
+
+- name: Install Handbrake video transcoder
+  ansible.builtin.include_tasks: install.yml
+  when: handbrake_state | default('present') == 'present'
+
+- name: Uninstall Handbrake video transcoder
+  ansible.builtin.include_tasks: uninstall.yml
+  when: handbrake_state | default('present') == 'absent'
