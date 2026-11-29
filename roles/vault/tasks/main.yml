@@ -1,3 +1,26 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Validate Vault package selection
+  ansible.builtin.assert:
+    that:
+      - vault_pkg_names | length > 0
+      - vault_pkg_names | reject('equalto', '') | list | length == vault_pkg_names | length
+    fail_msg: "Set explicit package names available from the configured operating-system repositories."
+
+- name: Display Vault configuration
+  ansible.builtin.debug:
+    msg: "{{ vault_state }}"
+  when: vault_debug | bool
+
+- name: Install Vault
+  ansible.builtin.include_tasks: "state/install.yml"
+  when: vault_state == 'present'
+
+- name: Remove Vault
+  ansible.builtin.include_tasks: "state/uninstall.yml"
+  when: vault_state == 'absent'
+
+- name: Teardown Vault
+  ansible.builtin.include_tasks: "state/teardown.yml"
+  when: vault_state == 'teardown'

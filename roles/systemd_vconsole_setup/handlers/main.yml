@@ -1,3 +1,9 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Apply virtual console configuration
+  ansible.builtin.systemd_service:
+    name: "{{ systemd_vconsole_setup_service }}"
+    state: "restarted"
+  become: true
+  when: systemd_vconsole_setup_apply_config | bool

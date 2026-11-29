@@ -4,10 +4,11 @@
 i3_state: present
 
 i3_users:
-  - "{{ sudo_user }}"
+  - "{{ sudo_user | default(ansible_env.SUDO_USER | default(ansible_user_id, true)) }}"
 
 i3_video_ports:
   - DP-1
 
 # Options: demnu, rofi, wofi
 i3_application_launcher: rofi
+i3_debug: false

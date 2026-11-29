@@ -6,6 +6,10 @@
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
+| `code_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `code_download_url` | str | Base URL for the package repository. | `"https://packages.microsoft.com"` |
+| `code_manage_plugins` | bool | Manage editor extensions. | `false` |
+| `code_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
 
 ## Author Information
 

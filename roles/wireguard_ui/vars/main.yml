@@ -1,8 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-wireguard_ui_dep_pkg_names: "{{ wireguard_ui_os_dep_pkg_names | default([]) }}"
-wireguard_ui_pkg_names: "{{ wireguard_ui_os_pkg_names | default([]) }}"
 
 wireguard_ui_directory:
   conf: "{{ wireguard_ui_os_directory.conf | default('/etc/wireguard/') }}"

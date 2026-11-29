@@ -2,3 +2,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 openvpn_state: present
+openvpn_debug: false

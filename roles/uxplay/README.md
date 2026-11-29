@@ -2,6 +2,17 @@
 
 [UxPlay](https://github.com/fdh2/uxplay) is a free, open-source AirPlay server that lets you mirror your iPhone, iPad, or Mac screen (with audio) directly to your PC. It turns your computer into an Apple TV-like receiver, making it ideal for presentations, streaming, or watching videos on a larger screen.
 
+## Role Variables
+
+| Variable | Type | Description / Choices | Default |
+| :--- | :--- | :--- | :--- |
+| `uxplay_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `uxplay_desktop_icon` | bool | Create a desktop launcher. | `true` |
+| `uxplay_desktop_gui` | str | Desktop environment for the launcher. | `"xfce"` |
+| `uxplay_firewall_backend` | str | Firewall backend. | `"ufw"` |
+| `uxplay_firewall_rules` | list | Firewall rule mappings. | See `defaults/main.yml` |
+| `uxplay_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
+
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of the core infrastructure and container management ecosystem.

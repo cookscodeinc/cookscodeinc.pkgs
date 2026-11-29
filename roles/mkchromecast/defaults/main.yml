@@ -12,3 +12,4 @@ mkchromecast_firewall_rules:
   - port: 5000
     proto: "tcp"
     comment: "Mkchromecast HTTP server stream"
+mkchromecast_debug: false

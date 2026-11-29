@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure tftpd hpa role inputs."
+    options:
+      tftpd_hpa_state:
+        type: "str"
+        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        default: "present"
+      tftpd_hpa_port:
+        type: "str"
+        description: "Service port; retains the existing default value type."
+        default: "69"
+      tftpd_hpa_options:
+        type: "str"
+        description: "Service command-line options."
+        default: "--secure -c"
+      tftpd_hpa_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

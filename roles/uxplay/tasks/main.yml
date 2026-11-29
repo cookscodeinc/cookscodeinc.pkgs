@@ -1,6 +1,11 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Display uxplay role state
+  ansible.builtin.debug:
+    msg: "{{ uxplay_state }}"
+  when: uxplay_debug | bool
+
 - name: Gather target host package facts
   ansible.builtin.package_facts:
     manager: auto

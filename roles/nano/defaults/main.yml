@@ -2,3 +2,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 nano_state: present
+nano_debug: false

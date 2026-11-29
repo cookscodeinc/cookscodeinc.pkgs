@@ -1,6 +1,11 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Display quickemu role state
+  ansible.builtin.debug:
+    msg: "{{ quickemu_state }}"
+  when: quickemu_debug | bool
+
 - name: Load Quickemu OS-specific variables
   ansible.builtin.include_vars: "{{ quickemu_toolkit_vars }}"
   with_first_found:
@@ -12,12 +17,12 @@
 
 - name: Ensure Quickemu packages are installed
   ansible.builtin.include_tasks: state/install.yml
-  when: quickemu_toolkit_state | default('present') == 'present'
+  when: quickemu_toolkit_state | default(quickemu_state | default('present')) == 'present'
 
 - name: Ensure Quickemu is uninstalled
   ansible.builtin.include_tasks: state/uninstall.yml
-  when: quickemu_toolkit_state | default('present') == 'absent'
+  when: quickemu_toolkit_state | default(quickemu_state | default('present')) == 'absent'
 
 - name: Ensure Quickemu is uninstalled and configurations removed
   ansible.builtin.include_tasks: state/teardown.yml
-  when: quickemu_toolkit_state | default('present') == 'teardown'
+  when: quickemu_toolkit_state | default(quickemu_state | default('present')) == 'teardown'

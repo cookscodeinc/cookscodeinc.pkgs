@@ -33,6 +33,7 @@ dhcpd_tsig_secret: "GENERATED_BASE64_SECRET_STRING_GOES_HERE"
 
 # Network IP Layout & Subnet Declaration Pools
 dhcpd_ip_address_space: "192.168.0"
+dhcpd_prefix_length: 24
 dhcpd_netmask: "255.255.255.0"       # Matches prefix_length 24
 dhcpd_router_ip_address: "192.168.0.1"
 
@@ -43,3 +44,4 @@ dhcpd_pool_end: "192.168.0.200"
 # Lease time Bounds (in seconds)
 dhcpd_default_lease_time: 600        # 10 minutes
 dhcpd_max_lease_time: 7200           # 2 hours
+dhcpd_debug: false

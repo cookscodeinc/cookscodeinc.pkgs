@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure pulseaudio role inputs."
+    options:
+      pulseaudio_state:
+        type: "str"
+        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        default: "present"
+      pulseaudio_enable_network:
+        type: "bool"
+        description: "Enable network access."
+        default: true
+      pulseaudio_auth_anonymous:
+        type: "int"
+        description: "PulseAudio anonymous authentication setting (existing numeric format)."
+        default: 1
+      pulseaudio_is_server:
+        type: "bool"
+        description: "Select server configuration."
+        default: false
+      pulseaudio_server_ip:
+        type: "str"
+        description: "Server address."
+        default: ""
+      pulseaudio_port:
+        type: "str"
+        description: "Service port; retains the existing default value type."
+        default: "4713"
+      pulseaudio_system_wide:
+        type: "bool"
+        description: "Enable system-wide configuration."
+        default: false
+      pulseaudio_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

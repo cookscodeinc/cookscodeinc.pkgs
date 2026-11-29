@@ -16,3 +16,4 @@ code_download_url: "https://packages.microsoft.com"
 # CLI Plugins & Companion Packages
 # -------------------------------------------------------------------------
 code_manage_plugins: false
+code_debug: false

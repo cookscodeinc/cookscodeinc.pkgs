@@ -14,6 +14,16 @@ Uninstall **Rollo Driver** package from vendor website.
 $ ansible-playbook cookscodeinc.pkgs.rollo.yml -K -e "rollo_state=absent"
 ```
 
+## Role Variables
+
+| Variable | Type | Description / Choices | Default |
+| :--- | :--- | :--- | :--- |
+| `rollo_driver_version` | str | Printer driver version. | `"1.8.4-1"` |
+| `rollo_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `rollo_printer_name` | str | Printer queue name. | `"Rollo_Printer"` |
+| `rollo_printer_location` | str | Printer location label. | `"Local USB"` |
+| `rollo_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
+
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of the core infrastructure and container management ecosystem.

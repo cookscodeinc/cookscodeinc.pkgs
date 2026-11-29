@@ -1,3 +1,26 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Validate WireGuard UI package selection
+  ansible.builtin.assert:
+    that:
+      - wireguard_ui_pkg_names | length > 0
+      - wireguard_ui_pkg_names | reject('equalto', '') | list | length == wireguard_ui_pkg_names | length
+    fail_msg: "Set explicit package names available from the configured operating-system repositories."
+
+- name: Display WireGuard UI configuration
+  ansible.builtin.debug:
+    msg: "{{ wireguard_ui_state }}"
+  when: wireguard_ui_debug | bool
+
+- name: Install WireGuard UI
+  ansible.builtin.include_tasks: "state/install.yml"
+  when: wireguard_ui_state == 'present'
+
+- name: Remove WireGuard UI
+  ansible.builtin.include_tasks: "state/uninstall.yml"
+  when: wireguard_ui_state == 'absent'
+
+- name: Teardown WireGuard UI
+  ansible.builtin.include_tasks: "state/teardown.yml"
+  when: wireguard_ui_state == 'teardown'

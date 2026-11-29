@@ -2,6 +2,15 @@
 
 [Grafana](https://github.com/grafana/grafana) allows you to query, visualize, alert on and understand your metrics no matter where they are stored. Create, explore, and share dashboards with your team and foster a data-driven culture:
 
+## Role Variables
+
+| Variable | Type | Description / Choices | Default |
+| :--- | :--- | :--- | :--- |
+| `grafana_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `grafana_user` | str | Account or application user name. | `"admin"` |
+| `grafana_password` | str | Application password; override the existing example credential through encrypted inventory. | Existing example; override |
+| `grafana_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
+
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of the core infrastructure and container management ecosystem.

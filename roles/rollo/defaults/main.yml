@@ -7,3 +7,4 @@ rollo_state: present
 # Target configuration names
 rollo_printer_name: "Rollo_Printer"
 rollo_printer_location: "Local USB"
+rollo_debug: false

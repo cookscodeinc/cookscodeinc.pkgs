@@ -7,3 +7,4 @@ rustup_init_url: "https://sh.rustup.rs"
 
 rustup_file:
   package: "/tmp/rustup-init.sh"
+rustup_debug: false

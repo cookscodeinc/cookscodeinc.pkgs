@@ -38,3 +38,4 @@ vsftpd_force_local_logins_ssl: "YES"
 vsftpd_ssl_tlsv1: "YES"
 vsftpd_ssl_sslv2: "NO"
 vsftpd_ssl_sslv3: "NO"
+vsftpd_debug: false

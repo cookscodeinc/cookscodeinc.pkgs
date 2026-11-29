@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Remove only the managed virtual console configuration block
+  ansible.builtin.blockinfile:
+    path: "{{ systemd_vconsole_setup_file.conf }}"
+    marker: "# {mark} COOKSCODEINC VCONSOLE"
+    state: "absent"
+  become: true
+  notify: "Apply virtual console configuration"

@@ -1,10 +1,19 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Display pulseaudio role state
+  ansible.builtin.debug:
+    msg: "{{ pulseaudio_state }}"
+  when: pulseaudio_debug | bool
+
 - name: Load Pulse Audio OS-specific variables
-  ansible.builtin.include_vars: "{{ item }}"
+  ansible.builtin.include_vars: "{{ pulseaudio_vars_file }}"
   with_first_found:
     - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: pulseaudio_vars_file
+    label: "{{ pulseaudio_vars_file }}"
+
 
 - name: Gather target host package facts
   ansible.builtin.package_facts:

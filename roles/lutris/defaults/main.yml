@@ -2,3 +2,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 lutris_state: present
+lutris_debug: false

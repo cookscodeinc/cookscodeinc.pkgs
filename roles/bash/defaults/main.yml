@@ -10,3 +10,4 @@ bash_user_home: "{{ ansible_env.HOME }}"
 # Toggle features for the template
 bash_show_git_branch: true
 bash_history_size: 10000
+bash_debug: false

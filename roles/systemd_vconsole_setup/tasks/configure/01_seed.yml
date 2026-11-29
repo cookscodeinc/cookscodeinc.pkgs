@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Manage virtual console configuration
+  ansible.builtin.blockinfile:
+    path: "{{ systemd_vconsole_setup_file.conf }}"
+    create: true
+    mode: "0644"
+    marker: "# {mark} COOKSCODEINC VCONSOLE"
+    block: |
+      KEYMAP={{ systemd_vconsole_setup_keymap }}
+      {% if systemd_vconsole_setup_font | length > 0 %}
+      FONT={{ systemd_vconsole_setup_font }}
+      {% endif %}
+  become: true
+  notify: "Apply virtual console configuration"
