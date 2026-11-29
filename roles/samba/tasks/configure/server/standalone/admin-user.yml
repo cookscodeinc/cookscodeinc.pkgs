@@ -18,10 +18,13 @@
   changed_when: false
 
 - name: Provision Samba administrative user into SAM database
-  ansible.builtin.shell: >-
-      (echo "{{ samba_admin_password }}";
-      echo "{{ samba_admin_password }}")
-      | smbpasswd -s -a "{{ samba_admin_user }}"
+  ansible.builtin.command:
+    argv:
+      - "smbpasswd"
+      - "-s"
+      - "-a"
+      - "{{ samba_admin_user }}"
+    stdin: "{{ samba_admin_password ~ '\n' ~ samba_admin_password }}"
   no_log: true
   when: _samba_admin_check.rc != 0
 

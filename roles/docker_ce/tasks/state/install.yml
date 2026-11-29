@@ -9,7 +9,7 @@
 
 - name: Setup Docker Community Edition Package Repository
   ansible.builtin.include_role:
-    name: jcook3701.utils.repo_add
+    name: cookscodeinc.utils.repo_add
   vars:
     repo_add_id: "{{ docker_ce_repo_id }}"
     repo_add_name: "{{ docker_ce_repo_name }}"
@@ -27,7 +27,7 @@
 
 - name: Installing Docker Community Edition
   ansible.builtin.include_role:
-    name: jcook3701.utils.pkg_manager
+    name: cookscodeinc.utils.pkg_manager
   vars:
     pkg_manager_pkgs: >-
       {{ docker_ce_dep_pkg_names | default([])

@@ -13,4 +13,4 @@
 
     - name: Install samba
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.samba
+        name: cookscodeinc.pkgs.samba

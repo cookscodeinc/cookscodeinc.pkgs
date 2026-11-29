@@ -14,7 +14,7 @@ virtualbox_os_pkg_names:
 virtualbox_os_directory:
   bin: "/bin"
 
-# Repository Configuration for jcook3701.utils.repo_add
+# Repository Configuration for cookscodeinc.utils.repo_add
 # (Left empty so repo_add skips rendering external sheets on Arch)
 virtualbox_repo_id: "virtualbox"
 virtualbox_repo_name: "Arch Linux Core Repositories"

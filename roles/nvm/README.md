@@ -13,7 +13,7 @@ user and per shell. This role installs NVM, not Node.js versions.
 - Skips root and leaves already-installed NVM instances unchanged.
 - Installs required `git` and `curl` packages.
 - Supports `present`, `absent`, and `teardown` lifecycle states.
-- Does not call `jcook3701.utils.general` or depend on `sudo_user`.
+- Does not call `cookscodeinc.utils.general` or depend on `sudo_user`.
 
 ## Role Variables
 
@@ -40,7 +40,7 @@ Declare the user list in the consuming playbook or inventory:
   hosts: workstations
   become: true
   roles:
-    - role: "jcook3701.pkgs.nvm"
+    - role: "cookscodeinc.pkgs.nvm"
       vars:
         nvm_users:
           - name: "developer"

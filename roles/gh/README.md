@@ -19,7 +19,7 @@ independently for multiple existing Linux accounts.
 - Maintains independent GitHub CLI configuration for every account.
 - Supports host-specific Git protocols.
 - Skips the root account.
-- Does not depend on `sudo_user` or `jcook3701.utils.general`.
+- Does not depend on `sudo_user` or `cookscodeinc.utils.general`.
 - Does not modify GitHub authentication tokens.
 
 ## Role Variables

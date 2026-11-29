@@ -15,7 +15,7 @@
 
 - name: Ensure Conflicting Packages are purged
   ansible.builtin.include_role:
-    name: jcook3701.utils.pkg_manager
+    name: cookscodeinc.utils.pkg_manager
   vars:
     pkg_manager_pkgs: "{{ sssd_conflict_pkg_names | default([]) }}"
     pkg_manager_state: absent

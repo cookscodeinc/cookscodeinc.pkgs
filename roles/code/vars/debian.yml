@@ -8,7 +8,7 @@ code_os_pkg_names:
 
 code_os_directory: []
 
-# Repository Configuration for jcook3701.utils.repo_add
+# Repository Configuration for cookscodeinc.utils.repo_add
 code_os_repo_id: "code"
 code_os_repo_name: "Visual Studio Code"
 

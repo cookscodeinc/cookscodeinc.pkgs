@@ -6,7 +6,7 @@
 
 - name: Decommission NAPS Package Repositories via repo_add
   ansible.builtin.include_role:
-    name: jcook3701.utils.repo_add
+    name: cookscodeinc.utils.repo_add
   vars:
     repo_add_id: "{{ naps_repo_id | default('naps2') }}"
     repo_add_name: "{{ naps_repo_name | default('Not Another PDF Scanner 2') }}"

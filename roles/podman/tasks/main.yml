@@ -1,26 +1,27 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Gather target host package facts
-  ansible.builtin.package_facts:
-    manager: auto
-
 - name: Load Podman OS-specific variables
-  ansible.builtin.include_vars: "{{ item }}"
+  ansible.builtin.include_vars: "{{ podman_vars }}"
   with_first_found:
     - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: podman_vars
+    label: "{{ podman_vars }}"
 
-- name: Ensure Podman is installed
-  ansible.builtin.include_tasks: state/install.yml
-  when: podman_state | default('present') == 'present'
+- name: Display Podman configuration
+  ansible.builtin.debug:
+    msg: "{{ podman_state }}"
+  when: podman_debug | bool
 
-- name: Ensure Podman is uninstall
-  ansible.builtin.include_tasks: state/uninstall.yml
-  when:
-    - podman_state | default('present') == 'absent'
-    - ansible_facts.packages is defined
-    - podman_pkg_names[0] in ansible_facts.packages
+- name: Install Podman
+  ansible.builtin.include_tasks: "state/install.yml"
+  when: podman_state == 'present'
 
-- name: Ensure Podman is purged along with all configuration files
-  ansible.builtin.include_tasks: state/teardown.yml
-  when: podman_state | default('present') == 'absent'
+- name: Remove Podman
+  ansible.builtin.include_tasks: "state/uninstall.yml"
+  when: podman_state == 'absent'
+
+- name: Teardown Podman
+  ansible.builtin.include_tasks: "state/teardown.yml"
+  when: podman_state == 'teardown'

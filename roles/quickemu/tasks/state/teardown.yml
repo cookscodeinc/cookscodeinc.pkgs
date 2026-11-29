@@ -6,7 +6,7 @@
 
 - name: Decommission Quickemu Package Repositories via repo_add
   ansible.builtin.include_role:
-    name: jcook3701.utils.repo_add
+    name: cookscodeinc.utils.repo_add
   vars:
     repo_add_id: "{{ quickemu_os_repo_id | default('quickemu') }}"
     repo_add_name: "{{ quickemu_os_repo_name | default('Quickemu PPA') }}"

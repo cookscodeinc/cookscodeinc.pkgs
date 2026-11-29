@@ -7,7 +7,7 @@
 
 - name: Execute Enterprise Host OS Cleanup Pipeline
   ansible.builtin.include_tasks: hosts/cleanup.yml
-  when: kerberos_client_nodes | default([]) | length > 0
+  when: kerberos_all_nodes | default([]) | length > 0
 
 - name: Execute Enterprise CIFS File Sharing Cleanup Pipeline
   ansible.builtin.include_tasks: cifs/cleanup.yml

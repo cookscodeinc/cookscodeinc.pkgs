@@ -13,4 +13,4 @@
 
     - name: Install rbenv
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.rbenv
+        name: cookscodeinc.pkgs.rbenv

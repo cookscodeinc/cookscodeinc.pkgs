@@ -30,7 +30,7 @@ docker_ce_os_buildx_pkg_names:
 docker_ce_os_directory:
   conf: "/etc/docker"
 
-# Repository Configuration for jcook3701.utils.repo_add
+# Repository Configuration for cookscodeinc.utils.repo_add
 docker_ce_os_repo_id: "docker-ce"
 docker_ce_os_repo_name: "Docker Community Edition Official DNF Repository"
 

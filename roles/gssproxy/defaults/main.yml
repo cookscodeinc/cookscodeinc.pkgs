@@ -69,7 +69,9 @@ gssproxy_services:
     trusted: true
 
   - name: "50-http"
-    enabled: "{{ 'httpd' in ansible_facts.packages or 'apache2' in ansible_facts.packages or 'nginx' in ansible_facts.packages }}"
+    enabled: >-
+      {{ 'httpd' in ansible_facts.packages or 'apache2' in ansible_facts.packages or 'nginx' in ansible_facts.packages
+      }}
     section: "service/HTTP"
     mechs: "krb5"
     socket: "/var/lib/gssproxy/default.sock"

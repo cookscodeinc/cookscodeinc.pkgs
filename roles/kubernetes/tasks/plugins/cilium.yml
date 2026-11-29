@@ -10,7 +10,7 @@
     dest: "{{ kubernetes_file.cilium_values }}"
     owner: root
     group: root
-    mode: '0600'
+    mode: "0600"
   become: true
 
 - name: Inspect existing Cilium Helm release

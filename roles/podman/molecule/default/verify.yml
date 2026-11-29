@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Verify podman installation
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Gather package facts
+      ansible.builtin.package_facts:
+        manager: "auto"
+
+    - name: Verify installed package
+      ansible.builtin.assert:
+        that:
+          - "'podman' in ansible_facts.packages"
+    - name: Verify the Podman binary
+      ansible.builtin.command: "podman --version"
+      changed_when: false

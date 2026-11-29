@@ -13,4 +13,4 @@
 
     - name: Install ruby
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.ruby
+        name: cookscodeinc.pkgs.ruby

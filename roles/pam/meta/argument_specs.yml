@@ -4,7 +4,9 @@
 argument_specs:
   main:
     short_description: "Manage PAM (Pluggable Authentication Modules) stack configuration."
-    description: "This role manages the system security architecture, configures authentication hooks, handles automated directory creation, and toggles hardware token and multi-factor validation stacks."
+    description: >-
+      This role manages the system security architecture, configures authentication hooks, handles automated directory
+      creation, and toggles hardware token and multi-factor validation stacks.
     author: "Jared W. Cook"
     options:
       pam_state:

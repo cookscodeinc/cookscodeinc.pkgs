@@ -13,13 +13,13 @@ jellyfin_directory:
   conf: "{{ jellyfin_os_directory.conf | default('/etc/jellyfin') }}"
   cache: "{{ jellyfin_os_directory.cache | default('/var/cache/jellyfin') }}"
   data: "{{ jellyfin_os_directory.data | default('/var/lib/jellyfin') }}"
-  default: "{{ jellyfin_os_directory.default | default('/var/default') }}"
+  default: "{{ jellyfin_os_directory.default | default('/etc/default') }}"
   log: "{{ jellyfin_os_directory.log | default('/var/log/jellyfin') }}"
-  override: "{{ jellyfin_directory.override  | default('/etc/systemd/system/jellyfin.service.d') }}"
+  override: "{{ jellyfin_os_directory.override | default('/etc/systemd/system/jellyfin.service.d') }}"
   plugins: "{{ jellyfin_os_directory.plugin | default('/var/lib/jellyfin/plugins') }}"
 
 jellyfin_file:
-  default: "{{ jellyfin_directory.default ~ '/jellyfin' | default('/var/default/jellyfin') }}"
+  default: "{{ jellyfin_directory.default ~ '/jellyfin' | default('/etc/default/jellyfin') }}"
   override: "{{ jellyfin_directory.override ~ '/jellyfin.service.conf'
                   | default('/etc/systemd/system/jellyfin.service.d/jellyfin.service.conf') }}"
 

@@ -13,4 +13,4 @@
 
     - name: Install snap
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.snap
+        name: cookscodeinc.pkgs.snap

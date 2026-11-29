@@ -19,7 +19,7 @@
     - nfs_utils_client_enable_mounts | bool
 
 - name: Manage declarative remote NFS file system mounts
-  ansible.builtin.mount:
+  ansible.posix.mount:
     src: "{{ mount.src }}"
     path: "{{ mount.path }}"
     fstype: "nfs"

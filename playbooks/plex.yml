@@ -13,4 +13,4 @@
 
     - name: Install Plex
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.plex
+        name: cookscodeinc.pkgs.plex

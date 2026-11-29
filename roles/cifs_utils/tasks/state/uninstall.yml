@@ -3,7 +3,7 @@
 ---
 - name: Force deep purge of CIFS Utilities packages and configuration files from the OS
   ansible.builtin.include_role:
-    name: jcook3701.utils.pkg_manager
+    name: cookscodeinc.utils.pkg_manager
   vars:
     pkg_manager_pkgs: "{{ cifs_utils_pkg_names | default([]) }}"
     pkg_manager_state: absent

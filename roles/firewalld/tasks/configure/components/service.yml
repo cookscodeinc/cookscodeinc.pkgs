@@ -11,7 +11,8 @@
   vars:
     service_name: "{{ custom_service.name }}"
     service_short: "{{ custom_service.short | default(custom_service.name) }}"
-    service_desc: "{{ custom_service.description | default('Custom service deployed by Ansible configuration pipelines') }}"
+    service_desc: >-
+      {{ custom_service.description | default('Custom service deployed by Ansible configuration pipelines') }}
     service_ports: "{{ custom_service.ports | default([]) }}"
   when: custom_service.name not in firewalld_native_services
   register: service_template_result

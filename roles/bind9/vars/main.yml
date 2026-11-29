@@ -8,17 +8,17 @@ bind9_tsig_clients: "{{ (bind9_secondary_servers + bind9_dydns_update_servers) |
 bind9_ip_loopback_space: "127.0.0"
 bind9_ip_loopback_address: "{{ bind9_ip_loopback_space }}.1"
 
-primary_ip: "{{ bind9_primary_servers | first | default('') }}"
-secondary_ip: "{{ bind9_secondary_servers | first | default('') }}"
-primary_hostname: >-
+bind9_primary_ip: "{{ bind9_primary_servers | first | default('') }}"
+bind9_secondary_ip: "{{ bind9_secondary_servers | first | default('') }}"
+bind9_primary_hostname: >-
   {{ (bind9_zone_records
       | selectattr('ip', 'defined')
-      | selectattr('ip', 'equalto', primary_ip)
+      | selectattr('ip', 'equalto', bind9_primary_ip)
       | first).hostname | default('') }}
-secondary_hostname: >-
+bind9_secondary_hostname: >-
   {{ (bind9_zone_records
       | selectattr('ip', 'defined')
-      | selectattr('ip', 'equalto', secondary_ip)
+      | selectattr('ip', 'equalto', bind9_secondary_ip)
       | first).hostname | default('') }}
 
 bind9_directory:
@@ -114,7 +114,8 @@ bind9_zones:
     type: "{{ 'master' if (bind9_is_primary | bool) else 'slave' }}"
     path: "{{ bind9_directory.zone }}"
     filename: "{{ '' if (bind9_is_primary | bool) else 'bak.' }}db.reverse-{{ bind9_reverse_ip_address_space }}.zone"
-    signed_filename: "{{ '' if (bind9_is_primary | bool) else 'bak.' }}db.reverse-{{ bind9_reverse_ip_address_space }}.signed"
+    signed_filename: >-
+      {{ '' if (bind9_is_primary | bool) else 'bak.' }}db.reverse-{{ bind9_reverse_ip_address_space }}.signed
     allow_update: "{{ bind9_dydns_update_servers if (bind9_enable_dydns | bool) else 'none' }}"
     key_directory: "{{ bind9_key_directory.dnssec }}/{{ bind9_reverse_ip_address_space }}.in-addr.arpa"
     dnssec_policy: "default"

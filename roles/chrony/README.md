@@ -24,12 +24,12 @@ Maintained by **Jared W. Cook** as part of the core infrastructure and container
 Install and configure **Chrony** NTP server.
 
 ``` shell
-$ ansible-playbook jcook3701.pkgs.chrony.yml -K
+$ ansible-playbook cookscodeinc.pkgs.chrony.yml -K
 ```
 
 Uninstall **Chrony** Server and remove configuration.
 
 ``` shell
-$ ansible-playbook jcook3701.pkgs.chrony.yml -K -e "chrony_state=absent"
+$ ansible-playbook cookscodeinc.pkgs.chrony.yml -K -e "chrony_state=absent"
 ```
 -->

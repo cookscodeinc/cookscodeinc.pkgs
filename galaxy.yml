@@ -1,4 +1,4 @@
-# galaxy.yml for jcook3701.pkgs
+# galaxy.yml for cookscodeinc.pkgs
 #
 # SPDX-FileCopyrightText: Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
@@ -16,7 +16,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ---
-namespace: "jcook3701"
+namespace: "cookscodeinc"
 name: "pkgs"
 version: "1.0.0"
 authors:
@@ -25,7 +25,7 @@ license:
   - AGPL-3.0-or-later
 readme: ./README.md
 description: >
-  Ansible installer for snap packages.
+  Ansible roles for system package management.
 
 tags:
   - lab
@@ -34,10 +34,17 @@ tags:
   - infrastructure
 
 dependencies:
-  jcook3701.utils: ">=1.0.0"
+  cookscodeinc.utils: ">=1.0.0"
   community.general: ">=12.0.0"
+  community.crypto: ">=2.15.0"
+  ansible.posix: ">=1.5.0"
 
 build_ignore:
+  - "molecule"
+  - "roles/*/molecule"
+  - ".ansible"
+  - "collections"
+  - "vendor"
   - "*.tar.gz"
   - ".gitignore"
   - ".gitattributes"
@@ -61,10 +68,10 @@ build_ignore:
   - "Makefile"
 
 repository: >-
-  https://github.com/jcook3701/jcook3701.pkgs
+  https://github.com/cookscodeinc/cookscodeinc.pkgs
 documentation: >-
-  https://github.com/jcook3701/jcook3701.pkgs/blob/master/README.md
+  https://github.com/cookscodeinc/cookscodeinc.pkgs/blob/master/README.md
 homepage: >-
-  https://github.com/jcook3701/jcook3701.pkgs
+  https://github.com/cookscodeinc/cookscodeinc.pkgs
 issues: >-
-  https://github.com/jcook3701/jcook3701.pkgs/issues
+  https://github.com/cookscodeinc/cookscodeinc.pkgs/issues

@@ -5,7 +5,7 @@
   ansible.builtin.include_tasks: uninstall.yml
 
 - name: Forcefully clean up active client network file system mounts
-  ansible.builtin.mount:
+  ansible.posix.mount:
     src: "{{ mount.src }}"
     path: "{{ mount.path }}"
     fstype: "{{ mount.fstype | default('nfs4') }}"

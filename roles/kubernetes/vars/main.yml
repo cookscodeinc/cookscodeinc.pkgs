@@ -31,7 +31,8 @@ kubernetes_file:
 kubernetes_node_name_effective: >-
   {{ kubernetes_node_name if kubernetes_node_name | length > 0 else ansible_facts['hostname'] | lower }}
 kubernetes_pod_subnet_effective: >-
-  {{ kubernetes_pod_subnet if kubernetes_pod_subnet | length > 0 else ('10.244.0.0/16' if kubernetes_cni_provider in ['calico', 'cilium'] else '') }}
+  {{ kubernetes_pod_subnet if kubernetes_pod_subnet | length > 0 else ('10.244.0.0/16' if kubernetes_cni_provider in
+  ['calico', 'cilium'] else '') }}
 kubernetes_cri_socket_effective: >-
   {{ kubernetes_cri_socket if kubernetes_cri_socket | length > 0 else {
     'containerd': 'unix:///run/containerd/containerd.sock',
@@ -40,7 +41,8 @@ kubernetes_cri_socket_effective: >-
     'docker': 'unix:///var/run/cri-dockerd.sock'
   }.get(kubernetes_engine, '') }}
 kubernetes_crictl_runtime_endpoint_effective: >-
-  {{ kubernetes_crictl_runtime_endpoint if kubernetes_crictl_runtime_endpoint | length > 0 else kubernetes_cri_socket_effective }}
+  {{ kubernetes_crictl_runtime_endpoint if kubernetes_crictl_runtime_endpoint | length > 0
+  else kubernetes_cri_socket_effective }}
 
 # -------------------------------------------------------------------------
 # Repository Identifiers

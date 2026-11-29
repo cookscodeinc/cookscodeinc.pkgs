@@ -23,7 +23,7 @@ virtualbox_os_pkg_names:
 virtualbox_os_directory:
   bin: "/sbin"
 
-# Repository Configuration for jcook3701.utils.repo_add
+# Repository Configuration for cookscodeinc.utils.repo_add
 virtualbox_os_repo_id: "virtualbox"
 virtualbox_os_repo_name: "Oracle VirtualBox Official DNF Repository"
 

@@ -49,7 +49,9 @@
     remote_src: true
   delegate_to: localhost
   run_once: true
-  become: "{{ true if openldap_directory.backup.startswith('/var') or openldap_directory.backup.startswith('/etc') else false }}"
+  become: >-
+    {{ true if openldap_directory.backup.startswith('/var') or openldap_directory.backup.startswith('/etc') else false
+    }}
   when: openldap_node_type == 'master'
 
 - name: Clean up temporary controller staging file

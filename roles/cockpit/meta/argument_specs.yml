@@ -18,4 +18,6 @@ argument_specs:
         required: false
         default: "client"
         choices: ["master", "client"]
-        description: "Controls the operational profile of the Cockpit deployment layout. Set to 'master' to deploy dashboard routing layers or 'client' for isolated endpoints."
+        description: >-
+          Controls the operational profile of the Cockpit deployment layout. Set to 'master' to deploy dashboard routing
+          layers or 'client' for isolated endpoints.

@@ -1,3 +1,19 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Install K3s from the configured package repositories
+  ansible.builtin.package:
+    name: "{{ k3s_pkg_names }}"
+    state: "present"
+  become: true
+
+- name: Configure K3s
+  ansible.builtin.include_tasks: "configure/main.yml"
+  when: k3s_manage_config | bool
+
+- name: Manage K3s service
+  ansible.builtin.systemd_service:
+    name: "{{ k3s_service }}"
+    enabled: "{{ k3s_service_enabled }}"
+    state: "{{ k3s_service_state }}"
+  become: true

@@ -1,3 +1,19 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Gather service facts
+  ansible.builtin.service_facts:
+
+- name: Stop and disable the K3s service when installed
+  ansible.builtin.systemd_service:
+    name: "{{ k3s_service }}"
+    enabled: false
+    state: "stopped"
+  when: k3s_service ~ '.service' in ansible_facts.services
+  become: true
+
+- name: Remove K3s packages
+  ansible.builtin.package:
+    name: "{{ k3s_pkg_names }}"
+    state: "absent"
+  become: true

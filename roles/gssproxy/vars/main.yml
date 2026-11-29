@@ -13,5 +13,8 @@ gssproxy_directory:
 
 gssproxy_file:
   conf: "{{ gssproxy_directory.conf ~ '/gssproxy.conf' | default('/etc/gssproxy/gssproxy.conf') }}"
-  default_nfs_conf: "{{ gssproxy_os_directory.conf ~ '/24-nfs-server.conf' | default('/etc/gssproxy/24-nfs-server.conf') }}" # vendor default file
+  # Vendor default file
+  default_nfs_conf: >-
+    {{ gssproxy_os_directory.conf ~ '/24-nfs-server.conf'
+    | default('/etc/gssproxy/24-nfs-server.conf') }}
   request_key_conf: "{{ gssproxy_directory.request_key ~ '/request-key.conf' | default('/etc/request-key.conf') }}"

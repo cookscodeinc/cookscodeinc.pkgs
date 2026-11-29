@@ -36,4 +36,4 @@ dependencies:
       mongodb_state: "{{ unifi_state | default('present') }}"
 
 collections:
-  - jcook3701.utils
+  - cookscodeinc.utils

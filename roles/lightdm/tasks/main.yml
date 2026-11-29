@@ -2,9 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 - name: Load LightDM OS-specific variables
-  ansible.builtin.include_vars: "{{ item }}"
+  ansible.builtin.include_vars: "{{ lightdm_vars }}"
   with_first_found:
     - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: lightdm_vars
+    label: "Loading variables from: {{ lightdm_vars }}"
 
 - name: Gather target host package facts
   ansible.builtin.package_facts:

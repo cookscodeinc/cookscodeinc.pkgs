@@ -1,5 +1,5 @@
 {#
-# db.reverse.zone.j2 for jcook3701.pkgs
+# db.reverse.zone.j2 for cookscodeinc.pkgs
 #
 # SPDX-FileCopyrightText: Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
@@ -20,27 +20,27 @@
 
 {%- macro db_reverse_zone() -%}
 $TTL 86400
-@   IN  SOA     {{ primary_hostname }}.{{ bind9_domain_name }}. root.{{ bind9_domain_name }}. (
+@   IN  SOA     {{ bind9_primary_hostname }}.{{ bind9_domain_name }}. root.{{ bind9_domain_name }}. (
         {{ ansible_date_time.year }}{{ ansible_date_time.month }}{{ ansible_date_time.day }}01  ;Serial
         3600        ;Refresh
         1800        ;Retry
         604800      ;Expire
         86400       ;Minimum TTL
 )
-@ IN NS {{ primary_hostname }}.{{ bind9_domain_name }}.
-{% if secondary_hostname %}
-@ IN NS {{ secondary_hostname }}.{{ bind9_domain_name }}.
+@ IN NS {{ bind9_primary_hostname }}.{{ bind9_domain_name }}.
+{% if bind9_secondary_hostname %}
+@ IN NS {{ bind9_secondary_hostname }}.{{ bind9_domain_name }}.
 {% endif %}
 
-{% if primary_ip and primary_hostname %}
-{{ primary_ip.split('.')[3] }} IN PTR {{ primary_hostname }}.{{ bind9_domain_name }}.
+{% if bind9_primary_ip and bind9_primary_hostname %}
+{{ bind9_primary_ip.split('.')[3] }} IN PTR {{ bind9_primary_hostname }}.{{ bind9_domain_name }}.
 {% endif %}
-{% if secondary_ip and secondary_hostname %}
-{{ secondary_ip.split('.')[3] }} IN PTR {{ secondary_hostname }}.{{ bind9_domain_name }}.
+{% if bind9_secondary_ip and bind9_secondary_hostname %}
+{{ bind9_secondary_ip.split('.')[3] }} IN PTR {{ bind9_secondary_hostname }}.{{ bind9_domain_name }}.
 {% endif %}
 
-{%- set ns1_octet = primary_ip.split('.')[3] | int if primary_ip else None %}
-{%- set ns2_octet = secondary_ip.split('.')[3] | int if secondary_ip else None %}
+{%- set ns1_octet = bind9_primary_ip.split('.')[3] | int if bind9_primary_ip else None %}
+{%- set ns2_octet = bind9_secondary_ip.split('.')[3] | int if bind9_secondary_ip else None %}
 {%- set processed_octets = [] %}
 {%- if ns1_octet is not none %}{%- set _ = processed_octets.append(ns1_octet) %}{%- endif %}
 {%- if ns2_octet is not none %}{%- set _ = processed_octets.append(ns2_octet) %}{%- endif %}

@@ -19,6 +19,6 @@ jellyfin_os_directory:
   conf: "/etc/jellyfin"
   cache: "/var/cache/jellyfin"
   data: "/var/lib/jellyfin"
-  default: "/var/default"
+  default: "/etc/default"
   log: "/var/log/jellyfin"
   plugin: "/var/lib/jellyfin/plugins"

@@ -3,7 +3,7 @@
 ---
 - name: Setup Jellyfin Package Repository across infrastructure
   ansible.builtin.include_role:
-    name: jcook3701.utils.repo_add
+    name: cookscodeinc.utils.repo_add
   vars:
     repo_add_id: "{{ jellyfin_repo_id }}"
     repo_add_name: "{{ jellyfin_repo_name }}"
@@ -18,7 +18,7 @@
     # Arch Linux Overrides
     repo_add_arch_server: "{{ jellyfin_arch_server | default(omit) }}"
   become: true
-  when: ansible_os_family in ['Debian', 'Redhat']
+  when: ansible_os_family in ['Debian', 'RedHat']
 
 - name: Install Jellyfin Media Server
   ansible.builtin.package:

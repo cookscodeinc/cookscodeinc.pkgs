@@ -104,8 +104,8 @@
 - name: Disable fstab swap entries for future boots
   ansible.builtin.replace:
     path: /etc/fstab
-    regexp: '^(\s*[^#\s]\S*\s+\S+\s+swap\s+.*)$'
-    replace: '# jcook3701.kubernetes disabled swap: \1'
+    regexp: "^(\\s*[^#\\s]\\S*\\s+\\S+\\s+swap\\s+.*)$"
+    replace: "# jcook3701.kubernetes disabled swap: \\1"
     backup: true
   become: true
   when: kubernetes_manage_swap | bool
@@ -158,7 +158,9 @@
 - name: Verify kubeadm major/minor matches requested Kubernetes version
   ansible.builtin.assert:
     that:
-      - (kubernetes_kubeadm_version.stdout | regex_search('v?[0-9]+\\.[0-9]+')) | regex_replace('^v', '') == kubernetes_kubernetes_major_minor_version
+      - >-
+        (kubernetes_kubeadm_version.stdout | regex_search('v?[0-9]+\\.[0-9]+')) | regex_replace('^v', '') ==
+        kubernetes_kubernetes_major_minor_version
     fail_msg: >-
       kubeadm's installed major/minor must match the requested cluster release.
       Check the installed collection and package repository selection.

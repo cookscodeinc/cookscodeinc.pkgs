@@ -6,7 +6,7 @@
 
 - name: Decommission Flatpak Package Repositories via repo_add
   ansible.builtin.include_role:
-    name: jcook3701.utils.repo_add
+    name: cookscodeinc.utils.repo_add
   vars:
     repo_add_id: "{{ flatpak_repo_id | default('flatpak') }}"
     repo_add_name: "{{ flatpak_repo_name | default('Flatpak PPA') }}"

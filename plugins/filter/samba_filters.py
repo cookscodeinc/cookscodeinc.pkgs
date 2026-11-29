@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 #
-# samba_filters.py for jcook3701.pkgs
+# samba_filters.py for cookscodeinc.pkgs
 #
 # SPDX-FileCopyrightText: Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later

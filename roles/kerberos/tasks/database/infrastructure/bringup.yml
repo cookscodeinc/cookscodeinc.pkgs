@@ -33,7 +33,7 @@
   when: kerberos_node_type == 'replica'
 
 - name: Execute Client Node OS Binding Verification Phase
-  ansible.builtin.include_tasks: client.yml
+  ansible.builtin.include_tasks: "client/main.yml"
   when:
     - kerberos_node_type == 'client'
     - false

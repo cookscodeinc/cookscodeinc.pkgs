@@ -41,6 +41,6 @@ virtualbox_file:
 virtualbox_command:
   vboxconfig: "{{ virtualbox_directory.bin }}/vboxconfig"
 
-# Repository Configuration for jcook3701.utils.repo_add
+# Repository Configuration for cookscodeinc.utils.repo_add
 virtualbox_repo_id: "{{ virtualbox_os_repo_id | default('virtualbox') }}"
 virtualbox_repo_name: "{{ virtualbox_os_repo_name | default('Oracle VirtualBox Official Repository') }}"

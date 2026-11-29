@@ -4,7 +4,8 @@
 argument_specs:
   main:
     short_description: "Manage Google Chrome installation and repository configuration"
-    description: "This role handles the lifecycle, system access management, and package repository configuration for Google Chrome."
+    description: >-
+      This role handles the lifecycle, system access management, and package repository configuration for Google Chrome.
     options:
       google_chrome_state:
         type: str

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 - name: Forcefully clean up active client CIFS network file system mounts
-  ansible.builtin.mount:
+  ansible.posix.mount:
     src: "{{ cifs_mount.src }}"
     path: "{{ cifs_mount.path }}"
     fstype: "cifs"
@@ -25,8 +25,8 @@
 - name: Restore native request-key configurations
   ansible.builtin.lineinfile:
     path: "{{ cifs_utils_file.request_key_conf }}"
-    regexp: '^#\s*(create\s+cifs\.spnego\s+.*\/usr\/sbin\/cifs\.upcall\s+-c\s+%k)'
-    line: '\1'
+    regexp: "^#\\s*(create\\s+cifs\\.spnego\\s+.*\\/usr\\/sbin\\/cifs\\.upcall\\s+-c\\s+%k)"
+    line: "\\1"
     backrefs: true
     state: "present"
   become: true

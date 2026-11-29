@@ -28,7 +28,9 @@
     path: "{{ openldap_tls_cert }}"
     csr_path: "{{ openldap_tls_csr }}"
     ownca_path: "{{ openldap_tls_ca_cert }}"
-    ownca_privatekey_content: "{{ hostvars[openldap_admin_servers | first | default(ansible_play_hosts | first)]['master_root_ca_key_raw']['content'] | b64decode }}"
+    ownca_privatekey_content: >-
+      {{ hostvars[openldap_admin_servers | first | default(ansible_play_hosts |
+      first)]['master_root_ca_key_raw']['content'] | b64decode }}
     provider: ownca
     select_crypto_backend: cryptography
     ownca_not_after: "+1095d"

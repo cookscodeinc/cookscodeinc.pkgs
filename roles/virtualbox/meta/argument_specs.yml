@@ -17,7 +17,8 @@ argument_specs:
         type: "str"
         default: "present"
         choices: ["present", "absent", "teardown"]
-        description: "The targeted structural execution state. Setting this to 'absent' purges packages and kernel drivers."
+        description: >-
+          The targeted structural execution state. Setting this to 'absent' purges packages and kernel drivers.
 
       virtualbox_users:
         type: "list"
@@ -33,7 +34,8 @@ argument_specs:
       virtualbox_manage_group:
         type: "bool"
         default: true
-        description: "Toggles whether the role ensures the foundational hypervisor execution group is actively maintained."
+        description: >-
+          Toggles whether the role ensures the foundational hypervisor execution group is actively maintained.
 
       # -------------------------------------------------------------------------
       # CLI Plugins & Companion Packages
@@ -41,7 +43,9 @@ argument_specs:
       virtualbox_install_extension_pack:
         type: "bool"
         default: true
-        description: "Controls whether the Oracle VM Extension Pack (enabling VRDE, USB 3.0, and NVMe boot) is automatically deployed."
+        description: >-
+          Controls whether the Oracle VM Extension Pack (enabling VRDE, USB 3.0, and NVMe boot) is automatically
+          deployed.
 
       # -------------------------------------------------------------------------
       # Hypervisor Selection Matrix & Mirrors
@@ -63,12 +67,14 @@ argument_specs:
       virtualbox_enable_dkms:
         type: "bool"
         default: true
-        description: "Enforces continuous module tracking to compile VirtualBox drivers automatically upon host kernel upgrades."
+        description: >-
+          Enforces continuous module tracking to compile VirtualBox drivers automatically upon host kernel upgrades.
 
       virtualbox_recompile_drivers:
         type: "bool"
         default: true
-        description: "Toggles whether tasks should run a fallback module recompilation swipe if kernel drivers are found missing."
+        description: >-
+          Toggles whether tasks should run a fallback module recompilation swipe if kernel drivers are found missing.
 
       # -------------------------------------------------------------------------
       # Host Networking & Security Constraints
@@ -76,13 +82,16 @@ argument_specs:
       virtualbox_manage_net_policy:
         type: "bool"
         default: true
-        description: "Determines whether the role strictly renders the global host-only networking access whitelist configuration sheet."
+        description: >-
+          Determines whether the role strictly renders the global host-only networking access whitelist configuration
+          sheet.
 
       virtualbox_hostonly_allowed_subnets:
         type: "list"
         elements: "str"
         default: ["192.168.56.0/21"]
-        description: "CIDR blocks that unprivileged local users are authorized to bind when allocating hypervisor bridge interfaces."
+        description: >-
+          CIDR blocks that unprivileged local users are authorized to bind when allocating hypervisor bridge interfaces.
 
       # -------------------------------------------------------------------------
       # System Environment & Default Path Configurations
@@ -95,7 +104,8 @@ argument_specs:
       virtualbox_headless_enabled:
         type: "bool"
         default: false
-        description: "Toggles whether VM execution tasks omit graphic user interfaces, optimizing execution for server layers."
+        description: >-
+          Toggles whether VM execution tasks omit graphic user interfaces, optimizing execution for server layers.
 
       virtualbox_headless_vrde_port:
         type: "int"
@@ -105,4 +115,5 @@ argument_specs:
       virtualbox_global_properties_custom:
         type: "dict"
         default: {}
-        description: "A free-form nested map passed downwards to apply unstructured global preferences via VBoxManage commands."
+        description: >-
+          A free-form nested map passed downwards to apply unstructured global preferences via VBoxManage commands.

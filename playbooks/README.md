@@ -41,7 +41,7 @@
 ## Vagrant
 
 ``` shell
-$ ansible-playbook jcook3701.pkgs.vagrant.yml -K -e "env=default-server"
+$ ansible-playbook cookscodeinc.pkgs.vagrant.yml -K -e "env=default-server"
 ```
 
 ## VirtualBox

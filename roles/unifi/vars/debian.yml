@@ -17,7 +17,7 @@ unifi_os_directory:
   lib_root: "/usr/lib/unifi"
   log_root: "/usr/lib/unifi/logs"
 
-# Repository Configuration for jcook3701.utils.repo_add
+# Repository Configuration for cookscodeinc.utils.repo_add
 unifi_os_repo_id: "unifi"
 unifi_os_repo_name: "UniFi Network Application"
 

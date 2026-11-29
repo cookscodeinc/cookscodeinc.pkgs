@@ -9,7 +9,7 @@ Meet [SDKMAN!](https://sdkman.io/) – your reliable companion for effortlessly 
 - Resolves each account's home directory from the system password database.
 - Installs the prerequisite `zip`, `unzip`, and `curl` packages.
 - Skips already-installed SDKMAN instances and does not install for `root`.
-- Does not depend on `jcook3701.utils.general` or `sudo_user`.
+- Does not depend on `cookscodeinc.utils.general` or `sudo_user`.
 
 ## Role Variables
 
@@ -29,7 +29,7 @@ The consuming playbook or inventory controls the target users:
   hosts: workstations
   become: true
   roles:
-    - role: "jcook3701.pkgs.sdkman"
+    - role: "cookscodeinc.pkgs.sdkman"
       vars:
         sdkman_users:
           - name: "developer"

@@ -20,7 +20,7 @@
   become: true
 
 - name: Enable NFS kernel debugging natively
-  ansible.builtin.sysctl:
+  ansible.posix.sysctl:
     name: sunrpc.nfsd_debug
     value: "32767"
     state: present
@@ -29,7 +29,7 @@
   when: nfs_utils_is_server | bool
 
 - name: Enable NFS client-side kernel debugging
-  ansible.builtin.sysctl:
+  ansible.posix.sysctl:
     name: sunrpc.nfs_debug
     value: "1023"
     state: present

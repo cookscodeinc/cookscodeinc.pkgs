@@ -15,9 +15,10 @@ nfs_utils_domain_name: "{{ nfs_utils_second_level_domain }}.{{ nfs_utils_top_lev
 # Toggle to determine if Kerberos (sssd-kdc) security layers are enabled
 nfs_utils_use_kerberos: false
 
-nfs_server_fqdn: "{{ ansible_fqdn | default(inventory_hostname) }}"
+# Legacy inventory input nfs_server_fqdn remains accepted.
+nfs_utils_server_fqdn: "{{ nfs_server_fqdn | default(ansible_fqdn | default(inventory_hostname)) }}"
 nfs_utils_krb5_realm: "{{ nfs_utils_domain_name | upper }}"
-nfs_utils_krb5_principal: "nfs/{{ nfs_server_fqdn }}@{{ nfs_utils_krb5_realm | upper }}"
+nfs_utils_krb5_principal: "nfs/{{ nfs_utils_server_fqdn }}@{{ nfs_utils_krb5_realm | upper }}"
 
 # Specialized path tracking your feature-isolated NFS keytab
 nfs_utils_server_keytab_path: "/etc/nfs.keytab"
@@ -27,7 +28,8 @@ nfs_utils_client_keytab_path: "/etc/krb5.keytab"
 nfs_utils_svcgssd_options: ""
 
 # GSS / Kerberos Daemon Defaults
-nfs_gss_provider: "gssproxy" # Options: gssproxy, svcgssd
+# Legacy inventory input nfs_gss_provider remains accepted.
+nfs_utils_gss_provider: "{{ nfs_gss_provider | default('gssproxy') }}" # Options: gssproxy, svcgssd
 
 # Name of the gssproxy socket to map inside the socket directory
 nfs_utils_gssproxy_socket_name: "gssproxy.sock"

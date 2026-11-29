@@ -4,12 +4,12 @@ AppArmor is an effective and easy-to-use Linux application security system. AppA
 
 **Install:**
 ``` shell
-$ ansible-playbook jcook3701.pkgs.apparmor.yml -K
+$ ansible-playbook cookscodeinc.pkgs.apparmor.yml -K
 ```
 
 **Uninstall:**
 ``` shell
-$ ansible-playbook jcook3701.pkgs.apparmor.yml -K -e "apparmor_state=absent"
+$ ansible-playbook cookscodeinc.pkgs.apparmor.yml -K -e "apparmor_state=absent"
 ```
 
 ## Author Information

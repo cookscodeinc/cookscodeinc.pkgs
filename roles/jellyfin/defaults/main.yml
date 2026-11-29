@@ -45,3 +45,6 @@ jellyfin_libraries:
     type: "tvshows"
     paths:
       - "/var/lib/jellyfin/media/tv"
+
+# Run the optional initial API setup. Disable for package-only deployments.
+jellyfin_manage_bootstrap: true

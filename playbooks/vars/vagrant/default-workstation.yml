@@ -6,27 +6,27 @@ my_vagrant_boxes:
 
 my_vagrant_roles:
 # Gui Tools
-  - jcook3701.pkgs.xfce
-  - jcook3701.pkgs.lightdm
-# - jcook3701.pkgs.i3
-  - jcook3701.pkgs.ros2
-  - jcook3701.pkgs.google_chrome
-# - jcook3701.pkgs.virtualbox
+  - cookscodeinc.pkgs.xfce
+  - cookscodeinc.pkgs.lightdm
+# - cookscodeinc.pkgs.i3
+  - cookscodeinc.pkgs.ros2
+  - cookscodeinc.pkgs.google_chrome
+# - cookscodeinc.pkgs.virtualbox
 # Package Installers
-  - jcook3701.pkgs.flatpak
-  - jcook3701.pkgs.docker_ce
-  - jcook3701.pkgs.snap
+  - cookscodeinc.pkgs.flatpak
+  - cookscodeinc.pkgs.docker_ce
+  - cookscodeinc.pkgs.snap
 # Developer tools
-  - jcook3701.pkgs.sdkman
-  - jcook3701.pkgs.nvm
-  - jcook3701.pkgs.rbenv
-  - jcook3701.pkgs.ruby
-  - jcook3701.pkgs.rust
-  - jcook3701.pkgs.rustup
-  - jcook3701.pkgs.ctop
-# - jcook3701.pkgs.mutt
+  - cookscodeinc.pkgs.sdkman
+  - cookscodeinc.pkgs.nvm
+  - cookscodeinc.pkgs.rbenv
+  - cookscodeinc.pkgs.ruby
+  - cookscodeinc.pkgs.rust
+  - cookscodeinc.pkgs.rustup
+  - cookscodeinc.pkgs.ctop
+# - cookscodeinc.pkgs.mutt
 # Extras
-  - jcook3701.pkgs.mixxx
-#  - jcook3701.pkgs.lutris # TODO: Move to flatpak version
+  - cookscodeinc.pkgs.mixxx
+#  - cookscodeinc.pkgs.lutris # TODO: Move to flatpak version
 # TODO:
-# - jcook3701.pkgs.sssd
+# - cookscodeinc.pkgs.sssd

@@ -13,4 +13,4 @@
 
     - name: Installing rust
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.rust
+        name: cookscodeinc.pkgs.rust

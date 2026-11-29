@@ -11,6 +11,11 @@
     - ansible_facts.services is defined
     - nfs_utils_server_service ~ '.service' in ansible_facts.services
 
+- name: Reload systemd configuration for nfs server helper
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  become: true
+
 - name: Restart nfs server helper service
   ansible.builtin.service:
     name: "{{ nfs_utils_server_helper_service }}"
