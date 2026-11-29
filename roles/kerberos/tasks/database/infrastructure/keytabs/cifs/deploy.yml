@@ -3,7 +3,7 @@
 ---
 - name: Verify if CIFS service keys are already present on target endpoint
   ansible.builtin.command: "klist -k {{ kerberos_keytabs.cifs_default }}"
-  register: endpoint_cifs_file_check
+  register: kerberos_endpoint_cifs_file_check
   changed_when: false
   failed_when: false
   when: inventory_hostname in (kerberos_samba_file_servers | default([]) + kerberos_samba_client_nodes | default([]))
@@ -14,7 +14,7 @@
   vars:
     target_node: "{{ inventory_hostname.split('.') | first }}"
     target_controller_staging: "{{ kerberos_keytabs.controller_cifs_staging }}"
-  register: controller_cifs_staging_stat
+  register: kerberos_controller_cifs_staging_stat
   delegate_to: localhost
   become: false
   when: inventory_hostname in (kerberos_samba_file_servers | default([]) + kerberos_samba_client_nodes | default([]))
@@ -31,8 +31,8 @@
     target_controller_staging: "{{ kerberos_keytabs.controller_cifs_staging }}"
   when:
     - inventory_hostname in (kerberos_samba_file_servers | default([]) + kerberos_samba_client_nodes | default([]))
-    - controller_cifs_staging_stat.stat.exists | default(false)
-    - ('cifs/' not in endpoint_cifs_file_check.stdout | lower)
+    - kerberos_controller_cifs_staging_stat.stat.exists | default(false)
+    - ('cifs/' not in kerberos_endpoint_cifs_file_check.stdout | lower)
 
 - name: Securely activate client standalone CIFS keytab file from landing pad
   ansible.builtin.copy:
@@ -45,4 +45,4 @@
   become: true
   when:
     - inventory_hostname in (kerberos_samba_file_servers | default([]) + kerberos_samba_client_nodes | default([]))
-    - ('cifs/' not in endpoint_cifs_file_check.stdout | lower)
+    - ('cifs/' not in kerberos_endpoint_cifs_file_check.stdout | lower)

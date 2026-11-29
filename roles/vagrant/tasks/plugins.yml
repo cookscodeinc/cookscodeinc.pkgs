@@ -3,7 +3,7 @@
 ---
 - name: Get list of installed vagrant plugins
   ansible.builtin.command: vagrant plugin list
-  register: installed_plugins
+  register: vagrant_installed_plugins
   changed_when: false
   become: true
   become_user: "{{ sudo_user }}"
@@ -13,10 +13,10 @@
 - name: DEBUG | Diagnostic Output
   ansible.builtin.debug:
     msg:
-      - "STDOUT: >>>{{ installed_plugins.stdout }}<<<"
+      - "STDOUT: >>>{{ vagrant_installed_plugins.stdout }}<<<"
       - "PLUGIN_VAR: >>>{{ plugin }}<<<"
       - "VAR_TYPE: {{ vagrant_plugins | type_debug }}"
-      - "SEARCH_TEST: {{ not (installed_plugins.stdout is search(plugin)) }}"
+      - "SEARCH_TEST: {{ not (vagrant_installed_plugins.stdout is search(plugin)) }}"
   loop: "{{ vagrant_plugins }}"
   loop_control:
     loop_var: plugin
@@ -31,4 +31,4 @@
   become_user: "{{ sudo_user }}"
   when:
     - sudo_user != "root"
-    - not (installed_plugins.stdout is search(plugin))
+    - not (vagrant_installed_plugins.stdout is search(plugin))

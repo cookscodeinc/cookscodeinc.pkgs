@@ -7,12 +7,12 @@
   vars:
     dump_file: "{{ kerberos_file.replica_datatrans | default('/etc/krb5kdc/replica_datatrans') }}"
   become: true
-  register: _master_db_dump
-  changed_when: _master_db_dump.rc == 0
+  register: _kerberos_master_db_dump
+  changed_when: _kerberos_master_db_dump.rc == 0
   failed_when: >-
-    _master_db_dump.rc != 0 or
-    'error' in _master_db_dump.stderr | lower or
-    'failed' in _master_db_dump.stderr | lower
+    _kerberos_master_db_dump.rc != 0 or
+    'error' in _kerberos_master_db_dump.stderr | lower or
+    'failed' in _kerberos_master_db_dump.stderr | lower
   when:
     - kerberos_node_type == 'master'
     - kerberos_replica_servers | length > 0
@@ -28,12 +28,12 @@
     loop_var: replica_fqdn
     label: "{{ replica_fqdn }}"
   become: true
-  register: _master_db_prop
-  changed_when: _master_db_prop.rc == 0
+  register: _kerberos_master_db_prop
+  changed_when: _kerberos_master_db_prop.rc == 0
   failed_when: >-
-    _master_db_prop.rc != 0 or
-    'error' in _master_db_prop.stderr | lower or
-    'failed' in _master_db_prop.stderr | lower
+    _kerberos_master_db_prop.rc != 0 or
+    'error' in _kerberos_master_db_prop.stderr | lower or
+    'failed' in _kerberos_master_db_prop.stderr | lower
   when:
     - kerberos_node_type == 'master'
     - kerberos_replica_servers | length > 0

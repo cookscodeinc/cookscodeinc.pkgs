@@ -21,7 +21,7 @@
   args:
     chdir: "{{ key_dir }}"
     creates: "{{ key_dir }}/{{ client_fqdn }}-tsig.key"
-  register: tsig_keygen_output
+  register: bind9_tsig_keygen_output
   loop: "{{ bind9_tsig_clients }}"
   loop_control:
     loop_var: client_fqdn
@@ -36,7 +36,7 @@
     mode: "0640"
   vars:
     key_dir: "{{ bind9_key_directory.tsig }}/{{ key.client_fqdn }}"
-  loop: "{{ tsig_keygen_output.results }}"
+  loop: "{{ bind9_tsig_keygen_output.results }}"
   loop_control:
     loop_var: key
     label: "Writing key file for {{ key.client_fqdn | default('skipped') }}"

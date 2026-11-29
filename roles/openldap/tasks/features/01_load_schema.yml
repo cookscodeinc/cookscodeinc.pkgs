@@ -20,10 +20,10 @@
       set -o pipefail && iconv -f UTF-8 -t UTF-8
       -c {{ openldap_directory.schema }}/{{ current_feature_name }}.ldif 2>&1 |
       ldapadd -Y EXTERNAL -H ldapi:///
-  register: feature_schema_result
+  register: openldap_feature_schema_result
   failed_when:
-    - feature_schema_result.rc != 0
-    - "'duplicate ' not in feature_schema_result.stderr | lower"
-    - "'already exists' not in feature_schema_result.stderr | lower"
-  changed_when: "'adding new entry' in feature_schema_result.stdout | lower"
+    - openldap_feature_schema_result.rc != 0
+    - "'duplicate ' not in openldap_feature_schema_result.stderr | lower"
+    - "'already exists' not in openldap_feature_schema_result.stderr | lower"
+  changed_when: "'adding new entry' in openldap_feature_schema_result.stdout | lower"
   become: true

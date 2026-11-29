@@ -3,7 +3,7 @@
 ---
 - name: Identify Any Installed VirtualBox Extension Packs
   ansible.builtin.command: "VBoxManage list extpacks"
-  register: vbox_installed_extpacks
+  register: virtualbox_vbox_installed_extpacks
   changed_when: false
   failed_when: false
   become: true
@@ -12,8 +12,8 @@
   ansible.builtin.command: "VBoxManage extpack uninstall 'Oracle VM VirtualBox Extension Pack'"
   become: true
   when:
-    - vbox_installed_extpacks.rc == 0
-    - "'Oracle VM VirtualBox Extension Pack' in vbox_installed_extpacks.stdout"
+    - virtualbox_vbox_installed_extpacks.rc == 0
+    - "'Oracle VM VirtualBox Extension Pack' in virtualbox_vbox_installed_extpacks.stdout"
 
 - name: Stop and Disable VirtualBox System Services
   ansible.builtin.systemd:

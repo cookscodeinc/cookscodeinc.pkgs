@@ -13,16 +13,16 @@
     loop_var: nfs_server_fqdn
     index_var: loop_idx
     label: "Injecting NFS keys for: {{ nfs_server_fqdn }}"
-  register: _nfs_key_injection
-  changed_when: "'added' in _nfs_key_injection.stdout | lower"
+  register: _kerberos_nfs_key_injection
+  changed_when: "'added' in _kerberos_nfs_key_injection.stdout | lower"
   failed_when: >-
-    (_nfs_key_injection.rc is defined and _nfs_key_injection.rc != 0) or
-    ('error' in _nfs_key_injection.stdout | lower) or
-    ('failed' in _nfs_key_injection.stdout | lower)
+    (_kerberos_nfs_key_injection.rc is defined and _kerberos_nfs_key_injection.rc != 0) or
+    ('error' in _kerberos_nfs_key_injection.stdout | lower) or
+    ('failed' in _kerberos_nfs_key_injection.stdout | lower)
   when:
     - (kerberos_nfs_file_servers | default([]) + kerberos_nfs_client_nodes | default([])) | length > 0
     - inventory_hostname in kerberos_admin_servers
-    - ('principal does not exist' in master_nfs_db_check.results[loop_idx].stderr | lower)
+    - ('principal does not exist' in kerberos_master_nfs_db_check.results[loop_idx].stderr | lower)
   become: true
 
 - name: Fetch fully compiled NFS service keytabs back to the Ansible controller

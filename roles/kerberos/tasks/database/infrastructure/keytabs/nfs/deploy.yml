@@ -3,7 +3,7 @@
 ---
 - name: Verify if NFS service keys are already present on target endpoint
   ansible.builtin.command: "klist -k {{ kerberos_keytabs.nfs_default }}"
-  register: endpoint_nfs_file_check
+  register: kerberos_endpoint_nfs_file_check
   changed_when: false
   failed_when: false
   when: inventory_hostname in (kerberos_nfs_file_servers | default([]) + kerberos_nfs_client_nodes | default([]))
@@ -14,7 +14,7 @@
   vars:
     target_node: "{{ inventory_hostname.split('.') | first }}"
     target_controller_staging: "{{ kerberos_keytabs.controller_nfs_staging }}"
-  register: controller_nfs_staging_stat
+  register: kerberos_controller_nfs_staging_stat
   delegate_to: localhost
   become: false
   when: inventory_hostname in (kerberos_nfs_file_servers | default([]) + kerberos_nfs_client_nodes | default([]))
@@ -31,8 +31,8 @@
     target_controller_staging: "{{ kerberos_keytabs.controller_nfs_staging }}"
   when:
     - inventory_hostname in (kerberos_nfs_file_servers | default([]) + kerberos_nfs_client_nodes | default([]))
-    - controller_nfs_staging_stat.stat.exists | default(false)
-    - ('nfs/' not in endpoint_nfs_file_check.stdout | lower)
+    - kerberos_controller_nfs_staging_stat.stat.exists | default(false)
+    - ('nfs/' not in kerberos_endpoint_nfs_file_check.stdout | lower)
 
 - name: Securely activate client standalone NFS keytab file from landing pad
   ansible.builtin.copy:
@@ -45,4 +45,4 @@
   become: true
   when:
     - inventory_hostname in (kerberos_nfs_file_servers | default([]) + kerberos_nfs_client_nodes | default([]))
-    - "'nfs/' not in endpoint_nfs_file_check.stdout | lower"
+    - "'nfs/' not in kerberos_endpoint_nfs_file_check.stdout | lower"

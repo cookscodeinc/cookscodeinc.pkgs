@@ -11,10 +11,10 @@
   loop_control:
     loop_var: user
     label: "Enforce Lifecycle Policies -> {{ user.username }}"
-  register: identity_policy_modify_cmd
+  register: kerberos_identity_policy_modify_cmd
   changed_when: false
   failed_when: >-
-    identity_policy_modify_cmd.rc != 0 or
-    ('error' in identity_policy_modify_cmd.stderr | lower or
-    'failed' in identity_policy_modify_cmd.stderr | lower)
+    kerberos_identity_policy_modify_cmd.rc != 0 or
+    ('error' in kerberos_identity_policy_modify_cmd.stderr | lower or
+    'failed' in kerberos_identity_policy_modify_cmd.stderr | lower)
   become: true
