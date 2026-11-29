@@ -1,6 +1,11 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Display lightdm role state
+  ansible.builtin.debug:
+    msg: "{{ lightdm_state }}"
+  when: lightdm_debug | bool
+
 - name: Load LightDM OS-specific variables
   ansible.builtin.include_vars: "{{ lightdm_vars }}"
   with_first_found:

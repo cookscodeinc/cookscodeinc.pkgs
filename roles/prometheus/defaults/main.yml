@@ -6,3 +6,4 @@ prometheus_state: present
 prometheus_exporter: prometheus-node-exporter
 
 prometheus_port: 9100
+prometheus_debug: false

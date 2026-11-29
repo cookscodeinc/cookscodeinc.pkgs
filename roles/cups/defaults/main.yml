@@ -16,3 +16,4 @@ cups_allowed_networks:
 
 cups_servers:
   - "192.168.1.50"
+cups_debug: false

@@ -1,6 +1,11 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Display code role state
+  ansible.builtin.debug:
+    msg: "{{ code_state }}"
+  when: code_debug | bool
+
 - name: Load Visual Studio Code OS-specific variables
   ansible.builtin.include_vars: "{{ code_vars }}"
   with_first_found:

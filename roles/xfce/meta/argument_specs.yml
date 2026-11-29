@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure xfce role inputs."
+    options:
+      xfce_state:
+        type: "str"
+        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        default: "present"
+      xfce_user:
+        type: "str"
+        description: "Account or application user name."
+      xfce_theme:
+        type: "str"
+        description: "Desktop theme."
+        default: "Arc-Dark"
+      xfce_icon_theme:
+        type: "str"
+        description: "Desktop icon theme."
+        default: "Papirus-Dark"
+      xfce_button_layout:
+        type: "str"
+        description: "Window button layout."
+        default: "O|SHMC"
+      xfce_interface_font:
+        type: "str"
+        description: "Desktop interface font."
+        default: "Noto Sans 10"
+      xfce_mono_font:
+        type: "str"
+        description: "Monospace font."
+        default: "JetBrains Mono 10"
+      xfce_autostart_apps:
+        type: "list"
+        description: "Desktop autostart application mappings."
+        elements: "dict"
+      xfce_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

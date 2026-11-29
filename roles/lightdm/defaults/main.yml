@@ -16,3 +16,4 @@ lightdm_greeter_hide_users: false
 
 lightdm_directory:
   config: "/etc/lightdm/"
+lightdm_debug: false

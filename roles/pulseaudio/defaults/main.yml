@@ -14,3 +14,4 @@ pulseaudio_port: "4713"
 
 # System-wide vs user mode (False is highly recommended by PulseAudio)
 pulseaudio_system_wide: false
+pulseaudio_debug: false

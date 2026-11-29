@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure mkchromecast role inputs."
+    options:
+      mkchromecast_state:
+        type: "str"
+        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        default: "present"
+      mkchromecast_manage_firewall:
+        type: "bool"
+        description: "Manage firewall rules."
+        default: true
+      mkchromecast_firewall_backend:
+        type: "str"
+        description: "Firewall backend."
+        default: "ufw"
+      mkchromecast_firewall_rules:
+        type: "list"
+        description: "Firewall rule mappings."
+        elements: "dict"
+      mkchromecast_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

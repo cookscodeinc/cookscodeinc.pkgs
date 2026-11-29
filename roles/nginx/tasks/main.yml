@@ -1,10 +1,19 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Display nginx role state
+  ansible.builtin.debug:
+    msg: "{{ nginx_state }}"
+  when: nginx_debug | bool
+
 - name: Load Nginx OS-specific variables
-  ansible.builtin.include_vars: "{{ item }}"
+  ansible.builtin.include_vars: "{{ nginx_vars_file }}"
   with_first_found:
     - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: nginx_vars_file
+    label: "{{ nginx_vars_file }}"
+
 
 - name: Install Nginx binaries
   ansible.builtin.import_tasks: install.yml

@@ -5,3 +5,4 @@ grafana_state: present
 
 grafana_user: admin
 grafana_password: admin
+grafana_debug: false

@@ -1,6 +1,11 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Display bash role state
+  ansible.builtin.debug:
+    msg: "{{ bash_state }}"
+  when: bash_debug | bool
+
 - name: Collect running user facts
   ansible.builtin.include_role:
     name: cookscodeinc.utils.general

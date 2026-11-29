@@ -1,14 +1,23 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Display grafana role state
+  ansible.builtin.debug:
+    msg: "{{ grafana_state }}"
+  when: grafana_debug | bool
+
 - name: Gather target host package facts
   ansible.builtin.package_facts:
     manager: auto
 
 - name: Load Grafana OS-specific variables
-  ansible.builtin.include_vars: "{{ item }}"
+  ansible.builtin.include_vars: "{{ grafana_vars_file }}"
   with_first_found:
     - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: grafana_vars_file
+    label: "{{ grafana_vars_file }}"
+
 
 - name: Install Grafana
   ansible.builtin.include_tasks: install.yml

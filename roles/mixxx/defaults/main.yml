@@ -5,3 +5,4 @@ mixxx_conf:
   gpg: "0x4716DAB5"
 
 mixxx_state: present
+mixxx_debug: false

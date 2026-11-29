@@ -5,3 +5,4 @@
 ros2_flavor: "desktop"
 
 ros2_state: present
+ros2_debug: false

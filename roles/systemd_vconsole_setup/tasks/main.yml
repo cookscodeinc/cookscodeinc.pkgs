@@ -1,3 +1,26 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Validate virtual console inputs
+  ansible.builtin.assert:
+    that:
+      - systemd_vconsole_setup_pkg_names | length > 0
+      - not systemd_vconsole_setup_manage_config | bool or systemd_vconsole_setup_keymap is match('^[A-Za-z0-9._+-]+$')
+      - systemd_vconsole_setup_font == '' or systemd_vconsole_setup_font is match('^[A-Za-z0-9._+-]+$')
+
+- name: Display virtual console configuration
+  ansible.builtin.debug:
+    msg: "{{ systemd_vconsole_setup_state }}"
+  when: systemd_vconsole_setup_debug | bool
+
+- name: Install virtual console
+  ansible.builtin.include_tasks: "state/install.yml"
+  when: systemd_vconsole_setup_state == 'present'
+
+- name: Remove virtual console
+  ansible.builtin.include_tasks: "state/uninstall.yml"
+  when: systemd_vconsole_setup_state == 'absent'
+
+- name: Teardown virtual console
+  ansible.builtin.include_tasks: "state/teardown.yml"
+  when: systemd_vconsole_setup_state == 'teardown'

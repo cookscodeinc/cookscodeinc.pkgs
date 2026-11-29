@@ -1,3 +1,26 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Validate NVIDIA driver package selection
+  ansible.builtin.assert:
+    that:
+      - nvidia_pkg_names | length > 0
+      - nvidia_pkg_names | reject('equalto', '') | list | length == nvidia_pkg_names | length
+    fail_msg: "Set explicit package names available from the configured operating-system repositories."
+
+- name: Display NVIDIA driver configuration
+  ansible.builtin.debug:
+    msg: "{{ nvidia_state }}"
+  when: nvidia_debug | bool
+
+- name: Install NVIDIA driver
+  ansible.builtin.include_tasks: "state/install.yml"
+  when: nvidia_state == 'present'
+
+- name: Remove NVIDIA driver
+  ansible.builtin.include_tasks: "state/uninstall.yml"
+  when: nvidia_state == 'absent'
+
+- name: Teardown NVIDIA driver
+  ansible.builtin.include_tasks: "state/teardown.yml"
+  when: nvidia_state == 'teardown'

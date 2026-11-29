@@ -1,4 +1,10 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-systemd_vconsole_setup_state: present
+systemd_vconsole_setup_state: "present"
+systemd_vconsole_setup_debug: false
+systemd_vconsole_setup_pkg_names: ["kbd"]
+systemd_vconsole_setup_manage_config: false
+systemd_vconsole_setup_keymap: ""
+systemd_vconsole_setup_font: ""
+systemd_vconsole_setup_apply_config: false

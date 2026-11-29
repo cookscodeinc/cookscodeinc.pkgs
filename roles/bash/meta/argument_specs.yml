@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure bash role inputs."
+    options:
+      bash_state:
+        type: "str"
+        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        default: "present"
+      bash_user_name:
+        type: "str"
+        description: "Account name for the generated user configuration."
+      bash_user_group:
+        type: "str"
+        description: "Group for the generated user configuration."
+      bash_user_home:
+        type: "str"
+        description: "Home directory for the generated user configuration."
+      bash_show_git_branch:
+        type: "bool"
+        description: "Include the current Git branch in the shell prompt."
+        default: true
+      bash_history_size:
+        type: "int"
+        description: "Shell history size."
+        default: 10000
+      bash_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

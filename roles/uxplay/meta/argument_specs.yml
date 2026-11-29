@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure uxplay role inputs."
+    options:
+      uxplay_state:
+        type: "str"
+        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        default: "present"
+      uxplay_desktop_icon:
+        type: "bool"
+        description: "Create a desktop launcher."
+        default: true
+      uxplay_desktop_gui:
+        type: "str"
+        description: "Desktop environment for the launcher."
+        default: "xfce"
+      uxplay_firewall_backend:
+        type: "str"
+        description: "Firewall backend."
+        default: "ufw"
+      uxplay_firewall_rules:
+        type: "list"
+        description: "Firewall rule mappings."
+        elements: "dict"
+      uxplay_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

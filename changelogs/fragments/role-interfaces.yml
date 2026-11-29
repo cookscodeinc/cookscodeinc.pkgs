@@ -1,0 +1,7 @@
+---
+minor_changes:
+  - Add package lifecycles for AppArmor, NVIDIA, SELinux, Vault and the WireGuard web interfaces.
+  - Manage the virtual console configuration without removing shared system packages.
+  - Complete missing argument specifications and debug toggles for existing package roles.
+bugfixes:
+  - Supply the documented DHCP prefix-length default and recognize the Quickemu lifecycle variable.

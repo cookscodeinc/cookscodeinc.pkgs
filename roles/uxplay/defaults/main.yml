@@ -25,3 +25,4 @@ uxplay_firewall_rules:
   - port: 5353
     proto: "udp"
     comment: "mDNS / Bonjour discovery"
+uxplay_debug: false

@@ -1,10 +1,19 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Display openvpn role state
+  ansible.builtin.debug:
+    msg: "{{ openvpn_state }}"
+  when: openvpn_debug | bool
+
 - name: Load OpenVPN OS-specific variables
-  ansible.builtin.include_vars: "{{ item }}"
+  ansible.builtin.include_vars: "{{ openvpn_vars_file }}"
   with_first_found:
     - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: openvpn_vars_file
+    label: "{{ openvpn_vars_file }}"
+
 
 - name: Install OpenVPN
   ansible.builtin.include_tasks: install.yml

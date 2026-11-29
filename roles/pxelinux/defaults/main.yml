@@ -2,3 +2,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 pxelinux_state: present
+pxelinux_debug: false
