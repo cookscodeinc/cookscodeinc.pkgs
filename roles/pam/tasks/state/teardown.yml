@@ -29,9 +29,9 @@
 # =================================================================
 - name: Revert Red Hat authselect configuration profile back to local OS defaults
   ansible.builtin.command: "authselect select local --force"
-  register: authselect_reset_cmd
-  changed_when: "'Profile' in authselect_reset_cmd.stdout or 'Writing' in authselect_reset_cmd.stdout"
-  failed_when: authselect_reset_cmd.rc != 0
+  register: pam_authselect_reset_cmd
+  changed_when: "'Profile' in pam_authselect_reset_cmd.stdout or 'Writing' in pam_authselect_reset_cmd.stdout"
+  failed_when: pam_authselect_reset_cmd.rc != 0
   become: true
   when: ansible_facts['os_family'] == 'RedHat'
 

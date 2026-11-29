@@ -26,7 +26,7 @@
     status_code: [200, 204]
   vars:
     payload_type: "user"
-  register: user_creation_result
+  register: jellyfin_user_creation_result
 
 - name: API - Formally signal backend that wizard is completed
   ansible.builtin.uri:
@@ -42,11 +42,11 @@
     body: "{{ lookup('template', 'startup_payloads.json.j2') }}"
   vars:
     payload_type: "login"
-  register: auth_response
+  register: jellyfin_auth_response
 
 - name: Set administrative API Token fact
   ansible.builtin.set_fact:
-    jellyfin_api_token: "{{ auth_response.json.AccessToken }}"
+    jellyfin_api_token: "{{ jellyfin_auth_response.json.AccessToken }}"
 
 - name: API - Provision virtual media folders
   ansible.builtin.uri:
