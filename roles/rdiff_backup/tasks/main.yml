@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display rdiff backup role state
+  ansible.builtin.debug:
+    msg: "{{ rdiff_backup_state }}"
+  when: rdiff_backup_debug | bool
+
+- name: Load rdiff-backup OS-specific variables
+  ansible.builtin.include_vars: "{{ rdiff_backup_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: rdiff_backup_vars_file
+    label: "{{ rdiff_backup_vars_file }}"
+
+
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Install rdiff-backup packages
+  ansible.builtin.include_tasks: install.yml
+  when: rdiff_backup_state | default('present') == 'present'
+
+- name: Uninstall rdiff-backup packages
+  ansible.builtin.include_tasks: uninstall.yml
+  when:
+    - rdiff_backup_state | default('present') == 'absent'
+    - rdiff_backup_pkg_names[0] in ansible_facts.packages

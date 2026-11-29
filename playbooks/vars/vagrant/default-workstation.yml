@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+my_vagrant_boxes:
+  - { server_vars: default-workstation.yml }
+
+my_vagrant_roles:
+# Gui Tools
+  - cookscodeinc.pkgs.xfce
+  - cookscodeinc.pkgs.lightdm
+# - cookscodeinc.pkgs.i3
+  - cookscodeinc.pkgs.ros2
+  - cookscodeinc.pkgs.google_chrome
+# - cookscodeinc.pkgs.virtualbox
+# Package Installers
+  - cookscodeinc.pkgs.flatpak
+  - cookscodeinc.pkgs.docker_ce
+  - cookscodeinc.pkgs.snap
+# Developer tools
+  - cookscodeinc.pkgs.sdkman
+  - cookscodeinc.pkgs.nvm
+  - cookscodeinc.pkgs.rbenv
+  - cookscodeinc.pkgs.ruby
+  - cookscodeinc.pkgs.rust
+  - cookscodeinc.pkgs.rustup
+  - cookscodeinc.pkgs.ctop
+# - cookscodeinc.pkgs.mutt
+# Extras
+  - cookscodeinc.pkgs.mixxx
+#  - cookscodeinc.pkgs.lutris # TODO: Move to flatpak version
+# TODO:
+# - cookscodeinc.pkgs.sssd

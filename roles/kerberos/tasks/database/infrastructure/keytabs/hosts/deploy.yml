@@ -1,0 +1,102 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Deliver the current endpoint host identity
+  when:
+    - inventory_hostname in kerberos_all_nodes
+    - not ansible_check_mode
+  become: true
+  block:
+    - name: Validate the current endpoint principal name
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname is match('^[A-Za-z0-9][A-Za-z0-9.-]*$')
+
+    - name: Inspect the endpoint system keytab
+      ansible.builtin.command:
+        argv: ["klist", "-k", "{{ kerberos_keytabs.system_default }}"]
+      register: kerberos_host_existing
+      changed_when: false
+      failed_when: false
+      no_log: true
+
+    - name: Install a missing host identity without discarding other service keys
+      when: >-
+        not (kerberos_host_existing.stdout | regex_search(
+          'host/' ~ (inventory_hostname | regex_escape) ~ '@' ~ (kerberos_realm | regex_escape) ~ '(\s|$)'))
+      block:
+        - name: Require completed primary KDC staging
+          ansible.builtin.assert:
+            that:
+              - hostvars[kerberos_admin_servers | first].kerberos_host_controller_stage.path is defined
+            fail_msg: "Host keytabs must be staged by the primary KDC before endpoint delivery."
+
+        - name: Create a private endpoint merge directory
+          ansible.builtin.tempfile:
+            state: "directory"
+            path: "{{ kerberos_keytabs.system_default | dirname }}"
+            prefix: "hosts-merge-"
+          register: kerberos_host_merge_dir
+          no_log: true
+
+        - name: Copy only this endpoint's staged identity
+          ansible.builtin.copy:
+            src: >-
+              {{ hostvars[kerberos_admin_servers | first].kerberos_host_controller_stage.path
+                 ~ '/' ~ inventory_hostname ~ '.keytab' }}
+            dest: "{{ kerberos_host_merge_dir.path }}/incoming.keytab"
+            mode: "0600"
+          no_log: true
+
+        - name: Check if the original system keytab exists
+          ansible.builtin.stat:
+            path: "{{ kerberos_keytabs.system_default }}"
+          register: kerberos_host_original
+
+        - name: Refuse to overwrite an unreadable or invalid existing keytab
+          ansible.builtin.assert:
+            that:
+              - not kerberos_host_original.stat.exists or kerberos_host_existing.rc == 0
+
+        - name: Merge the existing keytab and host identity into a fresh file
+          ansible.builtin.command:
+            argv: ["ktutil"]
+            stdin: |
+              {% if kerberos_host_original.stat.exists %}
+              read_kt {{ kerberos_keytabs.system_default }}
+              {% endif %}
+              read_kt {{ kerberos_host_merge_dir.path }}/incoming.keytab
+              write_kt {{ kerberos_host_merge_dir.path }}/merged.keytab
+              quit
+          register: kerberos_host_merge
+          changed_when: true
+          failed_when: >-
+            kerberos_host_merge.rc != 0 or kerberos_host_merge.stderr | length > 0
+          no_log: true
+
+        - name: Validate merged keytab before replacing the system keytab
+          ansible.builtin.command:
+            argv: ["klist", "-k", "{{ kerberos_host_merge_dir.path }}/merged.keytab"]
+          register: kerberos_host_verified
+          changed_when: false
+          failed_when: >-
+            kerberos_host_verified.rc != 0 or not (kerberos_host_verified.stdout | regex_search(
+              'host/' ~ (inventory_hostname | regex_escape) ~ '@' ~ (kerberos_realm | regex_escape) ~ '(\s|$)'))
+          no_log: true
+
+        - name: Install the verified merged keytab atomically
+          ansible.builtin.copy:
+            src: "{{ kerberos_host_merge_dir.path }}/merged.keytab"
+            dest: "{{ kerberos_keytabs.system_default }}"
+            remote_src: true
+            owner: "root"
+            group: "root"
+            mode: "0600"
+          no_log: true
+      always:
+        - name: Remove temporary endpoint keytab material
+          ansible.builtin.file:
+            path: "{{ kerberos_host_merge_dir.path }}"
+            state: "absent"
+          when: kerberos_host_merge_dir.path is defined
+          no_log: true

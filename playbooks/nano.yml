@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright © 2026, Jared Cook
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 - name: Install nano to localhost
@@ -12,5 +12,4 @@
 
     - name: Install nano directories
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.nano
-        tasks_from: nano-install.yml
+        name: cookscodeinc.pkgs.nano

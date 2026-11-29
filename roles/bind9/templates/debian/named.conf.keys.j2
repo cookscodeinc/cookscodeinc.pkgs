@@ -1,8 +1,29 @@
-{# named.conf.keys.j2 #}
-{% for host in groups['all'] %}
-{% set hostname = hostvars[host].hostname | default(host) %}
-{% set key_path = bind9_key_directory + '/tsig/' + hostname + '/' + hostname + '-tsig.key' %}
+{#
+# named.conf.keys.j2 for cookscodeinc.pkgs
+#
+# SPDX-FileCopyrightText: Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#}
 
-{{ lookup('file', key_path) }}
+{%- macro named_conf_keys() -%}
+{% for client_fqdn in bind9_tsig_clients | default([]) %}
+// Cryptographic Secret for client node: {{ client_fqdn }}
+include "{{ bind9_key_directory.tsig }}/{{ client_fqdn }}/{{ client_fqdn }}-tsig.key";
 
 {% endfor %}
+{%- endmacro -%}
+
+{{- named_conf_keys() }}

@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+prometheus_state: present
+
+prometheus_exporter: prometheus-node-exporter
+
+prometheus_port: 9100
+prometheus_debug: false

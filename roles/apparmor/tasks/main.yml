@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Validate AppArmor package selection
+  ansible.builtin.assert:
+    that:
+      - apparmor_pkg_names | length > 0
+      - apparmor_pkg_names | reject('equalto', '') | list | length == apparmor_pkg_names | length
+    fail_msg: "Set explicit package names available from the configured operating-system repositories."
+
+- name: Display AppArmor configuration
+  ansible.builtin.debug:
+    msg: "{{ apparmor_state }}"
+  when: apparmor_debug | bool
+
+- name: Install AppArmor
+  ansible.builtin.include_tasks: "state/install.yml"
+  when: apparmor_state == 'present'
+
+- name: Remove AppArmor
+  ansible.builtin.include_tasks: "state/uninstall.yml"
+  when: apparmor_state == 'absent'
+
+- name: Teardown AppArmor
+  ansible.builtin.include_tasks: "state/teardown.yml"
+  when: apparmor_state == 'teardown'

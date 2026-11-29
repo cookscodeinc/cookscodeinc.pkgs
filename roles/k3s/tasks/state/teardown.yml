@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Remove K3s packages
+  ansible.builtin.include_tasks: "uninstall.yml"
+
+- name: Remove the managed K3s configuration file
+  ansible.builtin.file:
+    path: "{{ k3s_file.config }}"
+    state: "absent"
+  become: true
+  when: k3s_manage_config | bool

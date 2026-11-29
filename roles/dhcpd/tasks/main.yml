@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display dhcpd role state
+  ansible.builtin.debug:
+    msg: "{{ dhcpd_state }}"
+  when: dhcpd_debug | bool
+
+- name: Load DHCPD OS-specific variables
+  ansible.builtin.include_vars: "{{ dhcpd_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: dhcpd_vars_file
+    label: "{{ dhcpd_vars_file }}"
+
+
+- name: DHCPD Install
+  ansible.builtin.include_tasks: install.yml
+  when: dhcpd_state | default('present') == 'present'
+
+- name: DHCPD Uninstall
+  ansible.builtin.include_tasks: uninstall.yml
+  when: dhcpd_state | default('present') == 'absent'

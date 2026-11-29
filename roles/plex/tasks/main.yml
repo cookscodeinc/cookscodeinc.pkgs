@@ -1,24 +1,30 @@
-# SPDX-FileCopyrightText: Copyright © 2026, Jared Cook
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Download the official Plex V2 GPG key
-  ansible.builtin.get_url:
-    url: "https://downloads.plex.tv/plex-keys/PlexSign.v2.key"
-    dest: /etc/apt/keyrings/plexmediaserver.asc
-    mode: "0644"
+- name: Display plex role state
+  ansible.builtin.debug:
+    msg: "{{ plex_state }}"
+  when: plex_debug | bool
 
-- name: Add the official Plex repository with folded formatting for linting
-  ansible.builtin.apt_repository:
-    repo: >-
-      deb [signed-by=/etc/apt/keyrings/plexmediaserver.asc]
-      https://repo.plex.tv/deb/
-      public
-      main
-    state: present
-    filename: plexmediaserver
-    update_cache: yes
+- name: Load Plex OS-specific variables
+  ansible.builtin.include_vars: "{{ plex_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: plex_vars_file
+    label: "{{ plex_vars_file }}"
 
-- name: Install Plex Media Server
-  ansible.builtin.apt:
-    name: plexmediaserver
-    state: present
+
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Plex Install
+  ansible.builtin.include_tasks: install.yml
+  when: plex_state | default('present') == 'present'
+
+- name: Plex Uninstall
+  ansible.builtin.include_tasks: uninstall.yml
+  when:
+    - plex_state | default('present') == 'absent'
+    - plex_pkg_names[0] in ansible_facts.packages

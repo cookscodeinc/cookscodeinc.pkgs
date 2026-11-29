@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Manage wireguard portal."
+    options:
+      wireguard_portal_state:
+        type: "str"
+        description: "Role lifecycle state."
+        default: "present"
+        choices: ["present", "absent", "teardown"]
+      wireguard_portal_debug:
+        type: "bool"
+        description: "Display non-sensitive role settings."
+        default: false
+      wireguard_portal_pkg_names:
+        type: "list"
+        description: "Packages from trusted configured OS repositories."
+        default: []
+        elements: "str"

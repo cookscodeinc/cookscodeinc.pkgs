@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Manage Cockpit web console installation."
+    description: "This role ensures the Cockpit web console package is installed or removed."
+    author: "Your Name"
+    options:
+      cockpit_state:
+        type: "str"
+        required: false
+        default: "present"
+        choices: ["present", "absent", "teardown"]
+        description: "The desired state of the Cockpit service and package."
+      cockpit_node_type:
+        type: "str"
+        required: false
+        default: "client"
+        choices: ["master", "client"]
+        description: >-
+          Controls the operational profile of the Cockpit deployment layout. Set to 'master' to deploy dashboard routing
+          layers or 'client' for isolated endpoints.

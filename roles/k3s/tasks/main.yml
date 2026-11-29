@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Validate K3s package-managed configuration
+  ansible.builtin.assert:
+    that:
+      - k3s_pkg_names | length > 0
+      - k3s_config_dir is match('^/[^/]+/.+')
+      - k3s_config_dir not in ['/etc/rancher', '/etc', '/usr', '/var', '/opt']
+    fail_msg: "Configure a trusted OS package repository and explicit K3s package names first."
+
+- name: Display K3s configuration
+  ansible.builtin.debug:
+    msg:
+      state: "{{ k3s_state }}"
+      packages: "{{ k3s_pkg_names }}"
+      service: "{{ k3s_service }}"
+  when: k3s_debug | bool
+
+- name: Manage the K3s package lifecycle
+  ansible.builtin.include_tasks: "{{ k3s_lifecycle_task }}"
+  vars:
+    k3s_lifecycle_task: >-
+      {{ {'present': 'state/install.yml', 'absent': 'state/uninstall.yml',
+          'teardown': 'state/teardown.yml'}[k3s_state] }}

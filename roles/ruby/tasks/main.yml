@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display ruby role state
+  ansible.builtin.debug:
+    msg: "{{ ruby_state }}"
+  when: ruby_debug | bool
+
+- name: Collect running user facts
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.general
+    tasks_from: sudo_user_facts.yml
+  when: sudo_user is not defined
+
+- name: Load Ruby OS-specific variables
+  ansible.builtin.include_vars: "{{ ruby_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: ruby_vars_file
+    label: "{{ ruby_vars_file }}"
+
+
+- name: Ruby Install
+  ansible.builtin.include_tasks: install.yml
+  when: ruby_state | default('present') == 'present'
+
+- name: Uninstall Ruby
+  ansible.builtin.include_tasks: uninstall.yml
+  when:
+    - ruby_state | default('present') == 'absent'
+    - ruby_pkg_names[0] in ansible_facts.packages
