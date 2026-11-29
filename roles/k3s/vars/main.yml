@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+k3s_file:
+  config: "{{ k3s_config_dir | default('/etc/rancher/k3s') }}/config.yaml"

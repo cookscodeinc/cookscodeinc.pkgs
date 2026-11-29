@@ -1,5 +1,22 @@
-# SPDX-FileCopyrightText: Copyright © 2026, Jared Cook
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Google Chrome Install
-  ansible.builtin.include_tasks: debian-google-chrome-stable.yml
+- name: Load Google Chrome OS-specific variables
+  ansible.builtin.include_vars: "{{ google_chrome_vars }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: google_chrome_vars
+    label: "Including variables from: {{ google_chrome_vars }}"
+
+- name: Install Google Chrome Web Browser
+  ansible.builtin.include_tasks: state/install.yml
+  when: google_chrome_state | default('present') == 'present'
+
+- name: Uninstall Google Chrome Web Browser
+  ansible.builtin.include_tasks: "state/uninstall.yml"
+  when: google_chrome_state | default('present') == 'absent'
+
+- name: Teardown Google Chrome Web Browser
+  ansible.builtin.include_tasks: "state/uninstall.yml"
+  when: google_chrome_state | default('present') == 'teardown'

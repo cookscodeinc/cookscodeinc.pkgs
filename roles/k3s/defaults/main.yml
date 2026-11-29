@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+k3s_state: "present"
+k3s_debug: false
+# Must be supplied from a trusted, already configured OS package repository.
+k3s_pkg_names: []
+k3s_service: "k3s"
+k3s_service_enabled: true
+k3s_service_state: "started"
+k3s_manage_config: true
+k3s_config_dir: "/etc/rancher/k3s"
+k3s_config: {}

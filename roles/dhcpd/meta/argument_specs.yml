@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure dhcpd role inputs."
+    options:
+      dhcpd_state:
+        type: "str"
+        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        default: "present"
+      dhcpd_is_primary:
+        type: "bool"
+        description: "Select the primary server configuration."
+        default: true
+      dhcpd_peer_server_ip:
+        type: "str"
+        description: "Peer DHCP server address."
+        default: "192.168.0.3"
+      dhcpd_domain_name:
+        type: "str"
+        description: "DNS domain used by the service."
+        default: "example.com"
+      dhcpd_dns_servers:
+        type: "list"
+        description: "DNS server addresses advertised to clients."
+        elements: "str"
+      dhcpd_enable_dydns:
+        type: "bool"
+        description: "Enable dynamic DNS updates."
+        default: false
+      dhcpd_dydns_update_style:
+        type: "str"
+        description: "Dynamic DNS update style."
+        default: "interim"
+      dhcpd_dydns_zones:
+        type: "list"
+        description: "Dynamic DNS zone configuration mappings."
+        elements: "dict"
+      dhcpd_tsig_algorithm:
+        type: "str"
+        description: "TSIG signing algorithm."
+        default: "hmac-sha256"
+      dhcpd_tsig_secret:
+        type: "str"
+        description: "TSIG shared secret; supply through encrypted inventory."
+        no_log: true
+      dhcpd_ip_address_space:
+        type: "str"
+        description: "DHCP subnet address prefix."
+        default: "192.168.0"
+      dhcpd_prefix_length:
+        type: "int"
+        description: "Network prefix length used by the existing netmask translation (8, 16, or 24)."
+        default: 24
+      dhcpd_netmask:
+        type: "str"
+        description: "DHCP subnet mask."
+        default: "255.255.255.0"
+      dhcpd_router_ip_address:
+        type: "str"
+        description: "Default router address advertised to clients."
+        default: "192.168.0.1"
+      dhcpd_pool_start:
+        type: "str"
+        description: "First address in the DHCP lease pool."
+        default: "192.168.0.100"
+      dhcpd_pool_end:
+        type: "str"
+        description: "Last address in the DHCP lease pool."
+        default: "192.168.0.200"
+      dhcpd_default_lease_time:
+        type: "int"
+        description: "Default DHCP lease duration in seconds."
+        default: 600
+      dhcpd_max_lease_time:
+        type: "int"
+        description: "Maximum DHCP lease duration in seconds."
+        default: 7200
+      dhcpd_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Manage systemd vconsole setup."
+    options:
+      systemd_vconsole_setup_state:
+        type: "str"
+        description: "Role lifecycle state."
+        default: "present"
+        choices: ["present", "absent", "teardown"]
+      systemd_vconsole_setup_debug:
+        type: "bool"
+        description: "Display non-sensitive role settings."
+        default: false
+      systemd_vconsole_setup_pkg_names:
+        type: "list"
+        description: "OS packages providing console keyboard and font tools."
+        default: ["kbd"]
+        elements: "str"
+      systemd_vconsole_setup_manage_config:
+        type: "bool"
+        description: "Manage only a marked block in /etc/vconsole.conf."
+        default: false
+      systemd_vconsole_setup_keymap:
+        type: "str"
+        description: "Console keymap; required when configuration is managed."
+        default: ""
+      systemd_vconsole_setup_font:
+        type: "str"
+        description: "Optional console font."
+        default: ""
+      systemd_vconsole_setup_apply_config:
+        type: "bool"
+        description: "Restart the package-provided one-shot service after a configuration change."
+        default: false

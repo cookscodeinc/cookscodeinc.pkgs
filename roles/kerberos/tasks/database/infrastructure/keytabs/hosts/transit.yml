@@ -1,0 +1,100 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Stage host keytabs from the primary KDC without rotating existing keys
+  when:
+    - inventory_hostname == (kerberos_admin_servers | first)
+    - not ansible_check_mode
+  block:
+    - name: Validate host principal names before exporting keys
+      ansible.builtin.assert:
+        that:
+          - kerberos_host_target is match('^[A-Za-z0-9][A-Za-z0-9.-]*$')
+      loop: "{{ kerberos_all_nodes }}"
+      loop_control:
+        loop_var: kerberos_host_target
+        label: "{{ kerberos_host_target }}"
+
+    - name: Create private controller host keytab staging directory
+      ansible.builtin.tempfile:
+        state: "directory"
+        prefix: "ansible-kerberos-hosts-"
+      delegate_to: localhost
+      become: false
+      register: kerberos_host_controller_stage
+      no_log: true
+
+    - name: Export host keys using a private KDC directory
+      block:
+        - name: Create private KDC host keytab staging directory
+          ansible.builtin.tempfile:
+            state: "directory"
+            path: "{{ kerberos_directory.kdc_conf }}"
+            prefix: "hosts-transit-"
+          register: kerberos_host_kdc_stage
+          become: true
+          no_log: true
+
+        - name: Extract current host service keys without changing the principal
+          ansible.builtin.command:
+            argv:
+              - "kadmin.local"
+              - "-q"
+              - >-
+                ktadd -norandkey -k {{ kerberos_host_kdc_stage.path }}/{{ kerberos_host_target }}.keytab
+                host/{{ kerberos_host_target }}
+          loop: "{{ kerberos_all_nodes }}"
+          loop_control:
+            loop_var: kerberos_host_target
+            label: "{{ kerberos_host_target }}"
+          register: kerberos_host_extract
+          changed_when: "'added' in kerberos_host_extract.stdout | lower"
+          failed_when: >-
+            kerberos_host_extract.rc != 0 or 'added' not in kerberos_host_extract.stdout | lower
+          become: true
+          no_log: true
+
+        - name: Fetch each host keytab into the private controller directory
+          ansible.builtin.fetch:
+            src: "{{ kerberos_host_kdc_stage.path }}/{{ kerberos_host_target }}.keytab"
+            dest: "{{ kerberos_host_controller_stage.path }}/{{ kerberos_host_target }}.keytab"
+            flat: true
+            validate_checksum: true
+          loop: "{{ kerberos_all_nodes }}"
+          loop_control:
+            loop_var: kerberos_host_target
+            label: "{{ kerberos_host_target }}"
+          become: true
+          no_log: true
+
+        - name: Restrict cached host keytab permissions
+          ansible.builtin.file:
+            path: "{{ kerberos_host_controller_stage.path }}/{{ kerberos_host_target }}.keytab"
+            mode: "0600"
+          loop: "{{ kerberos_all_nodes }}"
+          loop_control:
+            loop_var: kerberos_host_target
+            label: "{{ kerberos_host_target }}"
+          delegate_to: localhost
+          become: false
+          no_log: true
+      rescue:
+        - name: Remove controller staging after failed extraction
+          ansible.builtin.file:
+            path: "{{ kerberos_host_controller_stage.path }}"
+            state: "absent"
+          delegate_to: localhost
+          become: false
+          no_log: true
+
+        - name: Report failed host keytab extraction
+          ansible.builtin.fail:
+            msg: "Host keytab extraction failed; controller staging was removed."
+      always:
+        - name: Remove private KDC extraction directory
+          ansible.builtin.file:
+            path: "{{ kerberos_host_kdc_stage.path }}"
+            state: "absent"
+          become: true
+          no_log: true
+          when: kerberos_host_kdc_stage.path is defined

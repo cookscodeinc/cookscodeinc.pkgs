@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure i3 role inputs."
+    options:
+      i3_state:
+        type: "str"
+        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        default: "present"
+      i3_users:
+        type: "list"
+        description: "Accounts for which to configure the desktop."
+        elements: "str"
+      i3_video_ports:
+        type: "list"
+        description: "Display output names."
+        elements: "str"
+      i3_application_launcher:
+        type: "str"
+        description: "Desktop application launcher."
+        default: "rofi"
+      i3_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

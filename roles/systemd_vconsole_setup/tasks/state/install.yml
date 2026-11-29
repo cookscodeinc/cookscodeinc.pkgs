@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Install virtual console tools
+  ansible.builtin.package:
+    name: "{{ systemd_vconsole_setup_pkg_names }}"
+    state: "present"
+  become: true
+
+- name: Configure virtual console
+  ansible.builtin.include_tasks: "configure/main.yml"
+  when: systemd_vconsole_setup_manage_config | bool

@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display kmod role state
+  ansible.builtin.debug:
+    msg: "{{ kmod_state }}"
+  when: kmod_debug | bool
+
+- name: Load Kmod OS-specific variables
+  ansible.builtin.include_vars: "{{ kmod_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: kmod_vars_file
+    label: "{{ kmod_vars_file }}"
+
+
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Install Kmod packages
+  ansible.builtin.include_tasks: install.yml
+  when: kmod_state | default('present') == 'present'
+
+- name: Uninstall Kmod packages
+  ansible.builtin.include_tasks: uninstall.yml
+  when:
+    - kmod_state | default('present') == 'absent'
+    - kmod_pkg_names[0] in ansible_facts.packages
+  tags:
+    - never

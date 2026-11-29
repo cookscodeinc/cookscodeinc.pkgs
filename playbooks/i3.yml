@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright © 2026, Jared Cook
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 - name: Manage i3 on localhost
@@ -13,4 +13,4 @@
 
     - name: Install i3
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.i3
+        name: cookscodeinc.pkgs.i3

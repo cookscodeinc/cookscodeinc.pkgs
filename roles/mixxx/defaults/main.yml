@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+mixxx_conf:
+  gpg: "0x4716DAB5"
+
+mixxx_state: present
+mixxx_debug: false

@@ -1,3 +1,29 @@
-# SPDX-FileCopyrightText: Copyright © 2026, Jared Cook
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Display mixxx role state
+  ansible.builtin.debug:
+    msg: "{{ mixxx_state }}"
+  when: mixxx_debug | bool
+
+- name: Load Mixxx OS-specific variables
+  ansible.builtin.include_vars: "{{ mixxx_vars_file }}"
+  with_first_found:
+    - "{{ ansible_distribution | lower }}.yml"
+    - "{{ ansible_os_family | lower }}.yml"
+    - "default.yml"
+  loop_control:
+    loop_var: mixxx_vars_file
+    label: "{{ mixxx_vars_file }}"
+
+
+- name: Prepare Mixxx repositories for {{ ansible_distribution }}
+  ansible.builtin.include_tasks: "repo-{{ ansible_distribution | lower }}.yml"
+  # Arch doesn't need repo prep, so we skip it
+  when: ansible_distribution in ['Ubuntu'] # , 'Debian', 'RedHat'
+
+- name: Install Mixxx
+  ansible.builtin.include_tasks: install.yml
+
+- name: Configure Mixxx
+  ansible.builtin.include_tasks: configure.yml

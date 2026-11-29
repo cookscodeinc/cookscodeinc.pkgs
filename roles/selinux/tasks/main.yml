@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Validate SELinux package selection
+  ansible.builtin.assert:
+    that:
+      - selinux_pkg_names | length > 0
+      - selinux_pkg_names | reject('equalto', '') | list | length == selinux_pkg_names | length
+    fail_msg: "Set explicit package names available from the configured operating-system repositories."
+
+- name: Display SELinux configuration
+  ansible.builtin.debug:
+    msg: "{{ selinux_state }}"
+  when: selinux_debug | bool
+
+- name: Install SELinux
+  ansible.builtin.include_tasks: "state/install.yml"
+  when: selinux_state == 'present'
+
+- name: Remove SELinux
+  ansible.builtin.include_tasks: "state/uninstall.yml"
+  when: selinux_state == 'absent'
+
+- name: Teardown SELinux
+  ansible.builtin.include_tasks: "state/teardown.yml"
+  when: selinux_state == 'teardown'

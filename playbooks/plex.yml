@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright © 2026, Jared Cook
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 - name: Manage Plex on localhost
@@ -13,4 +13,4 @@
 
     - name: Install Plex
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.plex
+        name: cookscodeinc.pkgs.plex

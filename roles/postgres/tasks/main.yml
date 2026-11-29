@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display postgres role state
+  ansible.builtin.debug:
+    msg: "{{ postgres_state }}"
+  when: postgres_debug | bool
+
+- name: Load Postgres OS-specific variables
+  ansible.builtin.include_vars: "{{ postgres_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: postgres_vars_file
+    label: "{{ postgres_vars_file }}"
+
+
+- name: Install Postgres
+  ansible.builtin.include_tasks: install.yml
+  when: postgres_state | default('present') == 'present'
+
+- name: Uninstall Postgres
+  ansible.builtin.include_tasks: uninstall.yml
+  when:
+    - postgres_state | default('present') == 'absent'
+    - postgres_pkg_names[0] in ansible_facts.packages

@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display rollo role state
+  ansible.builtin.debug:
+    msg: "{{ rollo_state }}"
+  when: rollo_debug | bool
+
+- name: Collect running user facts
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.general
+    tasks_from: sudo_user_facts.yml
+  when: sudo_user is not defined
+
+- name: Load Rollo OS-specific variables
+  ansible.builtin.include_vars: "{{ rollo_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: rollo_vars_file
+    label: "{{ rollo_vars_file }}"
+
+
+- name: Install Rollo
+  ansible.builtin.include_tasks: install.yml
+  when: rollo_state | default('present') == 'present'
+
+- name: Uninstall Rollo
+  ansible.builtin.include_tasks: uninstall.yml
+  when:
+    - rollo_state | default('present') == 'absent'
+    - rollo_pkg_names[0] in ansible_facts.packages

@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Preserve all application data and configuration.
+- name: Remove WireGuard UI packages
+  ansible.builtin.include_tasks: "uninstall.yml"

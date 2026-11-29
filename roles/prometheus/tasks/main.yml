@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display prometheus role state
+  ansible.builtin.debug:
+    msg: "{{ prometheus_state }}"
+  when: prometheus_debug | bool
+
+- name: Load Prometheus OS-specific variables
+  ansible.builtin.include_vars: "{{ prometheus_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: prometheus_vars_file
+    label: "{{ prometheus_vars_file }}"
+
+
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Install Prometheus packages
+  ansible.builtin.include_tasks: install.yml
+  when: prometheus_state | default('present') == 'present'
+
+- name: Uninstall Prometheus packages
+  ansible.builtin.include_tasks: uninstall.yml
+  when:
+    - prometheus_state | default('present') == 'absent'
+    - prometheus_pkg_names[0] in ansible_facts.packages
