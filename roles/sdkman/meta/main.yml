@@ -23,8 +23,8 @@ galaxy_info:
         - all
 
   galaxy_tags:
-    - package-manager
-    - lifecycle-manager
+    - packagemanager
+    - lifecyclemanager
     - terminal
     - apps
 

@@ -13,7 +13,7 @@
 
 - name: Setup NVIDIA Container Toolkit Package Repository
   ansible.builtin.include_role:
-    name: jcook3701.utils.repo_add
+    name: cookscodeinc.utils.repo_add
   vars:
     repo_add_id: "{{ nvidia_container_toolkit_os_repo_id }}"
     repo_add_name: "{{ nvidia_container_toolkit_os_repo_name }}"
@@ -31,7 +31,7 @@
 
 - name: Installing NVIDIA Container Toolkit
   ansible.builtin.include_role:
-    name: jcook3701.utils.pkg_manager
+    name: cookscodeinc.utils.pkg_manager
   vars:
     pkg_manager_pkgs: >-
       {{ nvidia_container_toolkit_os_pkg_names | default([]) }}

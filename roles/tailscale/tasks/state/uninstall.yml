@@ -31,7 +31,7 @@
 
 - name: Force deep purge of Tailscale VPN packages
   ansible.builtin.include_role:
-    name: jcook3701.utils.pkg_manager
+    name: cookscodeinc.utils.pkg_manager
   vars:
     pkg_manager_pkgs: "{{ tailscale_pkg_names | default(['tailscale']) }}"
     pkg_manager_state: absent

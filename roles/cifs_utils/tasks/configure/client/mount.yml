@@ -19,7 +19,7 @@
     - cifs_utils_client_enable_mounts | bool
 
 - name: Manage declarative remote CIFS file system mounts
-  ansible.builtin.mount:
+  ansible.posix.mount:
     src: "{{ cifs_mount.src }}"
     path: "{{ cifs_mount.path }}"
     fstype: "cifs"

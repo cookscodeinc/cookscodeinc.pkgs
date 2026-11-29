@@ -44,7 +44,7 @@ Deploys VirtualBox 7.1 alongside compilation headers and the official Extension 
   hosts: workstations
   become: true
   roles:
-    - role: jcook3701.pkgs.virtualbox
+    - role: cookscodeinc.pkgs.virtualbox
       vars:
         virtualbox_users:
           - name: "jcook"
@@ -60,7 +60,7 @@ Configures VirtualBox 7.0 on an unheaded headless compute cluster, rerouting gue
   hosts: compute_servers
   become: true
   roles:
-    - role: jcook3701.pkgs.virtualbox
+    - role: cookscodeinc.pkgs.virtualbox
       vars:
         virtualbox_selected: "virtualbox_7_0"
         virtualbox_headless_enabled: true
@@ -79,7 +79,7 @@ Safely disables execution privileges, uninstalls core binary packages, stops run
   hosts: legacy_hosts
   become: true
   roles:
-    - role: jcook3701.pkgs.virtualbox
+    - role: cookscodeinc.pkgs.virtualbox
       vars:
         virtualbox_state: "absent"
 ```
@@ -103,6 +103,6 @@ Setup **VirtualBox** repository and install version 7.1.
 * virtualbox_7_2
 
 ``` shell
-$ ansible-playbook jcook3701.pkgs.virtualbox.yml -K -e "virtualbox_selected=virtualbox_7_1"
+$ ansible-playbook cookscodeinc.pkgs.virtualbox.yml -K -e "virtualbox_selected=virtualbox_7_1"
 ```
 -->

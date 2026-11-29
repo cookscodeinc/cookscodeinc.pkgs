@@ -1,3 +1,47 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+argument_specs:
+  main:
+    short_description: "Manage K3s from configured OS packages."
+    options:
+      k3s_state:
+        type: "str"
+        description: "Package lifecycle state."
+        default: "present"
+        choices: ["present", "absent", "teardown"]
+      k3s_debug:
+        type: "bool"
+        description: "Display non-sensitive settings."
+        default: false
+      k3s_pkg_names:
+        type: "list"
+        description: "Explicit packages from a trusted configured repository."
+        default: []
+        elements: "str"
+      k3s_service:
+        type: "str"
+        description: "Package-provided systemd unit name."
+        default: "k3s"
+      k3s_service_enabled:
+        type: "bool"
+        description: "Enable the package-provided service."
+        default: true
+      k3s_service_state:
+        type: "str"
+        description: "Desired service state."
+        default: "started"
+        choices: ["started", "stopped"]
+      k3s_manage_config:
+        type: "bool"
+        description: "Manage the role-owned config.yaml."
+        default: true
+      k3s_config_dir:
+        type: "path"
+        description: "Configuration directory."
+        default: "/etc/rancher/k3s"
+      k3s_config:
+        type: "dict"
+        description: "K3s YAML configuration; may include secrets."
+        default: {}
+        no_log: true

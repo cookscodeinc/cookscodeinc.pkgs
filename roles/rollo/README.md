@@ -5,13 +5,13 @@
 Install **Rollo Driver** package from vendor website.
 
 ``` shell
-$ ansible-playbook jcook3701.pkgs.rollo.yml -K
+$ ansible-playbook cookscodeinc.pkgs.rollo.yml -K
 ```
 
 Uninstall **Rollo Driver** package from vendor website.
 
 ``` shell
-$ ansible-playbook jcook3701.pkgs.rollo.yml -K -e "rollo_state=absent"
+$ ansible-playbook cookscodeinc.pkgs.rollo.yml -K -e "rollo_state=absent"
 ```
 
 ## Author Information

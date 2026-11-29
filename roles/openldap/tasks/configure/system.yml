@@ -15,7 +15,7 @@
   ansible.builtin.lineinfile:
     path: "{{ openldap_file.defaults }}"
     regexp: "^{{ setting.variable }}="
-    line: '{{ setting.variable }}="{{ setting.value }}"'
+    line: "{{ setting.variable }}=\"{{ setting.value }}\""
     create: true
     owner: root
     group: root

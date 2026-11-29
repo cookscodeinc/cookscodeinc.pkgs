@@ -6,7 +6,7 @@
 - name: Deploy default Jellyfin configuration settings file
   ansible.builtin.template:
     src: jellyfin.j2
-    dest: "{{ jellyfin_file.default | default('/var/default/jellyfin') }}"
+    dest: "{{ jellyfin_file.default | default('/etc/default/jellyfin') }}"
     owner: "{{ jellyfin_user | default('jellyfin') }}"
     group: "{{ jellyfin_group | default('jellyfin') }}"
     mode: "0644"

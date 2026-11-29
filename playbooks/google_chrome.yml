@@ -13,4 +13,4 @@
 
     - name: Install Google Chrome
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.google_chrome
+        name: cookscodeinc.pkgs.google_chrome

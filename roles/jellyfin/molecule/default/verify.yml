@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Verify jellyfin installation
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Gather package facts
+      ansible.builtin.package_facts:
+        manager: "auto"
+
+    - name: Verify installed package
+      ansible.builtin.assert:
+        that:
+          - "'jellyfin' in ansible_facts.packages"
+    - name: Confirm Jellyfin is running
+      ansible.builtin.service_facts:
+
+    - name: Validate Jellyfin service state
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['jellyfin.service'].state == 'running'

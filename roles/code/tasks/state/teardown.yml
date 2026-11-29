@@ -6,7 +6,7 @@
 
 - name: Decommission Visual Studio Code Package Repositories via repo_add
   ansible.builtin.include_role:
-    name: jcook3701.utils.repo_add
+    name: cookscodeinc.utils.repo_add
   vars:
     repo_add_id: "{{ code_repo_id }}"
     repo_add_name: "{{ code_repo_name }}"

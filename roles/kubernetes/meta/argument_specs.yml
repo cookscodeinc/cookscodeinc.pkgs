@@ -62,11 +62,11 @@ argument_specs:
         description: Configure kubernetes cluster name.
       kubernetes_control_plane_endpoint:
         type: str
-        default: ''
+        default: ""
         description: Configure kubernetes control plane endpoint.
       kubernetes_api_advertise_address:
         type: str
-        default: ''
+        default: ""
         description: Configure kubernetes api advertise address.
       kubernetes_api_bind_port:
         type: int
@@ -74,7 +74,7 @@ argument_specs:
         description: Configure kubernetes api bind port.
       kubernetes_pod_subnet:
         type: str
-        default: ''
+        default: ""
         description: Configure kubernetes pod subnet.
       kubernetes_service_subnet:
         type: str
@@ -137,11 +137,11 @@ argument_specs:
         description: Configure kubernetes wait timeout.
       kubernetes_node_name:
         type: str
-        default: ''
+        default: ""
         description: Configure kubernetes node name.
       kubernetes_cri_socket:
         type: str
-        default: ''
+        default: ""
         description: Configure kubernetes cri socket.
       kubernetes_kubelet_cgroup_driver:
         type: str
@@ -160,15 +160,15 @@ argument_specs:
         elements: str
       kubernetes_kubelet_resolv_conf:
         type: str
-        default: ''
+        default: ""
         description: Configure kubernetes kubelet resolv conf.
       kubernetes_join_api_server_endpoint:
         type: str
-        default: ''
+        default: ""
         description: Configure kubernetes join api server endpoint.
       kubernetes_join_token:
         type: str
-        default: ''
+        default: ""
         description: Configure kubernetes join token.
         no_log: true
       kubernetes_join_ca_cert_hashes:
@@ -182,12 +182,12 @@ argument_specs:
         description: Configure kubernetes join control plane.
       kubernetes_join_certificate_key:
         type: str
-        default: ''
+        default: ""
         description: Configure kubernetes join certificate key.
         no_log: true
       kubernetes_join_advertise_address:
         type: str
-        default: ''
+        default: ""
         description: Configure kubernetes join advertise address.
       kubernetes_manage_join:
         type: bool
@@ -199,11 +199,11 @@ argument_specs:
         description: Configure kubernetes manage user kubeconfig.
       kubernetes_kubeconfig_user:
         type: str
-        default: '{{ ansible_user | default(ansible_user_id) }}'
+        default: "{{ ansible_user | default(ansible_user_id) }}"
         description: Configure kubernetes kubeconfig user.
       kubernetes_user_kubeconfig_path:
         type: str
-        default: ''
+        default: ""
         description: Configure kubernetes user kubeconfig path.
       kubernetes_manage_crictl_config:
         type: bool
@@ -211,11 +211,11 @@ argument_specs:
         description: Configure kubernetes manage crictl config.
       kubernetes_crictl_runtime_endpoint:
         type: str
-        default: ''
+        default: ""
         description: Configure kubernetes crictl runtime endpoint.
       kubernetes_crictl_image_endpoint:
         type: str
-        default: ''
+        default: ""
         description: Configure kubernetes crictl image endpoint.
       kubernetes_crictl_timeout:
         type: int

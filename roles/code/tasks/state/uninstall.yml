@@ -3,7 +3,7 @@
 ---
 - name: Force deep purge of Visual Studio Code packages
   ansible.builtin.include_role:
-    name: jcook3701.utils.pkg_manager
+    name: cookscodeinc.utils.pkg_manager
   vars:
     pkg_manager_pkgs: "{{ code_pkg_names | default(['code']) }}"
     pkg_manager_state: absent

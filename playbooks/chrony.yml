@@ -13,4 +13,4 @@
 
     - name: Configure chrony
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.chrony
+        name: cookscodeinc.pkgs.chrony

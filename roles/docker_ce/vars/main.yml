@@ -20,7 +20,8 @@ docker_ce_directory:
   default: "{{ docker_ce_os_directory.default | default('/etc/default') }}"
   data_root: "{{ docker_ce_os_directory.data_root | default('/var/lib/docker') }}"
   systemd_override: "{{ docker_ce_os_directory.systemd_override | default('/etc/systemd/system/docker.service.d') }}"
-  systemd_socket_override: "{{ docker_ce_os_directory.systemd_socket_override | default('/etc/systemd/system/docker.socket.d') }}"
+  systemd_socket_override: >-
+    {{ docker_ce_os_directory.systemd_socket_override | default('/etc/systemd/system/docker.socket.d') }}
   cli_plugins: "{{ docker_ce_os_directory.cli_plugins | default('/usr/local/lib/docker/cli-plugins') }}"
 
 docker_ce_file:

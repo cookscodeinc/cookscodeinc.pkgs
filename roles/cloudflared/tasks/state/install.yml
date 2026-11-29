@@ -13,7 +13,7 @@
 
 - name: Setup Cloudflared Package Repository
   ansible.builtin.include_role:
-    name: jcook3701.utils.repo_add
+    name: cookscodeinc.utils.repo_add
   vars:
     repo_add_id: "{{ cloudflared_os_repo_id | default('cloudflared') }}"
     repo_add_name: "{{ cloudflared_os_repo_name | default('Cloudflared PPA') }}"
@@ -31,7 +31,7 @@
 
 - name: Installing Cloudflared
   ansible.builtin.include_role:
-    name: jcook3701.utils.pkg_manager
+    name: cookscodeinc.utils.pkg_manager
   vars:
     pkg_manager_pkgs: >-
       {{ cloudflared_os_pkg_names | default(['cloudflared']) }}

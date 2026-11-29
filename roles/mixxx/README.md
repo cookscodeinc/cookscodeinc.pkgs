@@ -5,7 +5,7 @@
 Setup **Mixxx** repository and install
 
 ``` shell
-$ ansible-playbook jcook3701.pkgs.mixxx.yml -K
+$ ansible-playbook cookscodeinc.pkgs.mixxx.yml -K
 ```
 
 ## Author Information

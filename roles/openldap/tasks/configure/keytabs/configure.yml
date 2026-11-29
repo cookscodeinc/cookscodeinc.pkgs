@@ -4,7 +4,7 @@
 - name: Configure OpenLDAP environment to read breakout Kerberos keytab path (Debian/Ubuntu)
   ansible.builtin.lineinfile:
     path: "{{ openldap_file.defaults }}"
-    regexp: '^#?\s*export\s+KRB5_KTNAME='
+    regexp: "^#?\\s*export\\s+KRB5_KTNAME="
     line: "export KRB5_KTNAME={{ openldap_file.keytab }}"
     create: no
   become: true
@@ -13,7 +13,7 @@
 - name: Configure OpenLDAP environment to read breakout Kerberos keytab path (RedHat/Rocky/Alma)
   ansible.builtin.lineinfile:
     path: "{{ openldap_file.defaults }}"
-    regexp: '^#?\s*KRB5_KTNAME='
+    regexp: "^#?\\s*KRB5_KTNAME="
     line: "KRB5_KTNAME={{ openldap_file.keytab }}"
     create: no
   become: true

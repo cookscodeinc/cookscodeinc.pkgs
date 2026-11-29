@@ -10,7 +10,7 @@ flatpak_os_pkg_names:
   - flatpak
   - gnome-software-plugin-flatpak
 
-# Repository Configuration for jcook3701.utils.repo_add
+# Repository Configuration for cookscodeinc.utils.repo_add
 flatpak_os_repo_id: "flatpak"
 flatpak_os_repo_name: "Flatpak Ubuntu PPA"
 

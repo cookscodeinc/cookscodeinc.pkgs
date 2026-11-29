@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 - name: Iterate over defined firewalld zones
-  ansible.builtin.include_tasks: "zone/configure_rules.yml"
+  ansible.builtin.include_tasks: "components/zone.yml"
   loop: "{{ firewalld_zones | default([]) }}"
   loop_control:
     loop_var: current_zone
@@ -13,5 +13,5 @@
   ansible.builtin.command: "firewall-cmd --set-default-zone={{ firewalld_default_zone }}"
   register: firewalld_set_default_zone_result
   changed_when: "'default zone already set' not in firewalld_set_default_zone_result.stderr"
-  when: firewalld_default_zone is defined and firewalld_default_zone != ""
+  when: firewalld_default_zone is defined and firewalld_default_zone | length > 0
   become: true

@@ -13,4 +13,4 @@
 
     - name: Install i3
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.i3
+        name: cookscodeinc.pkgs.i3

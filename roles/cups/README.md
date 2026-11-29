@@ -9,7 +9,7 @@
 Install and configure **CUPS** Server.
 
 ``` shell
-$ ansible-playbook jcook3701.pkgs.cups.yml -K
+$ ansible-playbook cookscodeinc.pkgs.cups.yml -K
 ```
 
 ### CUPS Client
@@ -17,7 +17,7 @@ $ ansible-playbook jcook3701.pkgs.cups.yml -K
 Install and configure **CUPS** Client.
 
 ``` shell
-$ ansible-playbook jcook3701.pkgs.cups.yml -K -e "cups_server=false"
+$ ansible-playbook cookscodeinc.pkgs.cups.yml -K -e "cups_server=false"
 ```
 
 ### Uninstall CUPS
@@ -25,7 +25,7 @@ $ ansible-playbook jcook3701.pkgs.cups.yml -K -e "cups_server=false"
 Uninstall **CUPS** Server/Client and remove configuration.
 
 ``` shell
-$ ansible-playbook jcook3701.pkgs.cups.yml -K -e "cups_state=absent"
+$ ansible-playbook cookscodeinc.pkgs.cups.yml -K -e "cups_state=absent"
 ```
 
 ## Author Information

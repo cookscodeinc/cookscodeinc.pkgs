@@ -120,7 +120,7 @@ sssd_nss_homedir_substring: "/home"
 sssd_ldap_search_timeout: 90
 sssd_ldap_network_timeout: 90
 sssd_timeout: 30
-sssd_ifp_users: ['root', 'cockpit']
+sssd_ifp_users: ["root", "cockpit"]
 # ====================================================================
 # DYNAMIC EXTERNAL APPLICATION OBJECT ATTRIBUTE MAPS
 # ====================================================================

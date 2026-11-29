@@ -22,11 +22,6 @@
   when:
     - nfs_utils_use_svcgssd | bool
     - (nfs_utils_server_helper_service ~ '.service' in ansible_facts.services)
-  register: svcgssd_dropin
-
-- name: Reload systemd configuration if drop-in changed
-  ansible.builtin.systemd_service:
-    daemon_reload: true
-  become: true
-  when: svcgssd_dropin.changed
-  notify: Restart nfs server helper service
+  notify:
+    - Reload systemd configuration for nfs server helper
+    - Restart nfs server helper service

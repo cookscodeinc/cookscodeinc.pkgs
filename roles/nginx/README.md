@@ -5,7 +5,7 @@ HTTP web server, reverse proxy, content cache, load balancer, TCP/UDP proxy serv
 PXE Server
 
 ```shell
-$ ansible-playbook jcook3701.pkgs.nginx.yml -K
+$ ansible-playbook cookscodeinc.pkgs.nginx.yml -K
 ```
 
 ## Author Information

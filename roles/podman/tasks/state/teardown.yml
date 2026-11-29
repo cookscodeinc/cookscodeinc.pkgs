@@ -1,3 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# Podman owns no configuration files in this role. Preserve user/container data.
+- name: Remove Podman packages
+  ansible.builtin.include_tasks: "uninstall.yml"

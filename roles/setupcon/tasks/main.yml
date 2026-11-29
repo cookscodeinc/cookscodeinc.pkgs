@@ -19,11 +19,11 @@
 #       to 'absent' or 'teardown'.
 # -------------------------------------------------------------------------
 - name: Ensure Setupcon packages are installed
-  ansible.builtin.include_tasks: install.yml
+  ansible.builtin.include_tasks: "state/install.yml"
   when: setupcon_state | default('present') == 'present'
 
 - name: Ensure Setupcon configurations are torn down
-  ansible.builtin.include_tasks: teardown.yml
+  ansible.builtin.include_tasks: "state/teardown.yml"
   when:
     - setupcon_state | default('present') in ['absent', 'teardown']
     - ansible_facts.packages is defined

@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 roles:
-  - name: jcook3701.utils.pkg_manager
+  - name: cookscodeinc.utils.pkg_manager
     version: main
-  - name: jcook3701.utils.repo_add
+  - name: cookscodeinc.utils.repo_add
     version: main
-  - name: jcook3701.utils.general
+  - name: cookscodeinc.utils.general
     version: main

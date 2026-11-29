@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 - name: Iterate over user-defined custom service structures
-  ansible.builtin.include_tasks: "service/create.yml"
+  ansible.builtin.include_tasks: "components/service.yml"
   loop: "{{ firewalld_custom_services | default([]) }}"
   loop_control:
     loop_var: custom_service

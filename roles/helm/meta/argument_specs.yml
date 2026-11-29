@@ -6,8 +6,8 @@ argument_specs:
     short_description: Install and configure Helm CLI
     description:
       - Manage the Helm command-line package on Debian and Ubuntu.
-      - Delegate APT repository configuration to jcook3701.utils.repo_add.
-      - Delegate package management to jcook3701.utils.pkg_manager.
+      - Delegate APT repository configuration to cookscodeinc.utils.repo_add.
+      - Delegate package management to cookscodeinc.utils.pkg_manager.
       - Optionally manage per-user Helm chart repositories.
     author:
       - Jared W. Cook
@@ -59,7 +59,7 @@ argument_specs:
         type: bool
         default: true
         description:
-          - Manage the Helm APT repository through jcook3701.utils.repo_add.
+          - Manage the Helm APT repository through cookscodeinc.utils.repo_add.
           - Disabling this requires Helm to be available from another package source.
 
       helm_download_url:

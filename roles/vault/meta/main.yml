@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 galaxy_info:
-  author: Jared W. Cook
+  author: "Jared W. Cook"
   description: >-
     Installs, sets up, or removes, HashiCorp Vault,
     ensuring all dependencies and configurations are managed.

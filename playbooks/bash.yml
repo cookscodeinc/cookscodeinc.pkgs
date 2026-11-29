@@ -13,4 +13,4 @@
 
     - name: Configure bash
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.bash
+        name: cookscodeinc.pkgs.bash

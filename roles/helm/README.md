@@ -1,12 +1,12 @@
 # Helm (Kubernetes Package Manager)
 
 [Helm](https://helm.sh/) is the Kubernetes package manager. This Ansible role is
-part of the `jcook3701.pkgs` collection and installs, verifies, uninstalls, and
+part of the `cookscodeinc.pkgs` collection and installs, verifies, uninstalls, and
 decommissions the Helm CLI on Debian-family Linux systems.
 
 Helm 4 is the current stable major release. This role installs Helm through the
 community-maintained [Buildkite-hosted APT repository](https://helm.sh/docs/intro/install/).
-It uses the existing `jcook3701.utils.repo_add` and `jcook3701.utils.pkg_manager`
+It uses the existing `cookscodeinc.utils.repo_add` and `cookscodeinc.utils.pkg_manager`
 roles rather than implementing a separate package/repository manager.
 
 ## Features
@@ -68,7 +68,7 @@ per-user Helm chart repository/cache data. This is intentional.
   hosts: linux_hosts
   become: true
   roles:
-    - role: jcook3701.pkgs.helm
+    - role: cookscodeinc.pkgs.helm
       vars:
         helm_state: present
         helm_manage_repository: true
@@ -86,7 +86,7 @@ change them.
   hosts: linux_hosts
   become: true
   roles:
-    - role: jcook3701.pkgs.helm
+    - role: cookscodeinc.pkgs.helm
       vars:
         helm_manage_chart_repositories: true
         helm_repository_user: jcook
@@ -119,7 +119,7 @@ to the upstream release string (for example, `v4.3.2`).
   fingerprint can be updated explicitly when an official signing-key rotation
   is verified independently.
 - **Repository management:** the APT repository is managed by
-  `jcook3701.utils.repo_add`, not a locally managed template or script.
+  `cookscodeinc.utils.repo_add`, not a locally managed template or script.
 - **Idempotence:** repeated runs avoid adding unchanged chart repository URLs.
 - **Helm configuration:** Helm is a client-side CLI; no system-wide Helm
   configuration template or service is required for installation.
@@ -133,8 +133,8 @@ to the upstream release string (for example, `v4.3.2`).
 3. [Helm GitHub Releases](https://github.com/helm/helm/releases)
 4. [Helm Chart Repositories](https://helm.sh/docs/helm/helm_repo/)
 5. [Helm CLI Reference](https://helm.sh/docs/helm/)
-6. [Ansible `repo_add` utility role](https://github.com/jcook3701/jcook3701.utils/tree/main/roles/repo_add)
-7. [Ansible `pkg_manager` utility role](https://github.com/jcook3701/jcook3701.utils/tree/main/roles/pkg_manager)
+6. [Ansible `repo_add` utility role](https://github.com/cookscodeinc/cookscodeinc.utils/tree/main/roles/repo_add)
+7. [Ansible `pkg_manager` utility role](https://github.com/cookscodeinc/cookscodeinc.utils/tree/main/roles/pkg_manager)
 
 ## Author Information
 

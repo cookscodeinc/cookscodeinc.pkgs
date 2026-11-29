@@ -1,3 +1,11 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Converge podman package installation
+  hosts: all
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Install podman
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.podman"

@@ -5,11 +5,11 @@
 ## Default Server
 
 ``` shell
-$ ansible-playbook jcook3701.pkgs.vagrant.yml -K
+$ ansible-playbook cookscodeinc.pkgs.vagrant.yml -K
 ```
 
 ## Default Workstation
 
 ``` shell
-$ ansible-playbook jcook3701.pkgs.vagrant.yml -K -e "env=default-workstation"
+$ ansible-playbook cookscodeinc.pkgs.vagrant.yml -K -e "env=default-workstation"
 ```

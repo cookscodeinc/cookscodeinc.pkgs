@@ -1,14 +1,14 @@
-# Kubernetes — `jcook3701.pkgs.kubernetes`
+# Kubernetes — `cookscodeinc.pkgs.kubernetes`
 
 Ansible Galaxy role that installs Kubernetes with operating-system package managers and
 configures an operational **kubeadm** cluster. Its optional CNI integrations are managed
 inside this role, matching `tasks/plugins/` with `vars/plugins/`. The independent
-`jcook3701.pkgs.helm` role runs first via `meta/main.yml` when managed CNI plugins are enabled.
+`cookscodeinc.pkgs.helm` role runs first via `meta/main.yml` when managed CNI plugins are enabled.
 
 ## Lifecycle
 
-- `present`: install packages through `jcook3701.utils.repo_add` and
-  `jcook3701.utils.pkg_manager`, write kubeadm/kubelet/crictl configuration, validate
+- `present`: install packages through `cookscodeinc.utils.repo_add` and
+  `cookscodeinc.utils.pkg_manager`, write kubeadm/kubelet/crictl configuration, validate
   running **containerd** CRI, bootstrap the control plane (or join an existing cluster),
   set up the user's kubeconfig, install exactly one CNI through Helm, and verify readiness.
 - `absent`: remove Kubernetes packages while preserving cluster PKI and data.
@@ -90,7 +90,7 @@ Other existing kubeadm, joining, CRI, and service-related variables remain in
   hosts: second-chance
   become: true
   roles:
-    - role: jcook3701.pkgs.kubernetes
+    - role: cookscodeinc.pkgs.kubernetes
       vars:
         kubernetes_state: present
         kubernetes_cni_provider: calico
@@ -117,7 +117,7 @@ dependency, not a requirement to configure Helm release deployments in the Helm 
 The chart releases are owned solely by the Kubernetes role.
 
 **Red Hat caveat:** Kubernetes package repo handling is present for Red Hat, but
-`jcook3701.pkgs.helm` currently supports only Debian/Ubuntu. Managed CNI plugins
+`cookscodeinc.pkgs.helm` currently supports only Debian/Ubuntu. Managed CNI plugins
 fail clearly on Red Hat until the Helm role is extended through package-management
 conventions.
 

@@ -4,7 +4,8 @@
 - name: Mathematically calculate a stable network Domain SID based on domain string hash
   ansible.builtin.set_fact:
     openldap_system_domain_sid: >-
-      S-1-5-21-{{ domain_hash[0:9] | int % 2147483647 }}-{{ domain_hash[9:18] | int % 2147483647 }}-{{ domain_hash[18:27] | int % 2147483647 }}
+      S-1-5-21-{{ domain_hash[0:9] | int % 2147483647 }}-{{ domain_hash[9:18] | int % 2147483647 }}-{{
+      domain_hash[18:27] | int % 2147483647 }}
   vars:
     domain_hash: "{{ (second_level_domain | default('example') | string | hash('md5') | int(base=16)) | string }}"
   when: openldap_node_type == 'master'

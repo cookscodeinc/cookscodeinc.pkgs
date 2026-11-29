@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 podman_dep_pkg_names: "{{ podman_os_dep_pkg_names | default([]) }}"
-podman_pkg_names: "{{ podman_os_pkg_names | default([]) }}"
+podman_pkg_names: "{{ podman_os_pkg_names | default(['podman']) }}"
 
 podman_system_directory:
   conf: "{{ podman_os_system_directory.conf | default('/etc/containers') }}"
@@ -13,10 +13,10 @@ podman_system_directory:
 
 podman_system_file:
   security_auth: "/etc/subuid"
-  containers_conf: "{{ podman_directory.conf }}/containers.conf"
-  registries_conf: "{{ podman_directory.conf }}/registries.conf"
-  storage_conf: "{{ podman_directory.conf }}/storage.conf"
-  policy_json: "{{ podman_directory.conf }}/policy.json"
+  containers_conf: "{{ podman_system_directory.conf }}/containers.conf"
+  registries_conf: "{{ podman_system_directory.conf }}/registries.conf"
+  storage_conf: "{{ podman_system_directory.conf }}/storage.conf"
+  policy_json: "{{ podman_system_directory.conf }}/policy.json"
 
 podman_user_directory:
   conf: "{{ podman_os_user_directory.conf | default('~/.config/containers') }}"

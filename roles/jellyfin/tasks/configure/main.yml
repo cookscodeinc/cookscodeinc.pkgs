@@ -6,6 +6,7 @@
 
 - name: Run baseline server initialization database seeds
   ansible.builtin.include_tasks: "02_database.yml"
+  when: jellyfin_manage_bootstrap | default(true) | bool
 
 - name: Run baseline server initialization database seeds
   ansible.builtin.include_tasks: "03_groups.yml"

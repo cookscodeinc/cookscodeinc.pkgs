@@ -14,7 +14,7 @@
 
 - name: Setup Flatpak Package Repository for Legacy Systems
   ansible.builtin.include_role:
-    name: jcook3701.utils.repo_add
+    name: cookscodeinc.utils.repo_add
   vars:
     repo_add_id: "{{ flatpak_repo_id | default('flatpak') }}"
     repo_add_name: "{{ flatpak_repo_name | default('Flatpak PPA') }}"
@@ -31,7 +31,7 @@
 
 - name: Installing Flatpak package and dependencies
   ansible.builtin.include_role:
-    name: jcook3701.utils.pkg_manager
+    name: cookscodeinc.utils.pkg_manager
   vars:
     pkg_manager_pkgs: >-
       {{ flatpak_dep_pkg_names | default([])

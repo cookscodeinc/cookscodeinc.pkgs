@@ -8,7 +8,7 @@ helm_os_pkg_names:
   - helm
 
 # -------------------------------------------------------------------------
-# Repository Configuration for jcook3701.utils.repo_add
+# Repository Configuration for cookscodeinc.utils.repo_add
 # -------------------------------------------------------------------------
 helm_os_repo_id: "helm"
 helm_os_repo_name: "Helm CLI (Buildkite)"

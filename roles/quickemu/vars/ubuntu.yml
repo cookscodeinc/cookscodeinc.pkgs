@@ -7,7 +7,7 @@ quickemu_os_pkg_names:
 quickemu_os_directory:
   config: "/etc/quickemu"
 
-# Repository Configuration for jcook3701.utils.repo_add
+# Repository Configuration for cookscodeinc.utils.repo_add
 quickemu_os_repo_id: "quickemu"
 quickemu_os_repo_name: "Quickemu PPA"
 

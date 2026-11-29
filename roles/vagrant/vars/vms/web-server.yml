@@ -17,7 +17,7 @@ vagrant_forwarded_ports:
   - { guest: 22, host: 2222, id: "ssh" }
 
 vagrant_roles:
-  - role: jcook3701.pkgs.nginx
+  - role: cookscodeinc.pkgs.nginx
     vars:
       # This matches the filename vars/pxeboot.yml in your role
       nginx_enabled_sites:

@@ -17,7 +17,7 @@ independently for multiple existing Linux accounts.
 - Configures Git commit names and email addresses independently per user.
 - Preserves existing Git settings when their corresponding values are omitted.
 - Skips the root account.
-- Does not use `sudo_user` or require `jcook3701.utils.general`.
+- Does not use `sudo_user` or require `cookscodeinc.utils.general`.
 - Supports the existing `present`, `absent`, and `teardown` lifecycle states.
 
 ## Role Variables
@@ -43,7 +43,7 @@ to manage.
   hosts: workstations
   become: true
   roles:
-    - role: "jcook3701.pkgs.git"
+    - role: "cookscodeinc.pkgs.git"
       vars:
         git_state: present
         git_users:

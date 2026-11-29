@@ -3,7 +3,7 @@
 ---
 - name: Setup Visual Studio Code Package Repository
   ansible.builtin.include_role:
-    name: jcook3701.utils.repo_add
+    name: cookscodeinc.utils.repo_add
   vars:
     repo_add_id: "{{ code_repo_id }}"
     repo_add_name: "{{ code_repo_name }}"
@@ -21,7 +21,7 @@
 
 - name: Installing Visual Studio Code
   ansible.builtin.include_role:
-    name: jcook3701.utils.pkg_manager
+    name: cookscodeinc.utils.pkg_manager
   vars:
     pkg_manager_pkgs: >-
       {{ code_dep_pkg_names | default([])

@@ -13,4 +13,4 @@
 
     - name: Install sdkman
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.sdkman
+        name: cookscodeinc.pkgs.sdkman

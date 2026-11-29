@@ -12,7 +12,7 @@ cloudflared_os_pkg_names:
 cloudflared_os_directory:
   config: "/usr/local/etc/cloudflared/"
 
-# Repository Configuration for jcook3701.utils.repo_add
+# Repository Configuration for cookscodeinc.utils.repo_add
 cloudflared_os_repo_id: "cloudflared"
 cloudflared_os_repo_name: "Cloudflared PPA"
 

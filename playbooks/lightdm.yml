@@ -13,4 +13,4 @@
 
     - name: Install lightdm
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.lightdm
+        name: cookscodeinc.pkgs.lightdm

@@ -8,7 +8,7 @@
 
 - name: Filter interactive users
   ansible.builtin.include_role:
-    name: jcook3701.utils.general
+    name: cookscodeinc.utils.general
     tasks_from: filters/users-with-home-directory.yml
 
 - name: Create nano configuration file

@@ -5,4 +5,4 @@ my_vagrant_boxes:
   - { server_vars: openldap-server.yml }
 
 my_vagrant_roles:
-  - jcook3701.pkgs.openldap
+  - cookscodeinc.pkgs.openldap

@@ -1,5 +1,5 @@
 {#
-# samba.ldif.j2 for jcook3701.pkgs
+# samba.ldif.j2 for cookscodeinc.pkgs
 #
 # SPDX-FileCopyrightText: Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
@@ -123,7 +123,7 @@ add: sambaAcctFlags
 sambaAcctFlags: [U]
 -
 add: sambaNTPassword
-sambaNTPassword: {{ user.password | string | jcook3701.pkgs.to_ntlm | upper }}
+sambaNTPassword: {{ user.password | string | cookscodeinc.pkgs.to_ntlm | upper }}
 -
 add: sambaPwdLastSet
 sambaPwdLastSet: {{ ansible_date_time.epoch }}

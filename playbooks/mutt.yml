@@ -13,4 +13,4 @@
 
     - name: Install mutt
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.mutt
+        name: cookscodeinc.pkgs.mutt

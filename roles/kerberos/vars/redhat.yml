@@ -58,5 +58,5 @@ kerberos_os_directory:
 # Local System Runtime Configuration Parameters
 kerberos_os_stash_name: ".k5.{{ kerberos_realm | upper }}"
 kerberos_os_admin_defaults_name: "kadmind"
-kerberos_os_admin_regexp: '^KADMIND_ARGS='
-kerberos_os_admin_line: 'KADMIND_ARGS="-N"'
+kerberos_os_admin_regexp: "^KADMIND_ARGS="
+kerberos_os_admin_line: "KADMIND_ARGS=\"-N\""

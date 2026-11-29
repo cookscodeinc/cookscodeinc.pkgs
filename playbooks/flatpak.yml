@@ -13,4 +13,4 @@
 
     - name: Install flatpak
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.flatpak
+        name: cookscodeinc.pkgs.flatpak

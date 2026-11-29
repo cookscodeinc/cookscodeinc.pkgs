@@ -5,13 +5,13 @@
 Install **Mutt** email client.
 
 ``` shell
-$ ansible-playbook jcook3701.pkgs.mutt.yml -K
+$ ansible-playbook cookscodeinc.pkgs.mutt.yml -K
 ```
 
 Uninstall **Mutt** email client.
 
 ``` shell
-$ ansible-playbook jcook3701.pkgs.mutt.yml -K -e "mutt_state=absent"
+$ ansible-playbook cookscodeinc.pkgs.mutt.yml -K -e "mutt_state=absent"
 ```
 
 ## Author Information

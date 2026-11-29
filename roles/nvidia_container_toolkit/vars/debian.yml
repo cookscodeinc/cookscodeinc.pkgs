@@ -11,7 +11,7 @@ nvidia_container_toolkit_os_directory:
   config: "/etc/nvidia-container-runtime"
   env: "/etc/nvidia-container-toolkit"
 
-# Repository Configuration for jcook3701.utils.repo_add
+# Repository Configuration for cookscodeinc.utils.repo_add
 nvidia_container_toolkit_os_repo_id: "nvidia-container-toolkit"
 nvidia_container_toolkit_os_repo_name: "NVIDIA Container Toolkit"
 

@@ -54,7 +54,7 @@ Installs Docker CE, enables Buildx and Compose plugins, adds the deployment user
   hosts: container_hosts
   become: true
   roles:
-    - role: jcook3701.pkgs.docker_ce
+    - role: cookscodeinc.pkgs.docker_ce
       vars:
         docker_ce_users:
           - name: "deploy"
@@ -73,7 +73,7 @@ Configures Docker to run its storage root on a dedicated NVMe array, connects to
   hosts: compute_nodes
   become: true
   roles:
-    - role: jcook3701.pkgs.docker_ce
+    - role: cookscodeinc.pkgs.docker_ce
       vars:
         docker_ce_data_root: "/mnt/fast-storage/docker"
         docker_ce_metrics_addr: "127.0.0.1:9323"
@@ -94,7 +94,7 @@ Stops services, cleans up systemd unit files, and completely removes Docker CE p
   hosts: legacy_hosts
   become: true
   roles:
-    - role: jcook3701.pkgs.docker_ce
+    - role: cookscodeinc.pkgs.docker_ce
       vars:
         docker_ce_state: "absent"
 ```

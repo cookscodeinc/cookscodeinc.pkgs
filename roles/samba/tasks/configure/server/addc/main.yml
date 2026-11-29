@@ -3,7 +3,7 @@
 ---
 - name: Enforce native systemd-resolved DNS integration for Active Directory
   ansible.builtin.include_role:
-    name: jcook3701.pkgs.systemd_resolved
+    name: cookscodeinc.pkgs.systemd_resolved
     tasks_from: integrations/samba_dns_integration.yml
 
 - name: Execute Active Directory headless provisioning engine
@@ -19,7 +19,7 @@
   notify: Restart Samba Services
 
 - name: Ensure Samba services are live before account insertion
-  meta: flush_handlers
+  ansible.builtin.meta: flush_handlers
 
 - name: Execute Active Directory group provisioning engine
   ansible.builtin.include_tasks: groups.yml

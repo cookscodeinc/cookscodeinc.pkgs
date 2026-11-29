@@ -13,4 +13,4 @@
 
     - name: Install cups
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.cups
+        name: cookscodeinc.pkgs.cups

@@ -32,7 +32,7 @@
 
 - name: Remove Kubernetes package repository
   ansible.builtin.include_role:
-    name: jcook3701.utils.repo_add
+    name: cookscodeinc.utils.repo_add
   vars:
     repo_add_id: "{{ kubernetes_repo_id }}"
     repo_add_name: "{{ kubernetes_repo_name }}"

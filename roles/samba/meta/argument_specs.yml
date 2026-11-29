@@ -4,7 +4,8 @@
 argument_specs:
   main:
     short_description: "Enterprise multi-OS hybrid Samba automation core"
-    description: "Deploys standalone, NT4 Classic PDC (OpenLDAP), Active Directory Domain Controllers, or storage mounting clients."
+    description: >-
+      Deploys standalone, NT4 Classic PDC (OpenLDAP), Active Directory Domain Controllers, or storage mounting clients.
     author: "Jared W. Cook"
     options:
       # Control switches
@@ -374,7 +375,9 @@ argument_specs:
                 choices:
                   - "user"
                   - "group"
-                description: "Specifies whether the targeted entity identifier resolves as a local account user or an enterprise domain group map."
+                description: >-
+                  Specifies whether the targeted entity identifier resolves as a local account user or an enterprise
+                  domain group map.
           force_user:
             type: str
             description: "Overrides processing active system account contexts."

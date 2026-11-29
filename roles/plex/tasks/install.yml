@@ -3,7 +3,7 @@
 ---
 - name: Setup Plex Package Repository across infrastructure
   ansible.builtin.include_role:
-    name: jcook3701.utils.repo_add
+    name: cookscodeinc.utils.repo_add
   vars:
     repo_add_id: "{{ plex_repo_id }}"
     repo_add_name: "{{ plex_repo_name }}"

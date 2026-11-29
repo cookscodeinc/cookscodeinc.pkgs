@@ -14,7 +14,7 @@ vagrant_network_type: "public_network"
 vagrant_bridge: "enp8s0"
 vagrant_build_dir: "{{ '/vagrant_builds/' + vagrant_vm_name }}"
 vagrant_roles:
-  - role: jcook3701.pkgs.nginx
+  - role: cookscodeinc.pkgs.nginx
     vars:
       nginx_enabled_sites:
         - { server_vars: plex.yml }

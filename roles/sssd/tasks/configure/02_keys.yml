@@ -29,7 +29,9 @@
 
 - name: Securely distribute public master authority certificate file to clients
   ansible.builtin.copy:
-    content: "{{ hostvars[sssd_ldap_servers | first | default(ansible_play_hosts | first)]['master_ca_raw_payload']['content'] | b64decode }}"
+    content: >-
+      {{ hostvars[sssd_ldap_servers | first | default(ansible_play_hosts | first)]['master_ca_raw_payload']['content'] |
+      b64decode }}
     dest: "{{ sssd_ldap_tls_cacert }}"
     owner: root
     group: root

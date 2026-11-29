@@ -10,7 +10,7 @@
 - name: Execute Enterprise Host OS Transit Pipeline
   ansible.builtin.include_tasks: hosts/transit.yml
   when:
-    - kerberos_client_nodes | default([]) | length > 0
+    - kerberos_all_nodes | default([]) | length > 0
     - kerberos_node_type == 'master'
 
 - name: Execute Enterprise CIFS File Sharing Transit Pipeline

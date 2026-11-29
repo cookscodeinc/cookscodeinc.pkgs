@@ -4,7 +4,9 @@
 argument_specs:
   main:
     short_description: "Enterprise-grade MongoDB role configuration"
-    description: "Configures global package variables, storage engines, memory footprints, network behaviors, and cluster security profiles for MongoDB."
+    description: >-
+      Configures global package variables, storage engines, memory footprints, network behaviors, and cluster security
+      profiles for MongoDB.
     author: "Ansible DevOps Engineer"
     options:
 
@@ -101,7 +103,9 @@ argument_specs:
       mongodb_replset_name:
         type: str
         default: ""
-        description: "If declared, assigns the active database node instance to join a shared high-availability replica layout group."
+        description: >-
+          If declared, assigns the active database node instance to join a shared high-availability replica layout
+          group.
 
       # Enterprise System Resource Optimization (ulimits)
       mongodb_ulimit_nofile:

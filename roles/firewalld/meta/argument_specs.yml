@@ -4,7 +4,9 @@
 argument_specs:
   main:
     short_description: "Manage and configure Firewalld zones, services, and ports."
-    description: "This role handles firewalld installation, default zone selection, zone runtime/permanent configurations, and custom service definitions."
+    description: >-
+      This role handles firewalld installation, default zone selection, zone runtime/permanent configurations, and
+      custom service definitions.
     author: "Your Name"
     options:
       firewalld_state:
@@ -24,13 +26,17 @@ argument_specs:
         type: "bool"
         required: false
         default: true
-        description: "Define whether rules should be persistently written to disk (permanent) or applied only to the active runtime context."
+        description: >-
+          Define whether rules should be persistently written to disk (permanent) or applied only to the active runtime
+          context.
 
       firewalld_zones:
         type: "dict"
         required: false
         default: {}
-        description: "A matrix defining network zones along with their respective permitted services, ports, masquerading, source blocks, and interfaces."
+        description: >-
+          A matrix defining network zones along with their respective permitted services, ports, masquerading, source
+          blocks, and interfaces.
 
       firewalld_custom_services:
         type: "list"
@@ -55,4 +61,6 @@ argument_specs:
             type: "list"
             elements: "str"
             required: true
-            description: "A list of target network port and protocol definitions mapping directly to the custom service (e.g., `['9000/tcp', '9001/udp']`)."
+            description: >-
+              A list of target network port and protocol definitions mapping directly to the custom service (e.g.,
+              `['9000/tcp', '9001/udp']`).

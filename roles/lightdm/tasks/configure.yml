@@ -3,7 +3,7 @@
 ---
 - name: Collect running user facts
   ansible.builtin.include_role:
-    name: jcook3701.utils.general
+    name: cookscodeinc.utils.general
     tasks_from: sudo_user_facts.yml
   when: sudo_user is not defined
 
@@ -14,16 +14,21 @@
     mode: "0644"
   when: ansible_facts['os_family'] | lower == "debian"
 
+- name: Gather installed display manager services
+  ansible.builtin.service_facts:
+
 - name: Disable conflicting display managers
   ansible.builtin.systemd:
-    name: "{{ service }}"
-    enabled: no
+    name: "{{ lightdm_conflicting_service }}"
+    enabled: false
     state: stopped
-  loop: [gdm, gdm3, sddm]
+  loop: ["gdm", "gdm3", "sddm"]
   loop_control:
-    loop_var: service
-    loop_control: "Disabling: {{ service }}"
-  ignore_errors: true
+    loop_var: lightdm_conflicting_service
+    label: "Disabling: {{ lightdm_conflicting_service }}"
+  when:
+    - lightdm_conflicting_service ~ '.service' in ansible_facts.services
+    - ansible_facts.services[lightdm_conflicting_service ~ '.service'].status | default('') != 'not-found'
 
 - name: Deploy lightdm configuration from J2 template
   ansible.builtin.template:

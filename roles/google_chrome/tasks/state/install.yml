@@ -12,7 +12,7 @@
 
 - name: Install Google Chrome stable package
   ansible.builtin.include_role:
-    name: jcook3701.utils.pkg_manager
+    name: cookscodeinc.utils.pkg_manager
   vars:
     pkg_manager_pkgs:
       - "{{ google_chrome_file.package | default([]) }}"

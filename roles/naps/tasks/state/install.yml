@@ -3,7 +3,7 @@
 ---
 - name: Setup NAPS Package Repository
   ansible.builtin.include_role:
-    name: jcook3701.utils.repo_add
+    name: cookscodeinc.utils.repo_add
   vars:
     repo_add_id: "{{ naps_repo_id | default('naps2') }}"
     repo_add_name: "{{ naps_repo_name | default('Not Another PDF Scanner 2') }}"
@@ -22,7 +22,7 @@
 
 - name: Installing NAPS
   ansible.builtin.include_role:
-    name: jcook3701.utils.pkg_manager
+    name: cookscodeinc.utils.pkg_manager
   vars:
     pkg_manager_pkgs: "{{ naps_pkg_names | default(['naps2']) }}"
     pkg_manager_state: present

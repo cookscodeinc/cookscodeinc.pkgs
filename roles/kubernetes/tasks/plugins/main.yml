@@ -19,7 +19,7 @@
     that:
       - ansible_facts['os_family'] == 'Debian'
     fail_msg: >-
-      The existing jcook3701.pkgs.helm role currently installs Helm on
+      The existing cookscodeinc.pkgs.helm role currently installs Helm on
       Debian/Ubuntu only. Extend that role before enabling managed CNI charts
       on Red Hat; do not bypass the package manager.
 
@@ -62,8 +62,8 @@
   ansible.builtin.find:
     paths: /etc/cni/net.d
     patterns:
-      - '*.conf'
-      - '*.conflist'
+      - "*.conf"
+      - "*.conflist"
     file_type: file
   become: true
   register: kubernetes_existing_cni_configs

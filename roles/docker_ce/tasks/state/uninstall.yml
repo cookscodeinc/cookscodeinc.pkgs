@@ -15,7 +15,7 @@
 
 - name: Force deep purge of Docker Community Edition packages
   ansible.builtin.include_role:
-    name: jcook3701.utils.pkg_manager
+    name: cookscodeinc.utils.pkg_manager
   vars:
     pkg_manager_pkgs: >-
       {{ docker_ce_pkg_names | default([])

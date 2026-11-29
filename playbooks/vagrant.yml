@@ -16,7 +16,7 @@
       vars:
         vagrant_enabled_boxes: "{{ my_vagrant_boxes }}"
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.vagrant
+        name: cookscodeinc.pkgs.vagrant
 
 - name: "Configure Vagrant VMs on localhost"
   hosts: vagrant_vms

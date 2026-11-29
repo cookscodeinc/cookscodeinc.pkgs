@@ -62,7 +62,8 @@ sssd_ldap_uri: >-
 
 # Base Data Target Search Branches
 sssd_ldap_search_base: "dc={{ sssd_second_level_domain }},dc={{ sssd_top_level_domain }}"
-sssd_ldap_user_search_base: "ou={{ sssd_ldap_people_child_ou | trim }},ou={{ sssd_ldap_users_parent_ou | trim }},{{ sssd_ldap_search_base }}"
+sssd_ldap_user_search_base: >-
+  ou={{ sssd_ldap_people_child_ou | trim }},ou={{ sssd_ldap_users_parent_ou | trim }},{{ sssd_ldap_search_base }}
 sssd_ldap_group_search_base: "ou={{ sssd_ldap_groups_ou | trim }},{{ sssd_ldap_search_base }}"
 
 # MIT Kerberos Interception Construction

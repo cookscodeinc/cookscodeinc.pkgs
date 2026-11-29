@@ -25,7 +25,7 @@ galaxy_info:
     - kubernetes
     - containers
 dependencies:
-  - role: jcook3701.pkgs.helm
+  - role: cookscodeinc.pkgs.helm
     helm_state: present
     when:
       - kubernetes_state == 'present'
@@ -34,4 +34,4 @@ dependencies:
       - not kubernetes_manage_join | bool
       - ansible_facts['os_family'] == 'Debian'
 collections:
-  - "jcook3701.utils"
+  - "cookscodeinc.utils"
