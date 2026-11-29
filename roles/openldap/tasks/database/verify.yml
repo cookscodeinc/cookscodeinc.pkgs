@@ -12,7 +12,7 @@
       ldap://localhost:{{ openldap_cleartext_port | default(389) }}
       -D "{{ bind_dn }}" -w "{{ openldap_admin_password }}"
       -b "{{ base_dn }}" -s base
-  register: ldap_bind_test
+  register: openldap_ldap_bind_test
   changed_when: false
   no_log: true
 
@@ -27,7 +27,7 @@
       -b "{{ base_dn }}" -s base
   environment:
     LDAPTLS_REQCERT: allow
-  register: ldaps_test
+  register: openldap_ldaps_test
   changed_when: false
   no_log: true # Keeps password out of the Ansible logs
   when: openldap_use_tls | bool

@@ -22,7 +22,7 @@
   ansible.builtin.slurp:
     src: "{{ sssd_ldap_tls_cacert }}"
   delegate_to: "{{ sssd_ldap_servers | first | default(ansible_play_hosts | first) }}"
-  register: master_ca_raw_payload
+  register: sssd_master_ca_raw_payload
   become: true
   run_once: true
   when: sssd_ldap_tls | bool or 'ldaps' in sssd_ldap_protocol | lower
@@ -30,8 +30,8 @@
 - name: Securely distribute public master authority certificate file to clients
   ansible.builtin.copy:
     content: >-
-      {{ hostvars[sssd_ldap_servers | first | default(ansible_play_hosts | first)]['master_ca_raw_payload']['content'] |
-      b64decode }}
+      {{ hostvars[sssd_ldap_servers | first | default(ansible_play_hosts | first)]
+      ['sssd_master_ca_raw_payload']['content'] | b64decode }}
     dest: "{{ sssd_ldap_tls_cacert }}"
     owner: root
     group: root

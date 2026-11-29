@@ -15,7 +15,7 @@
       {{ custom_service.description | default('Custom service deployed by Ansible configuration pipelines') }}
     service_ports: "{{ custom_service.ports | default([]) }}"
   when: custom_service.name not in firewalld_native_services
-  register: service_template_result
+  register: firewalld_service_template_result
   become: true
 
 - name: Instantly enable the newly generated service definition

@@ -9,7 +9,7 @@
 
 - name: Determine if LDAP environment requirements are met
   ansible.builtin.set_fact:
-    _ldap_environment_ready: >-
+    _openldap_ldap_environment_ready: >-
       {{ ansible_facts.getent_group is defined and
          (openldap_group | default('openldap')) in ansible_facts.getent_group and
          ansible_facts.getent_group[openldap_group | default('openldap')] is not none }}
@@ -17,7 +17,7 @@
 - name: Check if the breakout LDAP keytab file is physically present on disk
   ansible.builtin.stat:
     path: "{{ openldap_file.keytab }}"
-  register: _ldap_keytab_file_stat
+  register: _openldap_ldap_keytab_file_stat
   become: true
 
 - name: Enforce secure filesystem group permissions on the breakout LDAP keytab file
@@ -28,5 +28,5 @@
     mode: "0640"
   become: true
   when:
-    - _ldap_environment_ready | default(false) | bool
-    - _ldap_keytab_file_stat.stat.exists | default(false)
+    - _openldap_ldap_environment_ready | default(false) | bool
+    - _openldap_ldap_keytab_file_stat.stat.exists | default(false)

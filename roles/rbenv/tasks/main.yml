@@ -24,7 +24,7 @@
 - name: Check if Rbenv directory exists
   ansible.builtin.stat:
     path: "{{ sudo_user_home }}/.rbenv"
-  register: dir_status
+  register: rbenv_dir_status
 
 - name: Rbenv Install
   ansible.builtin.include_tasks: install.yml
@@ -34,5 +34,5 @@
   ansible.builtin.include_tasks: uninstall.yml
   when:
     - rbenv_state | default('present') == 'absent'
-    - dir_status.stat.exists
-    - dir_status.stat.isdir
+    - rbenv_dir_status.stat.exists
+    - rbenv_dir_status.stat.isdir
