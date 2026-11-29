@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Remove private host keytab staging on the controller
+  ansible.builtin.file:
+    path: "{{ kerberos_host_controller_stage.path }}"
+    state: "absent"
+  delegate_to: localhost
+  become: false
+  no_log: true
+  when:
+    - kerberos_host_controller_stage.path is defined
+    - inventory_hostname == (kerberos_admin_servers | first)
+
+- name: Remove private host keytab staging on the primary KDC
+  ansible.builtin.file:
+    path: "{{ kerberos_host_kdc_stage.path }}"
+    state: "absent"
+  become: true
+  no_log: true
+  when:
+    - kerberos_host_kdc_stage.path is defined
+    - inventory_hostname == (kerberos_admin_servers | first)
