@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure cups role inputs."
+    options:
+      cups_state:
+        type: "str"
+        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        default: "present"
+      cups_server:
+        type: "bool"
+        description: "Enable server configuration."
+        default: false
+      cups_port:
+        type: "str"
+        description: "Service port; retains the existing default value type."
+        default: "631"
+      cups_share_printers:
+        type: "bool"
+        description: "Share printers via CUPS."
+        default: false
+      cups_allowed_networks:
+        type: "list"
+        description: "Networks allowed to access CUPS."
+        elements: "str"
+      cups_servers:
+        type: "list"
+        description: "CUPS print server addresses."
+        elements: "str"
+      cups_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

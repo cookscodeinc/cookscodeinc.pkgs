@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure nginx role inputs."
+    options:
+      nginx_state:
+        type: "str"
+        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        default: "present"
+      nginx_top_level_domain:
+        type: "str"
+        description: "Top-level domain component."
+        default: "com"
+      nginx_second_level_domain:
+        type: "str"
+        description: "Second-level domain component."
+        default: "example"
+      nginx_domain_name:
+        type: "str"
+        description: "DNS domain used by the service."
+      nginx_enabled_sites:
+        type: "list"
+        description: "Site configuration list."
+      nginx_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

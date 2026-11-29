@@ -1,0 +1,109 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure vsftpd role inputs."
+    options:
+      vsftpd_state:
+        type: "str"
+        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        default: "present"
+      vsftpd_port:
+        type: "str"
+        description: "Service port; retains the existing default value type."
+        default: "21"
+      vsftpd_data_port:
+        type: "str"
+        description: "FTP data port."
+        default: "20"
+      vsftpd_anonymous_enable:
+        type: "str"
+        description: "Existing vsftpd anonymous enable configuration setting."
+        default: "NO"
+      vsftpd_local_enable:
+        type: "str"
+        description: "Existing vsftpd local enable configuration setting."
+        default: "YES"
+      vsftpd_write_enable:
+        type: "str"
+        description: "Existing vsftpd write enable configuration setting."
+        default: "YES"
+      vsftpd_local_umask:
+        type: "str"
+        description: "Local file creation mask."
+        default: "022"
+      vsftpd_dirmessage_enable:
+        type: "str"
+        description: "Existing vsftpd dirmessage enable configuration setting."
+        default: "YES"
+      vsftpd_xferlog_enable:
+        type: "str"
+        description: "Existing vsftpd xferlog enable configuration setting."
+        default: "YES"
+      vsftpd_connect_from_port_20:
+        type: "str"
+        description: "Existing vsftpd connect from port 20 configuration setting."
+        default: "YES"
+      vsftpd_xferlog_std_format:
+        type: "str"
+        description: "Existing vsftpd xferlog std format configuration setting."
+        default: "YES"
+      vsftpd_listen:
+        type: "str"
+        description: "Existing vsftpd listen configuration setting."
+        default: "NO"
+      vsftpd_listen_ipv6:
+        type: "str"
+        description: "Existing vsftpd listen ipv6 configuration setting."
+        default: "YES"
+      vsftpd_userlist_enable:
+        type: "str"
+        description: "Existing vsftpd userlist enable configuration setting."
+        default: "YES"
+      vsftpd_tcp_wrappers:
+        type: "str"
+        description: "Existing vsftpd tcp wrappers configuration setting."
+        default: "YES"
+      vsftpd_ssl_enable:
+        type: "str"
+        description: "Existing vsftpd ssl enable configuration setting."
+        default: "YES"
+      vsftpd_ssl_self_signed:
+        type: "bool"
+        description: "Generate a self-signed TLS certificate."
+        default: true
+      vsftpd_ssl_cert_path:
+        type: "str"
+        description: "TLS certificate path."
+      vsftpd_ssl_key_path:
+        type: "str"
+        description: "TLS private key path."
+      vsftpd_allow_anon_ssl:
+        type: "str"
+        description: "Existing vsftpd allow anon ssl configuration setting."
+        default: "NO"
+      vsftpd_force_local_data_ssl:
+        type: "str"
+        description: "Existing vsftpd force local data ssl configuration setting."
+        default: "YES"
+      vsftpd_force_local_logins_ssl:
+        type: "str"
+        description: "Existing vsftpd force local logins ssl configuration setting."
+        default: "YES"
+      vsftpd_ssl_tlsv1:
+        type: "str"
+        description: "Existing vsftpd ssl tlsv1 configuration setting."
+        default: "YES"
+      vsftpd_ssl_sslv2:
+        type: "str"
+        description: "Existing vsftpd ssl sslv2 configuration setting."
+        default: "NO"
+      vsftpd_ssl_sslv3:
+        type: "str"
+        description: "Existing vsftpd ssl sslv3 configuration setting."
+        default: "NO"
+      vsftpd_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Validate WireGuard Portal package selection
+  ansible.builtin.assert:
+    that:
+      - wireguard_portal_pkg_names | length > 0
+      - wireguard_portal_pkg_names | reject('equalto', '') | list | length == wireguard_portal_pkg_names | length
+    fail_msg: "Set explicit package names available from the configured operating-system repositories."
+
+- name: Display WireGuard Portal configuration
+  ansible.builtin.debug:
+    msg: "{{ wireguard_portal_state }}"
+  when: wireguard_portal_debug | bool
+
+- name: Install WireGuard Portal
+  ansible.builtin.include_tasks: "state/install.yml"
+  when: wireguard_portal_state == 'present'
+
+- name: Remove WireGuard Portal
+  ansible.builtin.include_tasks: "state/uninstall.yml"
+  when: wireguard_portal_state == 'absent'
+
+- name: Teardown WireGuard Portal
+  ansible.builtin.include_tasks: "state/teardown.yml"
+  when: wireguard_portal_state == 'teardown'

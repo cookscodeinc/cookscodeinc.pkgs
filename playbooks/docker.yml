@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright © 2026, Jared Cook
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 - name: Install Debian Based Docker-CE to localhost
@@ -13,5 +13,4 @@
 
     - name: Install Docker-CE
       ansible.builtin.include_role:
-        name: jcook3701.pkgs.docker_ce
-        tasks_from: debian-docker.yml
+        name: cookscodeinc.pkgs.docker_ce

@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display rbenv role state
+  ansible.builtin.debug:
+    msg: "{{ rbenv_state }}"
+  when: rbenv_debug | bool
+
+- name: Collect running user facts
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.general
+    tasks_from: sudo_user_facts.yml
+  when: sudo_user is not defined
+
+- name: Load rbenv OS-specific variables
+  ansible.builtin.include_vars: "{{ rbenv_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: rbenv_vars_file
+    label: "{{ rbenv_vars_file }}"
+
+
+- name: Check if Rbenv directory exists
+  ansible.builtin.stat:
+    path: "{{ sudo_user_home }}/.rbenv"
+  register: dir_status
+
+- name: Rbenv Install
+  ansible.builtin.include_tasks: install.yml
+  when: rbenv_state | default('present') == 'present'
+
+- name: Rbenv Uninstall
+  ansible.builtin.include_tasks: uninstall.yml
+  when:
+    - rbenv_state | default('present') == 'absent'
+    - dir_status.stat.exists
+    - dir_status.stat.isdir

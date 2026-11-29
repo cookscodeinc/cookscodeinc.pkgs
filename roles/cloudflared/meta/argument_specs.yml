@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure cloudflared role inputs."
+    options:
+      cloudflared_state:
+        type: "str"
+        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        default: "present"
+      cloudflared_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: true
+      cloudflared_download_url:
+        type: "str"
+        description: "Base URL for the package repository."
+        default: "https://pkg.cloudflare.com"
+      cloudflared_manage_config:
+        type: "bool"
+        description: "Manage application configuration."
+        default: true
+      cloudflared_tunnel_uuid:
+        type: "str"
+        description: "Cloudflare Tunnel UUID."
+        default: ""
+      cloudflared_tunnel_name:
+        type: "str"
+        description: "Cloudflare Tunnel name."
+        default: ""
+      cloudflared_protocol:
+        type: "str"
+        description: "Cloudflared transport protocol."
+        default: "auto"
+      cloudflared_loglevel:
+        type: "str"
+        description: "Cloudflared logging level."
+        default: "info"
+      cloudflared_logfile:
+        type: "str"
+        description: "Cloudflared log destination."
+        default: ""
+      cloudflared_metrics:
+        type: "str"
+        description: "Cloudflared metrics listener."
+        default: ""
+      cloudflared_region:
+        type: "str"
+        description: "Cloudflared edge region."
+        default: ""
+      cloudflared_grace_period:
+        type: "str"
+        description: "Cloudflared shutdown grace period."
+        default: "30s"
+      cloudflared_origin_request:
+        type: "dict"
+        description: "Cloudflared origin-request configuration mapping."
+      cloudflared_ingress:
+        type: "list"
+        description: "Ordered Cloudflared ingress rules."
+        elements: "dict"
+      cloudflared_warp_routing_enabled:
+        type: "bool"
+        description: "Enable Cloudflared WARP routing."
+        default: false

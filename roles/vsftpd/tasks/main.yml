@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display vsftpd role state
+  ansible.builtin.debug:
+    msg: "{{ vsftpd_state }}"
+  when: vsftpd_debug | bool
+
+- name: Load vsftpd OS-specific variables
+  ansible.builtin.include_vars: "{{ vsftpd_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: vsftpd_vars_file
+    label: "{{ vsftpd_vars_file }}"
+
+
+- name: Install vsftpd
+  ansible.builtin.include_tasks: install.yml
+  when: vsftpd_state | default('present') == 'present'
+
+- name: Uninstall vsftpd
+  ansible.builtin.include_tasks: uninstall.yml
+  when:
+    - vsftpd_state | default('present') == 'absent'
+    - vsftpd_pkg_names[0] in ansible_facts.packages

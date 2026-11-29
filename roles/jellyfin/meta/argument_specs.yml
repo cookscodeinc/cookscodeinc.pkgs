@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Manage Jellyfin packages and optional API bootstrap."
+    options:
+      jellyfin_state:
+        type: "str"
+        choices: ["present", "absent", "teardown"]
+        default: "present"
+        description: "Package lifecycle."
+      jellyfin_manage_bootstrap:
+        type: "bool"
+        default: true
+        description: "Run initial API setup."
+      jellyfin_manage_group:
+        type: "bool"
+        default: true
+        description: "Manage Jellyfin group membership."
+      jellyfin_manage_plugins:
+        type: "bool"
+        default: true
+        description: "Manage optional plugins."
+      jellyfin_ldap:
+        type: "bool"
+        default: true
+        description: "Configure LDAP integration."

@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+selinux_state: "present"
+selinux_debug: false
+selinux_pkg_names: []
+selinux_allow_security_removal: false

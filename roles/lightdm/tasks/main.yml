@@ -1,3 +1,29 @@
-# SPDX-FileCopyrightText: Copyright © 2026, Jared Cook
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Display lightdm role state
+  ansible.builtin.debug:
+    msg: "{{ lightdm_state }}"
+  when: lightdm_debug | bool
+
+- name: Load LightDM OS-specific variables
+  ansible.builtin.include_vars: "{{ lightdm_vars }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: lightdm_vars
+    label: "Loading variables from: {{ lightdm_vars }}"
+
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: LightDM Install
+  ansible.builtin.include_tasks: install.yml
+  when: lightdm_state | default('present') == 'present'
+
+- name: LightDM Uninstall
+  ansible.builtin.include_tasks: uninstall.yml
+  when:
+    - lightdm_state | default('present') == 'absent'
+    - lightdm_pkg_names[0] in ansible_facts.packages
