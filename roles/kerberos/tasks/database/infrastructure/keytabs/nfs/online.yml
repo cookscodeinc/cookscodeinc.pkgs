@@ -10,7 +10,7 @@
 
 - name: Determine if NFS environment requirements are met
   ansible.builtin.set_fact:
-    _nfs_environment_ready: >-
+    _kerberos_nfs_environment_ready: >-
       {{ ansible_facts.getent_group is defined and
          (kerberos_nfs_group | default('root')) in ansible_facts.getent_group and
          ansible_facts.getent_group[kerberos_nfs_group | default('root')] is not none }}
@@ -19,12 +19,12 @@
 - name: Execute NFS Runtime Configuration and Service Reloads
   when:
     - inventory_hostname in (kerberos_nfs_file_servers | default([]) + kerberos_nfs_client_nodes | default([]))
-    - _nfs_environment_ready | default(false) | bool
+    - _kerberos_nfs_environment_ready | default(false) | bool
   block:
 
     - name: Verify if NFS service keys are already present on target endpoint for engine activation
       ansible.builtin.command: "klist -k {{ kerberos_keytabs.nfs_default }}"
-      register: endpoint_nfs_engine_check
+      register: kerberos_endpoint_nfs_engine_check
       changed_when: false
       failed_when: false
 
@@ -36,8 +36,8 @@
         mode: "0600"
       become: true
       when:
-        - endpoint_nfs_engine_check.stdout is defined
-        - ('nfs/' in endpoint_nfs_engine_check.stdout | lower)
+        - kerberos_endpoint_nfs_engine_check.stdout is defined
+        - ('nfs/' in kerberos_endpoint_nfs_engine_check.stdout | lower)
 
     - name: Populate system service availability facts for NFS orchestration
       ansible.builtin.service_facts:
@@ -51,5 +51,5 @@
         - inventory_hostname in (kerberos_nfs_file_servers | default([]))
         - kerberos_nfs_service | default('rpc-gssd') + '.service' in services or kerberos_nfs_service |
           default('rpc-gssd') in services
-        - endpoint_nfs_engine_check.stdout is defined
-        - ('nfs/' in endpoint_nfs_engine_check.stdout | lower)
+        - kerberos_endpoint_nfs_engine_check.stdout is defined
+        - ('nfs/' in kerberos_endpoint_nfs_engine_check.stdout | lower)

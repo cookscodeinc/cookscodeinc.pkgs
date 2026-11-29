@@ -10,7 +10,7 @@
 
 - name: Determine if HTTP environment requirements are met
   ansible.builtin.set_fact:
-    _http_environment_ready: >-
+    _kerberos_http_environment_ready: >-
       {{ ansible_facts.getent_group is defined and
          (kerberos_http_group | default('www-data')) in ansible_facts.getent_group and
          ansible_facts.getent_group[kerberos_http_group | default('www-data')] is not none }}
@@ -19,12 +19,12 @@
 - name: Execute HTTP Runtime Configuration and Service Reloads
   when:
     - inventory_hostname in (kerberos_http_servers | default([]))
-    - _http_environment_ready | default(false) | bool
+    - _kerberos_http_environment_ready | default(false) | bool
   block:
 
     - name: Verify if HTTP service keys are already present on target endpoint for engine activation
       ansible.builtin.command: "klist -k {{ kerberos_keytabs.http_default }}"
-      register: endpoint_http_engine_check
+      register: kerberos_endpoint_http_engine_check
       changed_when: false
       failed_when: false
 
@@ -36,8 +36,8 @@
         mode: "0640"
       become: true
       when:
-        - endpoint_http_engine_check.stdout is defined
-        - ('http/' in endpoint_http_engine_check.stdout | lower)
+        - kerberos_endpoint_http_engine_check.stdout is defined
+        - ('http/' in kerberos_endpoint_http_engine_check.stdout | lower)
 
     - name: Populate system service availability facts for HTTP orchestration
       ansible.builtin.service_facts:
@@ -50,5 +50,5 @@
       when:
         - (kerberos_http_service | default('apache2') + '.service' in services
             or kerberos_http_service | default('apache2') in services)
-        - endpoint_http_engine_check.stdout is defined
-        - ('http/' in endpoint_http_engine_check.stdout | lower)
+        - kerberos_endpoint_http_engine_check.stdout is defined
+        - ('http/' in kerberos_endpoint_http_engine_check.stdout | lower)

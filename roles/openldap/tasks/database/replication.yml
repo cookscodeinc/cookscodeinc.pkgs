@@ -19,13 +19,13 @@
   ansible.builtin.command:
     cmd: ldapmodify -Y EXTERNAL -H ldapi:/// -f "{{ openldap_host_staging.load_syncprov }}"
   when: openldap_node_type == 'master'
-  register: load_result
+  register: openldap_load_result
   failed_when: >-
-    load_result.rc != 0 and
-    load_result.rc != 20 and
-    'already exists' not in load_result.stderr | lower and
-    'duplicate' not in load_result.stderr | lower
-  changed_when: "'modifying entry' in load_result.stdout | lower"
+    openldap_load_result.rc != 0 and
+    openldap_load_result.rc != 20 and
+    'already exists' not in openldap_load_result.stderr | lower and
+    'duplicate' not in openldap_load_result.stderr | lower
+  changed_when: "'modifying entry' in openldap_load_result.stdout | lower"
 
 # ====================================================================
 # 2. PROACTIVE MULTI-NODE SEQUENCING & PRE-FLIGHT CHECKS
@@ -52,13 +52,13 @@
 - name: Apply Replication Config to OpenLDAP online (Master & Slaves)
   ansible.builtin.command:
     cmd: ldapmodify -Y EXTERNAL -H ldapi:/// -f "{{ openldap_host_staging.feature_replication }}"
-  register: replication_result
+  register: openldap_replication_result
   failed_when: >-
-    replication_result.rc != 0 and
-    'type or value exists' not in replication_result.stderr | lower and
-    'already exists' not in replication_result.stderr | lower and
-    'already in list' not in replication_result.stderr | lower and
-    'attribute value is not unique' not in replication_result.stderr | lower
+    openldap_replication_result.rc != 0 and
+    'type or value exists' not in openldap_replication_result.stderr | lower and
+    'already exists' not in openldap_replication_result.stderr | lower and
+    'already in list' not in openldap_replication_result.stderr | lower and
+    'attribute value is not unique' not in openldap_replication_result.stderr | lower
   changed_when: >-
-    'modifying entry' in replication_result.stdout | lower or
-    'adding new entry' in replication_result.stdout | lower
+    'modifying entry' in openldap_replication_result.stdout | lower or
+    'adding new entry' in openldap_replication_result.stdout | lower

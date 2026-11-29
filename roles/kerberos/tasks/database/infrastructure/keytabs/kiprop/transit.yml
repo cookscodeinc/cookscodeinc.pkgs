@@ -13,16 +13,16 @@
     loop_var: host_node_fqdn
     index_var: loop_idx
     label: "Injecting replication keys for: {{ host_node_fqdn }}"
-  register: _kiprop_key_injection
-  changed_when: "'added' in _kiprop_key_injection.stdout | lower"
+  register: _kerberos_kiprop_key_injection
+  changed_when: "'added' in _kerberos_kiprop_key_injection.stdout | lower"
   failed_when: >-
-    (_kiprop_key_injection.rc is defined and _kiprop_key_injection.rc != 0) or
-    ('error' in _kiprop_key_injection.stdout | lower) or
-    ('failed' in _kiprop_key_injection.stdout | lower)
+    (_kerberos_kiprop_key_injection.rc is defined and _kerberos_kiprop_key_injection.rc != 0) or
+    ('error' in _kerberos_kiprop_key_injection.stdout | lower) or
+    ('failed' in _kerberos_kiprop_key_injection.stdout | lower)
   when:
     - kerberos_propagation_servers | default([]) | length > 0
     - inventory_hostname in (kerberos_admin_servers | default([]))
-    - ('principal does not exist' in master_kiprop_db_check.results[loop_idx].stderr | lower)
+    - ('principal does not exist' in kerberos_master_kiprop_db_check.results[loop_idx].stderr | lower)
   become: true
 
 - name: Fetch baseline replication identity keytabs back to the Ansible controller

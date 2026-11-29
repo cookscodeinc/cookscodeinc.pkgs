@@ -45,9 +45,9 @@
                             or pam_enable_yubico | default(false) | bool)
                             else '' }}
     --force
-  register: authselect_cmd
-  changed_when: ('profile' in authselect_cmd.stdout | lower
-                  or 'writing' in authselect_cmd.stdout | lower)
-  failed_when: authselect_cmd.rc != 0
+  register: pam_authselect_cmd
+  changed_when: ('profile' in pam_authselect_cmd.stdout | lower
+                  or 'writing' in pam_authselect_cmd.stdout | lower)
+  failed_when: pam_authselect_cmd.rc != 0
   become: true
   when: ansible_facts['os_family'] == 'RedHat'
