@@ -1,5 +1,0 @@
----
-minor_changes:
-  - Use the shared Cook's Code spelling dictionary and align development dependencies with the collection template.
-bugfixes:
-  - Use role-specific internal result and fact names for compatibility with updated Ansible lint.
