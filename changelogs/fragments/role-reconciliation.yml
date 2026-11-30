@@ -1,6 +1,0 @@
----
-minor_changes:
-  - Add non-rotating host keytab extraction, delivery and cleanup routines for MIT Kerberos.
-  - Implement the package-managed K3s and Podman lifecycle and add Jellyfin and Podman Molecule scenarios.
-bugfixes:
-  - Correct stale task references, invalid parameters, metadata and YAML lint findings.
