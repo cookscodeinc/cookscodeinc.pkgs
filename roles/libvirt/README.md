@@ -26,6 +26,7 @@ on fresh hosts. Existing host service configuration is not managed here.
 | `libvirt_offline_auto_prepare` | bool | Prepare authenticated archives on the controller. | `false` |
 | `libvirt_offline_workspace` | str | Existing private controller workspace. | `""` |
 | `libvirt_offline_baseline_sha256` | str | Independently trusted baseline digest. | `""` |
+| `libvirt_image_inspection` | bool | Install optional connected-controller image inspection tools. | `false` |
 
 ## Offline nested lab
 
@@ -84,3 +85,11 @@ The generated bundle is retained in the configured private workspace.
 For repeat runs use the retained manifest/bundle with automatic
 preparation disabled. If repository versions cannot satisfy the exact
 baseline without upgrades, the role stops rather than changing policy.
+
+
+Set `libvirt_image_inspection: true` on the connected trusted image
+preparation controller to install the optional libguestfs-tools package
+through the shared package manager. This option is rejected in offline
+mode and never expands the isolated guest's package bundle. The Utils
+cloud image role can then export a read-only signed Jammy image baseline
+for authenticated offline package preparation.
