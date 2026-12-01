@@ -20,6 +20,7 @@ ROLES = (
     "handbrake",
     "i3",
     "kmod",
+    "libvirt",
     "lightdm",
     "lutris",
     "mdadm",

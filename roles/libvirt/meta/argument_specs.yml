@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Install system packages for Libvirt virtualization."
+    options:
+      libvirt_state:
+        type: "str"
+        description: "Install or retain host packages. Shared hypervisor removal is intentionally unsupported."
+        choices: ["present"]
+        default: "present"
+      libvirt_debug:
+        type: "bool"
+        description: "Display non-sensitive package installation details."
+        default: false

@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Install Libvirt and cloud image preparation packages"
+  ansible.builtin.include_role:
+    name: "cookscodeinc.utils.pkg_manager"
+    apply:
+      become: true
+  vars:
+    pkg_manager_pkgs: "{{ libvirt_pkg_names }}"
+    pkg_manager_state: "present"
+    pkg_manager_update_cache: true
+    pkg_manager_verbose: "{{ libvirt_debug | bool }}"
