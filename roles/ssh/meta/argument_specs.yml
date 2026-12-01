@@ -55,6 +55,12 @@ argument_specs:
         description: "The targeted user home folder filename path tracking
           permitted authorization tokens."
 
+      ssh_deny_users:
+        type: list
+        elements: str
+        default: []
+        description: "Explicit local account names denied all inbound SSH authentication."
+
       ssh_password_authentication:
         type: str
         default: "yes"

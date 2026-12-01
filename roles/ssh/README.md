@@ -5,3 +5,20 @@
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of the core infrastructure and container management ecosystem.
+
+
+## Role Variables
+
+`ssh_deny_users` (default `[]`): literal local account names denied
+inbound SSH authentication, including forwarding and subsystem sessions.
+For a dedicated agent account, set:
+
+```yaml
+ssh_deny_users:
+  - "chat-gpt"
+```
+
+Keep the list in host or group configuration so subsequent SSH role
+runs preserve the policy. The generated daemon configuration is checked
+with the installed OpenSSH server before replacing the active file.
+An empty list preserves the existing template behavior.

@@ -54,6 +54,9 @@ KexAlgorithms {{ ssh_kex_algorithms | join(',') }}
 # Centralized Authentication Mechanisms Routing
 PubkeyAuthentication {{ ssh_pubkey_authentication }}
 AuthorizedKeysFile {{ ssh_authorized_keys_file }}
+{% if ssh_deny_users | length > 0 %}
+DenyUsers {{ ssh_deny_users | join(" ") }}
+{% endif %}
 
 PasswordAuthentication {{ ssh_password_authentication }}
 KbdInteractiveAuthentication {{ ssh_kbd_interactive_authentication }}
