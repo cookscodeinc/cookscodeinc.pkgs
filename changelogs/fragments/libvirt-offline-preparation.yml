@@ -1,0 +1,5 @@
+---
+minor_changes:
+  - >-
+    libvirt - Include authenticated controller-side offline package preparation
+    as an optional part of the package role.
