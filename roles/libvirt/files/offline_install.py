@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import uuid
@@ -256,8 +257,69 @@ def verify(
         expected[key] = version
         paths.append(str(path))
     require(names == {p.name for p in archive_dir.glob("*.deb")}, "Unlisted archive")
-    require(set(packages) <= {p for p, _ in expected}, "Required packages missing")
+    missing = set(packages) - {p for p, _ in expected}
+    # Jammy exposes qemu-kvm as a virtual package supplied by qemu-system-x86.
+    # Verify the provider declaration from the authenticated archive below.
+    if missing == {"qemu-kvm"} and ("qemu-system-x86", "amd64") in expected:
+        missing.clear()
+    require(not missing, "Required packages missing")
     return before, expected, archives, paths
+
+
+def cache_name(row: dict[str, Any]) -> str:
+    package, version, arch = row["package"], row["version"], row["architecture"]
+    require(
+        re.fullmatch(r"[a-z0-9][a-z0-9+.-]+", package), "Invalid cache package name"
+    )
+    require(
+        re.fullmatch(r"[A-Za-z0-9.+:~-]+", version), "Invalid cache package version"
+    )
+    require(arch in ("amd64", "all"), "Invalid cache architecture")
+    return f"{package}_{version.replace(':', '%3a')}_{arch}.deb"
+
+
+def prepare_cache(
+    root: Path,
+    archives: list[dict[str, Any]],
+    packages: list[str],
+    expected: PackageState,
+    env: dict[str, str],
+) -> None:
+    """Populate the private APT cache from authenticated local archives."""
+    cache = directory(root / "cache" / "archives")
+    provider_required = "qemu-kvm" in packages and not any(
+        package == "qemu-kvm" for package, _ in expected
+    )
+    provider_verified = False
+    for row in archives:
+        source = regular(root / "archives" / filename(row["filename"], ".deb"))
+        for field, value in (
+            ("Package", row["package"]),
+            ("Version", row["version"]),
+            ("Architecture", row["architecture"]),
+        ):
+            actual = run(
+                ["/usr/bin/dpkg-deb", "-f", str(source), field], env, capture=True
+            )
+            require(actual.strip() == value, "Archive metadata mismatch: " + field)
+        if provider_required and row["package"] == "qemu-system-x86":
+            provides = run(
+                ["/usr/bin/dpkg-deb", "-f", str(source), "Provides"], env, capture=True
+            )
+            provider_verified = any(
+                re.fullmatch(r"qemu-kvm(?:\s*\(=\s*[^)]+\))?", item.strip())
+                for item in provides.split(",")
+            )
+        destination = cache / cache_name(row)
+        # Exclusive creation avoids overwriting a pre-existing cache entry.
+        with source.open("rb") as src, destination.open("xb") as dst:
+            shutil.copyfileobj(src, dst)
+        destination.chmod(0o600)
+        require(sha256(destination) == row["sha256"], "Cached archive hash mismatch")
+    require(
+        not provider_required or provider_verified,
+        "Required qemu-kvm provider not authenticated",
+    )
 
 
 def run(args: list[str], env: dict[str, str], *, capture: bool = False) -> str:
@@ -316,10 +378,8 @@ def main() -> None:
         args.root, args.manifest_sha256, args.packages
     )
     current = installed_state(Path("/var/lib/dpkg/status").read_text())
-    if current == expected:
-        print("UNCHANGED: exact offline dependency closure already installed")
-        return
-    compare_state(current, before)
+    if current != expected:
+        compare_state(current, before)
     print("PASS: exact guest identity, authenticated archives and baseline", flush=True)
 
     # Use the real guest dpkg database but no configured package sources or
@@ -332,6 +392,13 @@ def main() -> None:
         "cache/archives/partial",
     ):
         (args.root / name).mkdir(parents=True, mode=0o700)
+    prepare_cache(args.root, archives, args.packages, expected, env)
+    print(
+        "PASS: exact authenticated archives staged in the private APT cache", flush=True
+    )
+    if current == expected:
+        print("UNCHANGED: exact offline dependency closure already installed")
+        return
     conf = args.root / "apt.conf"
     conf.write_text(f"""
 Dir::Etc::main "/dev/null";
