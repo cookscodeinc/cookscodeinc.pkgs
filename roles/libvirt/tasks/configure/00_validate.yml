@@ -18,8 +18,13 @@
       - ansible_facts["virtualization_type"] == "kvm"
       - libvirt_offline_guest_uuid is match("^[0-9a-fA-F-]{36}$")
       - ansible_facts["product_uuid"] | lower == libvirt_offline_guest_uuid | lower
-      - libvirt_offline_manifest_sha256 is match("^[0-9a-f]{64}$")
-      - libvirt_offline_bundle_dir is match("^/")
+      - >-
+        (libvirt_offline_auto_prepare | bool
+        and libvirt_offline_workspace is match("^/")
+        and libvirt_offline_baseline_sha256 is match("^[0-9a-f]{64}$"))
+        or (not libvirt_offline_auto_prepare | bool
+        and libvirt_offline_manifest_sha256 is match("^[0-9a-f]{64}$")
+        and libvirt_offline_bundle_dir is match("^/"))
       - libvirt_offline_baseline is match("^/")
     fail_msg: "Offline installation requires the exact trusted KVM lab and bundle."
   when: libvirt_offline | bool

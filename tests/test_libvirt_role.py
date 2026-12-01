@@ -32,6 +32,7 @@ def test_ubuntu_packages_include_cloud_image_prerequisites() -> None:
         "qemu-utils",
         "libvirt-daemon-system",
         "libvirt-clients",
+        "libxml2-utils",
         "virtinst",
         "osinfo-db",
         "cloud-image-utils",
