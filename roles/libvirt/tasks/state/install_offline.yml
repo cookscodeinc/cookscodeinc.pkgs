@@ -1,0 +1,60 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Stage and install the verified bundle in the isolated guest"
+  become: true
+  when: not ansible_check_mode
+  block:
+    - name: "Reserve private guest package staging directory"
+      ansible.builtin.tempfile:
+        state: "directory"
+        prefix: "libvirt-offline-"
+      register: libvirt_offline_stage
+      changed_when: false
+
+    - name: "Transfer the locked manifest and baseline"
+      ansible.builtin.copy:
+        src: "{{ libvirt_offline_file.src }}"
+        dest: "{{ libvirt_offline_stage.path }}/{{ libvirt_offline_file.dest }}"
+        mode: "0600"
+      loop:
+        - src: "{{ libvirt_offline_bundle_dir }}/bundle-manifest.json"
+          dest: "bundle-manifest.json"
+        - src: "{{ libvirt_offline_baseline }}"
+          dest: "baseline"
+      loop_control:
+        loop_var: "libvirt_offline_file"
+        label: "{{ libvirt_offline_file.dest }}"
+      changed_when: false
+
+    - name: "Transfer local package archives"
+      ansible.builtin.copy:
+        src: "{{ libvirt_offline_bundle_dir }}/cache/archives/"
+        dest: "{{ libvirt_offline_stage.path }}/archives/"
+        mode: "0600"
+        directory_mode: "0700"
+      changed_when: false
+
+    - name: "Validate and install the exact offline dependency closure"
+      ansible.builtin.script:
+        cmd: >-
+          offline_install.py
+          {{ libvirt_offline_stage.path | quote }}
+          {{ libvirt_offline_manifest_sha256 | quote }}
+          {{ libvirt_offline_guest_uuid | quote }}
+          {{ (libvirt_pkg_names + libvirt_offline_diagnostic_packages) | map("quote") | join(" ") }}
+        executable: "/usr/bin/python3"
+      register: libvirt_offline_install
+      changed_when: "'INSTALLED: ' in libvirt_offline_install.stdout"
+
+    - name: "Report exact offline installation result"
+      ansible.builtin.debug:
+        msg: "{{ libvirt_offline_install.stdout_lines }}"
+
+  always:
+    - name: "Remove only the temporary guest package staging directory"
+      ansible.builtin.file:
+        path: "{{ libvirt_offline_stage.path }}"
+        state: "absent"
+      when: libvirt_offline_stage.path is defined
+      changed_when: false

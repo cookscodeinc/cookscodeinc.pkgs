@@ -6,3 +6,10 @@
 # -------------------------------------------------------------------------
 libvirt_state: "present"
 libvirt_debug: false
+
+# Verified offline bundle for a disposable nested hypervisor
+libvirt_offline: false
+libvirt_offline_bundle_dir: ""
+libvirt_offline_baseline: ""
+libvirt_offline_manifest_sha256: ""
+libvirt_offline_guest_uuid: ""

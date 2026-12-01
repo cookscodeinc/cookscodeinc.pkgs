@@ -17,6 +17,39 @@ on fresh hosts. Existing host service configuration is not managed here.
 | :--- | :--- | :--- | :--- |
 | `libvirt_state` | str | Install or retain host packages; present only. | `"present"` |
 | `libvirt_debug` | bool | Display non-sensitive package installation details. | `false` |
+| `libvirt_offline` | bool | Enable authenticated offline lab installation. | `false` |
+| `libvirt_offline_bundle_dir` | str | Controller directory containing the reviewed package bundle. | `""` |
+| `libvirt_offline_baseline` | str | Controller path to the authenticated baseline package database. | `""` |
+| `libvirt_offline_manifest_sha256` | str | Independently trusted manifest digest. | `""` |
+| `libvirt_offline_guest_uuid` | str | Expected dedicated KVM guest product UUID. | `""` |
+
+## Offline nested lab
+
+The ordinary repository package path is unchanged. The explicit offline
+path is for a trusted Ubuntu 22.04 amd64 KVM guest with a pinned UUID and
+controller-staged bundle. Resolve the package closure against its signed
+cloud image baseline, authenticate repository metadata and archive
+hashes on the controller, and provide the independently verified manifest
+digest. Include the normal role packages and UFW, tcpdump, iptables and
+ebtables for lab diagnostics.
+
+Ansible transfers the manifest, baseline and archives to a private
+temporary guest directory. The installer verifies the guest UUID,
+package identity, every archive digest and the exact baseline. It uses
+a single APT transaction with no package sources, downloads, upgrades
+or removals. The simulation must match the authenticated closure before
+installation. The role validates package metadata and stages byte-verified
+archives under canonical APT cache filenames, including version epochs.
+The virtual qemu-kvm package must be supplied by an authenticated
+qemu-system-x86 provider when there is no standalone package. The final package database must match the exact expected
+set. An already accepted package set is unchanged; unexpected or
+partially installed states fail rather than retrying blindly. No
+repository or firewall configuration is modified by the role itself.
+Package maintainer scripts may start services. Keep the outer lab
+isolated; the role does not grant agent credentials, provision an inner
+VM, or establish lifecycle security acceptance. Check mode does not
+install or transfer packages. The temporary package staging directory
+is removed on completion or failure.
 
 Use `cookscodeinc.utils.libvirt_guest` separately for reviewed guest
 provisioning. Hardware virtualization and guest OS support are checked
