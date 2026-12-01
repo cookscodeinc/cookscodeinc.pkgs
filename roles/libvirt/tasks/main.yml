@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Display Libvirt role state"
+  ansible.builtin.debug:
+    msg: "{{ libvirt_state }}"
+  when: libvirt_debug | bool
+
+- name: "Validate Libvirt lifecycle and supported platform"
+  ansible.builtin.include_tasks: "configure/00_validate.yml"
+
+- name: "Load Libvirt OS-specific variables"
+  ansible.builtin.include_vars: "{{ libvirt_vars }}"
+  with_first_found:
+    - "{{ ansible_facts['distribution'] | lower }}.yml"
+  loop_control:
+    loop_var: libvirt_vars
+    label: "Loading variables file: {{ libvirt_vars }}"
+
+- name: "Install Libvirt packages"
+  ansible.builtin.include_tasks: "state/install.yml"
+  when: libvirt_state | default("present") == "present"
