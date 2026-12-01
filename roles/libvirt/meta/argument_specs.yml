@@ -34,3 +34,19 @@ argument_specs:
         type: "str"
         default: ""
         description: "Expected DMI product UUID of the dedicated KVM guest."
+      libvirt_offline_auto_prepare:
+        type: "bool"
+        default: false
+        description: "Resolve authenticated offline packages on the controller from a reviewed baseline."
+      libvirt_offline_workspace:
+        type: "str"
+        default: ""
+        description: "Private existing mode 0700 controller directory for authenticated bundle preparation."
+      libvirt_offline_baseline_sha256:
+        type: "str"
+        default: ""
+        description: "Independently verified SHA-256 of the controller baseline package status."
+      libvirt_image_inspection:
+        type: "bool"
+        default: false
+        description: "Install read-only cloud image inspection tools on the connected controller only."

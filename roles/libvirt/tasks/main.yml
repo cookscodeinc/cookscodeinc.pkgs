@@ -17,6 +17,13 @@
     loop_var: libvirt_vars
     label: "Loading variables file: {{ libvirt_vars }}"
 
+- name: "Prepare authenticated packages on the controller"
+  ansible.builtin.include_tasks: "configure/01_prepare_offline.yml"
+  when:
+    - libvirt_offline | bool
+    - libvirt_offline_auto_prepare | bool
+    - not ansible_check_mode
+
 - name: "Install Libvirt packages"
   ansible.builtin.include_tasks: "state/install.yml"
   when: libvirt_state | default("present") == "present"
