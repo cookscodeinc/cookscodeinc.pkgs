@@ -2,7 +2,8 @@
 
 Install Libvirt, QEMU, cloud image verification and initialization utilities
 from the operating system package repositories, including the nftables
-command for scoped network guards. This role does not explicitly enable
+command for scoped network guards and libxml2-utils for the xmllint
+dependency of virt-xml-validate. This role does not explicitly enable
 or start the nftables service. This role uses the shared
 `cookscodeinc.utils.pkg_manager` role and OS-specific package variables.
 Supported hosts are Ubuntu 22.04 and 24.04 on amd64. Packages are installed
@@ -22,6 +23,10 @@ on fresh hosts. Existing host service configuration is not managed here.
 | `libvirt_offline_baseline` | str | Controller path to the authenticated baseline package database. | `""` |
 | `libvirt_offline_manifest_sha256` | str | Independently trusted manifest digest. | `""` |
 | `libvirt_offline_guest_uuid` | str | Expected dedicated KVM guest product UUID. | `""` |
+| `libvirt_offline_auto_prepare` | bool | Prepare authenticated archives on the controller. | `false` |
+| `libvirt_offline_workspace` | str | Existing private controller workspace. | `""` |
+| `libvirt_offline_baseline_sha256` | str | Independently trusted baseline digest. | `""` |
+| `libvirt_image_inspection` | bool | Install optional connected-controller image inspection tools. | `false` |
 
 ## Offline nested lab
 
@@ -61,3 +66,30 @@ host retirement procedure because other guests may depend on the packages.
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of Cook's Code, Inc.
+
+
+### Automated controller preparation
+
+Set `libvirt_offline_auto_prepare: true`, `libvirt_offline_workspace` to an
+existing mode 0700 controller directory, and supply the local baseline
+file and its independently verified SHA-256. The role includes its
+controller-side APT staging tool. The normal controller user needs
+Python 3.11, APT, dpkg tools, gpgv, the Ubuntu archive keyring and
+access to official Ubuntu repositories. No host packages are installed
+by the staging tool. It verifies signed indexes, rejects any proposed
+upgrade/removal, checks every downloaded archive against authenticated
+metadata and produces the manifest for the existing isolated installer.
+The baseline must describe the verified Ubuntu 22.04 amd64 image;
+the guest must still match it or the exact resulting package set.
+The generated bundle is retained in the configured private workspace.
+For repeat runs use the retained manifest/bundle with automatic
+preparation disabled. If repository versions cannot satisfy the exact
+baseline without upgrades, the role stops rather than changing policy.
+
+
+Set `libvirt_image_inspection: true` on the connected trusted image
+preparation controller to install the optional libguestfs-tools package
+through the shared package manager. This option is rejected in offline
+mode and never expands the isolated guest's package bundle. The Utils
+cloud image role can then export a read-only signed Jammy image baseline
+for authenticated offline package preparation.

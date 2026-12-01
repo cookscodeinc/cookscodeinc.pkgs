@@ -13,3 +13,7 @@ libvirt_offline_bundle_dir: ""
 libvirt_offline_baseline: ""
 libvirt_offline_manifest_sha256: ""
 libvirt_offline_guest_uuid: ""
+libvirt_offline_auto_prepare: false
+libvirt_offline_workspace: ""
+libvirt_offline_baseline_sha256: ""
+libvirt_image_inspection: false

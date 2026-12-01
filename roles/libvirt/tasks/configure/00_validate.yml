@@ -8,6 +8,7 @@
       - ansible_facts["distribution_version"] in ["22.04", "24.04"]
       - ansible_facts["architecture"] == "x86_64"
       - libvirt_state == "present"
+      - not (libvirt_image_inspection | bool and libvirt_offline | bool)
     fail_msg: "Libvirt package installation supports Ubuntu 22.04/24.04 amd64; removal is not automated."
 
 - name: "Require explicit offline guest identity and controller bundle"
@@ -18,8 +19,13 @@
       - ansible_facts["virtualization_type"] == "kvm"
       - libvirt_offline_guest_uuid is match("^[0-9a-fA-F-]{36}$")
       - ansible_facts["product_uuid"] | lower == libvirt_offline_guest_uuid | lower
-      - libvirt_offline_manifest_sha256 is match("^[0-9a-f]{64}$")
-      - libvirt_offline_bundle_dir is match("^/")
+      - >-
+        (libvirt_offline_auto_prepare | bool
+        and libvirt_offline_workspace is match("^/")
+        and libvirt_offline_baseline_sha256 is match("^[0-9a-f]{64}$"))
+        or (not libvirt_offline_auto_prepare | bool
+        and libvirt_offline_manifest_sha256 is match("^[0-9a-f]{64}$")
+        and libvirt_offline_bundle_dir is match("^/"))
       - libvirt_offline_baseline is match("^/")
     fail_msg: "Offline installation requires the exact trusted KVM lab and bundle."
   when: libvirt_offline | bool

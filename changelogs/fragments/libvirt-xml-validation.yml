@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - libvirt - Include the XML schema validator dependency in online and offline host package installations.
