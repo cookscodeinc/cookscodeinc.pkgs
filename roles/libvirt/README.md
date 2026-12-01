@@ -1,7 +1,9 @@
 # Libvirt
 
 Install Libvirt, QEMU, cloud image verification and initialization utilities
-from the operating system package repositories. This role uses the shared
+from the operating system package repositories, including the nftables
+command for scoped network guards. This role does not explicitly enable
+or start the nftables service. This role uses the shared
 `cookscodeinc.utils.pkg_manager` role and OS-specific package variables.
 Supported hosts are Ubuntu 22.04 and 24.04 on amd64. Packages are installed
 with state present; no explicit upgrade, repository replacement, group
