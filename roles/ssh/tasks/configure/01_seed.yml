@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: "Validate explicit SSH denial account names"
+  ansible.builtin.assert:
+    that:
+      - ssh_denied_user is match("^[a-z_][a-z0-9_-]{0,31}$")
+    fail_msg: "SSH denial entries must be literal local account names."
+  loop: "{{ ssh_deny_users }}"
+  loop_control:
+    loop_var: ssh_denied_user
+    label: "{{ ssh_denied_user }}"
+
 - name: Generate default ssh server configuration file
   ansible.builtin.template:
     src: ssh.j2
@@ -14,6 +24,7 @@
   ansible.builtin.template:
     src: sshd_config.j2
     dest: "{{ ssh_file.conf | default('/etc/ssh/sshd_config') }}"
+    validate: "/usr/sbin/sshd -t -f %s"
     group: root
     owner: root
     mode: "0600"

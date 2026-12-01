@@ -13,6 +13,9 @@ ssh_permit_root_login: "prohibit-password"
 ssh_pubkey_authentication: "yes"
 ssh_authorized_keys_file: ".ssh/authorized_keys"
 
+# Explicitly deny inbound login for dedicated local accounts.
+ssh_deny_users: []
+
 # MANDATORY TUNING PARAMETERS TO LINK WITH SSSD
 ssh_password_authentication: "yes"
 ssh_kbd_interactive_authentication: "yes"
