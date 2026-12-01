@@ -14,3 +14,23 @@ argument_specs:
         type: "bool"
         description: "Display non-sensitive package installation details."
         default: false
+      libvirt_offline:
+        type: "bool"
+        default: false
+        description: "Install the exact authenticated offline bundle in an explicitly identified guest."
+      libvirt_offline_bundle_dir:
+        type: "str"
+        default: ""
+        description: "Controller path to the verified offline APT bundle."
+      libvirt_offline_baseline:
+        type: "str"
+        default: ""
+        description: "Controller path to the authenticated baseline package status."
+      libvirt_offline_manifest_sha256:
+        type: "str"
+        default: ""
+        description: "Independently trusted SHA-256 of the bundle manifest."
+      libvirt_offline_guest_uuid:
+        type: "str"
+        default: ""
+        description: "Expected DMI product UUID of the dedicated KVM guest."
