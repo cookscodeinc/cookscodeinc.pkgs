@@ -11,3 +11,8 @@
     pkg_manager_state: "present"
     pkg_manager_update_cache: true
     pkg_manager_verbose: "{{ libvirt_debug | bool }}"
+  when: not libvirt_offline | bool
+
+- name: "Install the authenticated offline Libvirt bundle"
+  ansible.builtin.include_tasks: "install_offline.yml"
+  when: libvirt_offline | bool

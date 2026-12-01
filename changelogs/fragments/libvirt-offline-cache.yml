@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - Stage authenticated local packages in the private APT cache and verify the Jammy QEMU virtual package provider.
