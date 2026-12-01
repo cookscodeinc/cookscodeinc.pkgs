@@ -38,7 +38,10 @@ temporary guest directory. The installer verifies the guest UUID,
 package identity, every archive digest and the exact baseline. It uses
 a single APT transaction with no package sources, downloads, upgrades
 or removals. The simulation must match the authenticated closure before
-installation. The final package database must match the exact expected
+installation. The role validates package metadata and stages byte-verified
+archives under canonical APT cache filenames, including version epochs.
+The virtual qemu-kvm package must be supplied by an authenticated
+qemu-system-x86 provider when there is no standalone package. The final package database must match the exact expected
 set. An already accepted package set is unchanged; unexpected or
 partially installed states fail rather than retrying blindly. No
 repository or firewall configuration is modified by the role itself.
