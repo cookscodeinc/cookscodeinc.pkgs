@@ -4,7 +4,10 @@
 
 import hashlib
 import json
+import os
 import runpy
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -124,3 +127,119 @@ def test_rejects_incomplete_package_database() -> None:
         INSTALL["compare_state"](
             {("baseline-pkg", "amd64"): "2"}, {("baseline-pkg", "amd64"): "1"}
         )
+
+
+def test_cache_name_encodes_epoch() -> None:
+    assert (
+        INSTALL["cache_name"](
+            {"package": "fixture-pkg", "version": "1:2-3", "architecture": "amd64"}
+        )
+        == "fixture-pkg_1%3a2-3_amd64.deb"
+    )
+    with pytest.raises(ERROR):
+        INSTALL["cache_name"](
+            {"package": "fixture-pkg", "version": "../escape", "architecture": "amd64"}
+        )
+
+
+def test_real_apt_cache_paths(tmp_path: Path) -> None:
+    """Exercise actual APT acquisition with dpkg execution disabled."""
+    if not all(shutil.which(tool) for tool in ("apt-get", "dpkg-deb")):
+        pytest.skip("APT and dpkg-deb are required")
+    root = tmp_path
+    for name in (
+        "archives",
+        "cache/archives/partial",
+        "lists/partial",
+        "parts",
+        "sources",
+        "log",
+        "state",
+    ):
+        (root / name).mkdir(parents=True, exist_ok=True)
+    (root / "state/status").write_text("")
+    env = {
+        "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
+        "HOME": str(root),
+        "LC_ALL": "C.UTF-8",
+    }
+    rows = []
+    for package, version, architecture, dependency in (
+        (
+            "qemu-system-x86",
+            "1:2-3",
+            "amd64",
+            "Depends: fixture-pkg (= 2)\nProvides: qemu-kvm\n",
+        ),
+        ("fixture-pkg", "2", "all", ""),
+    ):
+        package_root = root / package
+        control = package_root / "DEBIAN"
+        control.mkdir(parents=True, mode=0o755)
+        (control / "control").write_text(
+            f"Package: {package}\nVersion: {version}\nArchitecture: {architecture}\n"
+            f"Maintainer: Fixture <fixture@example.invalid>\n{dependency}Description: Test only\n"
+        )
+        archive = root / "archives" / f"{package}.deb"
+        subprocess.run(
+            ["dpkg-deb", "--build", str(package_root), str(archive)],
+            env=env,
+            check=True,
+        )
+        rows.append(
+            {
+                "package": package,
+                "version": version,
+                "architecture": architecture,
+                "filename": archive.name,
+                "sha256": digest(archive.read_bytes()),
+            }
+        )
+    expected = {(r["package"], r["architecture"]): r["version"] for r in rows}
+    INSTALL["prepare_cache"](root, rows, ["qemu-kvm", "fixture-pkg"], expected, env)
+    cache = root / "cache/archives"
+    for row in rows:
+        assert (
+            digest((cache / INSTALL["cache_name"](row)).read_bytes()) == row["sha256"]
+        )
+    conf = root / "apt.conf"
+    conf.write_text(f"""
+Dir::Etc::main "/dev/null";
+Dir::Etc::parts "{root}/parts";
+Dir::Etc::sourcelist "/dev/null";
+Dir::Etc::sourceparts "{root}/sources";
+Dir::State "{root}/state";
+Dir::State::status "{root}/state/status";
+Dir::State::lists "{root}/lists";
+Dir::State::extended_states "{root}/state/extended_states";
+Dir::Cache "{root}/cache";
+Dir::Cache::archives "{cache}";
+Dir::Log "{root}/log";
+APT::Architecture "amd64";
+APT::Install-Recommends "false";
+APT::Install-Suggests "false";
+APT::Get::AllowUnauthenticated "false";
+Debug::NoLocking "true";
+Debug::pkgDPkgPM "true";
+""")
+    result = subprocess.run(
+        [
+            "apt-get",
+            "--no-download",
+            "--no-remove",
+            "--no-install-recommends",
+            "--yes",
+            "install",
+            *(str(root / "archives" / row["filename"]) for row in rows),
+        ],
+        env={**env, "APT_CONFIG": str(conf)},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    output = result.stdout + result.stderr
+    assert "dpkg" in output and "--unpack" in output
+    for row in rows:
+        assert str(cache / INSTALL["cache_name"](row)) in output
+    assert (root / "state/status").read_text() == ""
+    assert not os.path.exists(root / "state/status-old")
