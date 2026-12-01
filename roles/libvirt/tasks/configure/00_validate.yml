@@ -8,6 +8,7 @@
       - ansible_facts["distribution_version"] in ["22.04", "24.04"]
       - ansible_facts["architecture"] == "x86_64"
       - libvirt_state == "present"
+      - not (libvirt_image_inspection | bool and libvirt_offline | bool)
     fail_msg: "Libvirt package installation supports Ubuntu 22.04/24.04 amd64; removal is not automated."
 
 - name: "Require explicit offline guest identity and controller bundle"

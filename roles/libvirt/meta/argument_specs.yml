@@ -46,3 +46,7 @@ argument_specs:
         type: "str"
         default: ""
         description: "Independently verified SHA-256 of the controller baseline package status."
+      libvirt_image_inspection:
+        type: "bool"
+        default: false
+        description: "Install read-only cloud image inspection tools on the connected controller only."
