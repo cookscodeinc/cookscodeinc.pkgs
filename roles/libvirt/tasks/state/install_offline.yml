@@ -3,6 +3,14 @@
 ---
 - name: "Stage and install the verified bundle in the isolated guest"
   become: true
+  vars:
+    libvirt_offline_effective_bundle: >-
+      {{ (libvirt_offline_prepared.stdout_lines | last | from_json).bundle
+         if libvirt_offline_auto_prepare | bool else libvirt_offline_bundle_dir }}
+    libvirt_offline_effective_baseline: "{{ libvirt_offline_baseline }}"
+    libvirt_offline_effective_manifest: >-
+      {{ (libvirt_offline_prepared.stdout_lines | last | from_json).manifest_sha256
+         if libvirt_offline_auto_prepare | bool else libvirt_offline_manifest_sha256 }}
   when: not ansible_check_mode
   block:
     - name: "Reserve private guest package staging directory"
@@ -18,9 +26,9 @@
         dest: "{{ libvirt_offline_stage.path }}/{{ libvirt_offline_file.dest }}"
         mode: "0600"
       loop:
-        - src: "{{ libvirt_offline_bundle_dir }}/bundle-manifest.json"
+        - src: "{{ libvirt_offline_effective_bundle }}/bundle-manifest.json"
           dest: "bundle-manifest.json"
-        - src: "{{ libvirt_offline_baseline }}"
+        - src: "{{ libvirt_offline_effective_baseline }}"
           dest: "baseline"
       loop_control:
         loop_var: "libvirt_offline_file"
@@ -29,7 +37,7 @@
 
     - name: "Transfer local package archives"
       ansible.builtin.copy:
-        src: "{{ libvirt_offline_bundle_dir }}/cache/archives/"
+        src: "{{ libvirt_offline_effective_bundle }}/cache/archives/"
         dest: "{{ libvirt_offline_stage.path }}/archives/"
         mode: "0600"
         directory_mode: "0700"
@@ -40,7 +48,7 @@
         cmd: >-
           offline_install.py
           {{ libvirt_offline_stage.path | quote }}
-          {{ libvirt_offline_manifest_sha256 | quote }}
+          {{ libvirt_offline_effective_manifest | quote }}
           {{ libvirt_offline_guest_uuid | quote }}
           {{ (libvirt_pkg_names + libvirt_offline_diagnostic_packages) | map("quote") | join(" ") }}
         executable: "/usr/bin/python3"

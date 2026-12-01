@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Resolve and authenticate the requested offline packages on the controller"
+  ansible.builtin.command:
+    argv: >-
+      {{ [ansible_playbook_python, role_path + "/files/stage_offline.py",
+          "--workspace", libvirt_offline_workspace, "--baseline", libvirt_offline_baseline,
+          "--baseline-sha256", libvirt_offline_baseline_sha256]
+          + libvirt_pkg_names + libvirt_offline_diagnostic_packages }}
+  delegate_to: "localhost"
+  become: false
+  register: libvirt_offline_prepared
+  changed_when: true
+
+- name: "Report the retained offline bundle for repeatable installation"
+  ansible.builtin.debug:
+    msg: "{{ libvirt_offline_prepared.stdout_lines | last | from_json }}"
