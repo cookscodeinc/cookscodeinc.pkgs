@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Require a supported Ubuntu host and non-destructive lifecycle"
+  ansible.builtin.assert:
+    that:
+      - ansible_facts["distribution"] == "Ubuntu"
+      - ansible_facts["distribution_version"] in ["22.04", "24.04"]
+      - ansible_facts["architecture"] == "x86_64"
+      - libvirt_state == "present"
+    fail_msg: "Libvirt package installation supports Ubuntu 22.04/24.04 amd64; removal is not automated."
