@@ -14,4 +14,5 @@ libvirt_os_pkg_names:
   - "ubuntu-keyring"
   - "gpgv"
   - "iproute2"
+  - "nftables"
   - "openssh-client"
