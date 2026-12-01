@@ -36,6 +36,7 @@ def test_ubuntu_packages_include_cloud_image_prerequisites() -> None:
         "ubuntu-keyring",
         "gpgv",
         "iproute2",
+        "nftables",
         "openssh-client",
     } <= set(packages)
 
