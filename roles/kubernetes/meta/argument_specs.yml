@@ -41,6 +41,21 @@ argument_specs:
         choices:
         - "existing"
         - "standalone"
+      kubernetes_bootstrap_profile:
+        type: str
+        default: "online"
+        description: "Use externally staged packages and images for a control-plane-only bootstrap."
+        choices:
+        - "online"
+        - "preloaded"
+      kubernetes_preloaded_package_versions:
+        type: dict
+        default: {}
+        description: "Exact installed Debian package versions from the authenticated offline bundle."
+      kubernetes_preloaded_image_digests:
+        type: dict
+        default: {}
+        description: "Map every kubeadm image reference to its independently reviewed repository digest."
       kubernetes_engine:
         type: str
         default: containerd
