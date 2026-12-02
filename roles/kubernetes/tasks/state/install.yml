@@ -5,6 +5,11 @@
   ansible.builtin.assert:
     that:
       - kubernetes_engine == 'containerd'
+      - kubernetes_runtime_profile in ['existing', 'standalone']
+      - >-
+        kubernetes_runtime_profile != 'standalone' or not kubernetes_manage_cluster | bool or
+        (kubernetes_manage_engine | bool and kubernetes_install_crictl | bool and
+        kubernetes_cri_socket_effective == 'unix:///run/containerd/containerd.sock')
       - kubernetes_cni_provider in ['calico', 'cilium', 'external']
       - kubernetes_kubelet_cgroup_driver == 'systemd'
       - kubernetes_cri_socket_effective | length > 0
@@ -35,6 +40,12 @@
     pkg_manager_pkgs: "{{ kubernetes_pkg_names }}"
     pkg_manager_state: present
     pkg_manager_update_cache: true
+
+- name: Verify standalone containerd before rendering cluster configuration
+  ansible.builtin.include_tasks: cluster/standalone.yml
+  when:
+    - kubernetes_runtime_profile == "standalone"
+    - kubernetes_manage_cluster | bool
 
 - name: Prepare Kubernetes configuration
   ansible.builtin.include_tasks: configure/main.yml

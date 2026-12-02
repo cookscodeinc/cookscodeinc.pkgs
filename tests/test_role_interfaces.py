@@ -14,6 +14,7 @@ ROLES = (
     "bash",
     "cloudflared",
     "code",
+    "containerd",
     "cups",
     "dhcpd",
     "grafana",
