@@ -3,3 +3,6 @@
 ---
 podman_state: present
 podman_debug: false
+
+# Manage the optional OS-packaged Compose provider with Podman.
+podman_manage_compose: false

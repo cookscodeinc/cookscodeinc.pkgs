@@ -32,6 +32,7 @@ ROLES = (
     "nvidia",
     "openvpn",
     "plex",
+    "podman",
     "postgres",
     "prometheus",
     "pulseaudio",

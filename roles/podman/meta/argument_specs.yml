@@ -14,3 +14,7 @@ argument_specs:
         type: "bool"
         default: false
         description: "Enable diagnostic output."
+      podman_manage_compose:
+        type: "bool"
+        default: false
+        description: "Manage the OS-packaged Podman Compose provider alongside the engine."
