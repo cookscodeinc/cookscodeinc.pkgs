@@ -1,0 +1,128 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Inspect the configuration directory before installation
+  ansible.builtin.stat:
+    path: "/etc/containerd"
+    follow: false
+    get_checksum: false
+  become: true
+  register: containerd_original_directory
+
+- name: Reject unsafe existing configuration directories
+  ansible.builtin.assert:
+    that:
+      - >-
+        not containerd_original_directory.stat.exists or
+        (containerd_original_directory.stat.isdir | default(false)
+        and not containerd_original_directory.stat.islnk | default(false)
+        and containerd_original_directory.stat.uid == 0
+        and containerd_original_directory.stat.gid == 0
+        and containerd_original_directory.stat.mode in ["0700", "0750", "0755"])
+
+- name: Inspect the standalone configuration before installation
+  ansible.builtin.stat:
+    path: "{{ containerd_file.config }}"
+    follow: false
+    checksum_algorithm: "sha256"
+  become: true
+  register: containerd_original_config
+  no_log: true
+
+- name: Inspect runtime data before installation
+  ansible.builtin.stat:
+    path: "{{ containerd_directory.data }}"
+    follow: false
+    get_checksum: false
+  become: true
+  register: containerd_original_data
+
+- name: Determine whether this is an empty node
+  ansible.builtin.set_fact:
+    containerd_fresh_node: >-
+      {{ "containerd" not in ansible_facts.packages
+        and not containerd_original_directory.stat.exists
+        and not containerd_original_config.stat.exists
+        and not containerd_original_data.stat.exists
+        and "kubelet" not in ansible_facts.packages
+        and ansible_facts.services.get("containerd.service", {}).get("state") != "running"
+        and ansible_facts.services.get("kubelet.service", {}).get("state") != "running" }}
+
+- name: Require explicit approval before initial package installation
+  ansible.builtin.assert:
+    that:
+      - >-
+        "containerd" in ansible_facts.packages or
+        (containerd_fresh_node | bool and containerd_fresh_install_approved | bool)
+    fail_msg: "Initial installation requires an explicitly approved empty node."
+
+- name: Require installed package parity with the optional version pin
+  ansible.builtin.assert:
+    that:
+      - >-
+        ansible_facts.packages["containerd"] |
+        selectattr("version", "equalto", containerd_package_version) | list | length == 1
+    fail_msg: "The installed runtime does not match the requested package version; review migration separately."
+  when:
+    - containerd_package_version | length > 0
+    - >-
+      "containerd" in ansible_facts.packages
+
+- name: Install the standalone containerd package without removing other packages
+  ansible.builtin.apt:
+    name: >-
+      {{ ["containerd=" ~ containerd_package_version] if containerd_package_version | length > 0
+      else containerd_pkg_names }}
+    state: "present"
+    update_cache: true
+    cache_valid_time: 3600
+    fail_on_autoremove: true
+    policy_rc_d: 101
+  become: true
+  when: containerd_fresh_node | bool
+
+- name: Verify the installed runtime version
+  ansible.builtin.command:
+    argv:
+      - "containerd"
+      - "--version"
+  register: containerd_version
+  changed_when: false
+  check_mode: false
+  when:
+    - containerd_manage_kubernetes_config | bool
+    - not (ansible_check_mode and containerd_fresh_node | bool)
+
+- name: Select the supported runtime configuration format
+  ansible.builtin.set_fact:
+    containerd_config_major: >-
+      {{ containerd_version.stdout | regex_search('(?<![0-9])[12]\.[0-9]+\.[0-9]+') |
+      default('', true) | split('.') | first }}
+  when:
+    - containerd_manage_kubernetes_config | bool
+    - not (ansible_check_mode and containerd_fresh_node | bool)
+
+- name: Require a supported containerd version
+  ansible.builtin.assert:
+    that:
+      - containerd_config_major in ["1", "2"]
+    fail_msg: "Review the installed containerd version before preparing CRI configuration."
+  when:
+    - containerd_manage_kubernetes_config | bool
+    - not (ansible_check_mode and containerd_fresh_node | bool)
+
+- name: Prepare reviewed standalone runtime configuration
+  ansible.builtin.include_tasks: "configure/main.yml"
+  when:
+    - containerd_manage_kubernetes_config | bool
+    - not (ansible_check_mode and containerd_fresh_node | bool)
+
+- name: Enable and start the standalone runtime after configuration
+  ansible.builtin.systemd_service:
+    name: "containerd"
+    enabled: true
+    state: "started"
+  become: true
+  when:
+    - containerd_fresh_node | bool or containerd_manage_kubernetes_config | bool
+    - not (ansible_check_mode and containerd_fresh_node | bool)

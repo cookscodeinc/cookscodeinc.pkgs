@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Validate standalone containerd target
+  ansible.builtin.assert:
+    that:
+      - ansible_facts["os_family"] == "Debian"
+      - ansible_facts["service_mgr"] == "systemd"
+      - containerd_state in ["present", "absent", "teardown"]
+      - containerd_pkg_names == ["containerd"]
+      - >-
+        containerd_package_version | length == 0 or
+        containerd_package_version is match("^[0-9][0-9A-Za-z.+:~_-]*$")
+      - containerd_file.config == "/etc/containerd/config.toml"
+      - containerd_directory.data == "/var/lib/containerd"
+    fail_msg: "Standalone containerd currently supports Debian-family systemd nodes only."
+
+- name: Gather installed package metadata
+  ansible.builtin.package_facts:
+    manager: "auto"
+  no_log: true
+
+- name: Gather runtime service metadata
+  ansible.builtin.service_facts:
+
+- name: Refuse to change a Docker-managed runtime
+  ansible.builtin.assert:
+    that:
+      - containerd_conflicting_packages | intersect(ansible_facts.packages.keys() | list) | length == 0
+      - ansible_facts.services.get("docker.service", {}).get("state") != "running"
+      - ansible_facts.services.get("docker.socket", {}).get("state") not in ["running", "active"]
+    fail_msg: "Docker-managed or alternative containerd packages are outside this role's authority."
+
+- name: Manage the standalone containerd package lifecycle
+  ansible.builtin.include_tasks: "{{ containerd_lifecycle_task }}"
+  vars:
+    containerd_lifecycle_task: >-
+      {{ {"present": "state/install.yml", "absent": "state/uninstall.yml",
+          "teardown": "state/teardown.yml"}[containerd_state] }}

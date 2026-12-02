@@ -12,7 +12,8 @@ kubernetes_debug: true
 # -------------------------------------------------------------------------
 kubernetes_download_url: "https://pkgs.k8s.io/core"
 kubernetes_kubernetes_version: "1.37.2"
-kubernetes_manage_engine: true  # Validate existing containerd CRI; Docker CE owns daemon configuration
+kubernetes_manage_engine: true  # Verify existing containerd CRI; runtime lifecycle stays external
+kubernetes_runtime_profile: "existing"  # existing or standalone
 kubernetes_engine: "containerd"
 kubernetes_install_crictl: true
 

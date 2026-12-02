@@ -8,7 +8,7 @@
       - kubernetes_pod_subnet_effective != kubernetes_service_subnet
       - kubernetes_manage_plugins | bool or kubernetes_cni_provider == 'external'
     fail_msg: >-
-      This configuration requires Docker CE's containerd CRI socket and
+      This configuration requires the standard containerd CRI socket and
       a separate Pod network. External CNI management must be explicit.
 
 - name: Ensure containerd service is active

@@ -15,11 +15,20 @@ inside this role, matching `tasks/plugins/` with `vars/plugins/`. The independen
 - `teardown`: remove packages and the package repository. **No cluster reset unless**
   `kubernetes_reset_cluster_on_teardown: true` is set explicitly.
 
-This role **does not install or replace Docker CE/containerd**. Docker CE's existing
-containerd.io runtime must already be running and have its CRI plugin active with a
-compatible systemd cgroup driver. If the runtime check fails, fix the existing
-Docker CE/containerd configuration first. There is no kind, `cri-dockerd`, Podman, or
-Flannel installation in this role.
+This role **does not install or replace Docker CE or containerd**. A running
+containerd runtime with CRI support and compatible systemd cgroups is a
+prerequisite. The default `existing` runtime profile preserves the established
+Docker CE/containerd behavior. A dedicated node can instead use an externally
+provisioned standalone containerd runtime without Docker Engine.
+
+The opt-in `standalone` profile checks the active service, rejects active Docker
+services, requires cgroup v2, and verifies live CRI readiness and systemd cgroups
+on the default runc runtime before rendering cluster configuration or invoking
+kubeadm. CRI network readiness is not required before CNI installation.
+It does not change containerd configuration, stop Docker, or restart services.
+Package provisioning, runtime configuration and actual VM isolation are separate
+acceptance gates. A failed preflight does not roll back prerequisite packages.
+There is no kind, `cri-dockerd`, Podman, or Flannel installation in this role.
 
 ## Supported Helm CNI providers
 
@@ -66,6 +75,7 @@ roles/kubernetes/
 | `kubernetes_manage_cluster` | `true` | Run kubeadm and cluster tasks |
 | `kubernetes_engine` | `containerd` | Use existing containerd CRI socket |
 | `kubernetes_manage_engine` | `true` | Verify containerd runtime rather than install it |
+| `kubernetes_runtime_profile` | `existing` | Opt in to strict standalone runtime preflight |
 | `kubernetes_cni_provider` | `calico` | `calico`, `cilium`, `external` |
 | `kubernetes_manage_plugins` | `true` | Enable Helm-managed CNI install |
 | `kubernetes_calico_chart_version` | `v3.33.0` | Pin Calico chart + CRD versions |
@@ -100,6 +110,28 @@ Other existing kubeadm, joining, CRI, and service-related variables remain in
 To use Cilium instead, select `kubernetes_cni_provider: cilium` **only on a new
 cluster or after a planned network migration**. The switch is deliberately rejected
 when another CNI is already installed.
+
+## Dedicated execution VM profile
+
+After a separate runtime provisioning step using the
+`cookscodeinc.pkgs.containerd` role on Debian or Ubuntu, use Kubernetes on the verified VM,
+not on the physical Docker host:
+
+```yaml
+kubernetes_runtime_profile: "standalone"
+kubernetes_manage_engine: true
+kubernetes_install_crictl: true
+kubernetes_manage_user_kubeconfig: false
+kubernetes_cni_provider: "cilium"
+```
+
+Select non-overlapping pod and service networks in the deployment inventory.
+Keep the administrative kubeconfig on the trusted control plane. This profile
+is a reusable cluster prerequisite for sandbox controllers and automation
+operators such as AWX; it does not install either application or establish
+worker containment. Use separate trust boundaries for untrusted agent workloads
+and privileged automation, and independently verify live network policy,
+access controls, image provenance and cleanup before admitting workloads.
 
 ## Verification
 
