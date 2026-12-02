@@ -2,7 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 podman_dep_pkg_names: "{{ podman_os_dep_pkg_names | default([]) }}"
-podman_pkg_names: "{{ podman_os_pkg_names | default(['podman']) }}"
+podman_pkg_names: >-
+  {{ (podman_os_pkg_names | default(['podman']))
+     + ((podman_os_compose_pkg_names | default(['podman-compose']))
+        if (podman_manage_compose | bool) else []) }}
 
 podman_system_directory:
   conf: "{{ podman_os_system_directory.conf | default('/etc/containers') }}"
