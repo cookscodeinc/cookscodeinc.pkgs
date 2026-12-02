@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require explicit retirement approval and no installed kubelet
+  ansible.builtin.assert:
+    that:
+      - containerd_removal_approved | bool
+      - >-
+        "kubelet" not in ansible_facts.packages
+      - ansible_facts.services.get("kubelet.service", {}).get("state") != "running"
+      - ansible_facts.services.get("containerd.service", {}).get("state") != "running"
+    fail_msg: "Runtime removal requires a retired node without kubelet and a stopped containerd service."
+
+- name: Simulate removal without touching packages
+  ansible.builtin.command:
+    argv:
+      - "apt-get"
+      - "--simulate"
+      - "remove"
+      - "containerd"
+  environment:
+    LC_ALL: "C"
+  become: true
+  register: containerd_remove_plan
+  changed_when: false
+  check_mode: false
+  when: >-
+    "containerd" in ansible_facts.packages
+
+- name: Require a removal plan limited to the standalone package
+  ansible.builtin.assert:
+    that:
+      - >-
+        containerd_remove_plan.stdout_lines | select("match", "^Remv ") | list | length == 1
+      - containerd_remove_plan.stdout_lines | select("match", "^Remv containerd( |$)") | list | length == 1
+      - containerd_remove_plan.stdout_lines | select("match", "^(Inst|Conf|Purg) ") | list | length == 0
+    fail_msg: "Removal would affect additional packages."
+  when: >-
+    "containerd" in ansible_facts.packages
+
+- name: Remove only the standalone runtime package
+  ansible.builtin.apt:
+    name: "{{ containerd_pkg_names }}"
+    state: "absent"
+    purge: false
+    autoremove: false
+  become: true
+  when: >-
+    "containerd" in ansible_facts.packages
