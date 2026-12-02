@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+minor_changes:
+  - Add an opt-in preloaded Kubernetes control-plane bootstrap profile with exact package and CRI image checks.

@@ -76,6 +76,9 @@ roles/kubernetes/
 | `kubernetes_engine` | `containerd` | Use existing containerd CRI socket |
 | `kubernetes_manage_engine` | `true` | Verify containerd runtime rather than install it |
 | `kubernetes_runtime_profile` | `existing` | Opt in to strict standalone runtime preflight |
+| `kubernetes_bootstrap_profile` | `online` | Online or preloaded control-plane bootstrap |
+| `kubernetes_preloaded_package_versions` | `{}` | Reviewed installed package versions |
+| `kubernetes_preloaded_image_digests` | `{}` | Reviewed exact image references and repository digests |
 | `kubernetes_cni_provider` | `calico` | `calico`, `cilium`, `external` |
 | `kubernetes_manage_plugins` | `true` | Enable Helm-managed CNI install |
 | `kubernetes_calico_chart_version` | `v3.33.0` | Pin Calico chart + CRD versions |
@@ -158,3 +161,37 @@ conventions.
 - [Calico Helm](https://docs.tigera.io/calico/latest/getting-started/kubernetes/helm)
 - [Cilium kubeadm](https://docs.cilium.io/en/stable/installation/k8s-install-kubeadm/)
 - [Kubernetes kubeadm](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/)
+
+
+## Preloaded control-plane bootstrap
+
+The default online profile is unchanged. An opt-in `preloaded` profile
+consumes packages and images staged independently on an isolated Debian-family
+node. It does not download, install or authenticate those artifacts itself.
+The operator must independently verify package signatures, bundle provenance,
+image digests, node identity and network isolation before invocation.
+
+```yaml
+kubernetes_bootstrap_profile: "preloaded"
+kubernetes_runtime_profile: "standalone"
+kubernetes_cni_provider: "external"
+kubernetes_manage_plugins: false
+kubernetes_manage_user_kubeconfig: false
+kubernetes_allow_control_plane_workloads: false
+kubernetes_manage_join: false
+kubernetes_verify_cluster: true
+# Supply exact reviewed package versions, image references and digests,
+# explicit API address and pod/service networks from the dedicated inventory.
+```
+
+The preloaded profile skips repository setup and package installation,
+requires exact package and kubeadm version parity, sets kubeadm's
+`imagePullPolicy: Never` and checks local CRI image tags and digests against
+the exact kubeadm image list. It requires the reviewed external CNI boundary;
+no CNI chart, join, user kubeconfig, workload scheduling change or destructive
+lifecycle is supported by this profile. It is not an air-gap implementation:
+the hypervisor/network policy must independently prohibit unwanted egress.
+The kubelet and other system components may still attempt network requests.
+A successful control-plane bootstrap is not node readiness, CNI acceptance,
+or permission to run agents. Check mode cannot prove the rendered image
+configuration; run the preloaded profile only after staging and review.
