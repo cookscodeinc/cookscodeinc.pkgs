@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+dovecot_state: "present"
+dovecot_listen: "127.0.0.1"
+dovecot_tls_cert: ""
+dovecot_tls_key: ""
+dovecot_mailboxes: {}

@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Validate host and mailbox settings
+  ansible.builtin.assert:
+    that:
+      - postfix_hostname is match('^[a-zA-Z0-9][a-zA-Z0-9.-]+[a-zA-Z0-9]$')
+      - postfix_domain is match('^[a-zA-Z0-9][a-zA-Z0-9.-]+[a-zA-Z0-9]$')
+      - postfix_hostname != postfix_domain
+      - >-
+        postfix_listen == 'loopback-only' or
+        postfix_listen is match('^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)[0-9.]+$')
+      - postfix_mailboxes | length > 0
+      - postfix_mailboxes | unique | length == postfix_mailboxes | length
+    fail_msg: "Supply explicit private listener and mailbox configuration."
+
+- name: Validate each virtual recipient
+  ansible.builtin.assert:
+    that:
+      - postfix_address is match('^[a-z0-9][a-z0-9._+-]*@' ~ (postfix_domain | regex_escape) ~ '$')
+  loop: "{{ postfix_mailboxes + (postfix_aliases.keys() | list) }}"
+  loop_control:
+    loop_var: postfix_address
+    label: "{{ postfix_address }}"
+
+- name: Validate alias destinations
+  ansible.builtin.assert:
+    that:
+      - postfix_alias.key not in postfix_mailboxes
+      - postfix_alias.value in postfix_mailboxes
+  loop: "{{ postfix_aliases | dict2items }}"
+  loop_control:
+    loop_var: postfix_alias
+    label: "{{ postfix_alias.key }}"

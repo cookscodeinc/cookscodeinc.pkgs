@@ -1,0 +1,60 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure dedicated virtual mailbox group
+  ansible.builtin.group:
+    name: "vmail"
+    system: true
+    state: "present"
+  become: true
+
+- name: Ensure dedicated virtual mailbox account
+  ansible.builtin.user:
+    name: "vmail"
+    group: "vmail"
+    system: true
+    home: "/var/vmail"
+    create_home: false
+    shell: "/usr/sbin/nologin"
+    password_lock: true
+    state: "present"
+  register: dovecot_vmail_account
+  become: true
+
+- name: Require a non-root virtual mailbox identity
+  ansible.builtin.assert:
+    that:
+      - dovecot_vmail_account.uid | int > 0
+      - dovecot_vmail_account.group | int > 0
+
+- name: Ensure mailbox storage directory
+  ansible.builtin.file:
+    path: "/var/vmail"
+    state: "directory"
+    owner: "vmail"
+    group: "vmail"
+    mode: "0700"
+  become: true
+
+- name: Deploy protected virtual mailbox authentication map
+  ansible.builtin.template:
+    src: "users.j2"
+    dest: "/etc/dovecot/cookscodeinc-users"
+    owner: "root"
+    group: "dovecot"
+    mode: "0640"
+  no_log: true
+  diff: false
+  become: true
+  notify: Restart dovecot service
+
+- name: Deploy managed mailbox access configuration
+  ansible.builtin.template:
+    src: "dovecot.conf.j2"
+    dest: "/etc/dovecot/dovecot.conf"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+    validate: "doveconf -c %s -n"
+  become: true
+  notify: Restart dovecot service

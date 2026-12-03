@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+dovecot_config_path: "/etc/dovecot/dovecot.conf"
+dovecot_service: "dovecot"
+dovecot_managed_marker: "# Managed by cookscodeinc.pkgs.dovecot"
