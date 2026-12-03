@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+postfix_config_path: "/etc/postfix/main.cf"
+postfix_service: "postfix"
+postfix_managed_marker: "# Managed by cookscodeinc.pkgs.postfix"
