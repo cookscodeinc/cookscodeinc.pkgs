@@ -107,3 +107,13 @@ kubernetes_offline_repository_lock: ""
 kubernetes_offline_repository_lock_sha256: ""
 kubernetes_offline_keyring: ""
 kubernetes_offline_keyring_sha256: ""
+
+# Verified control-plane OCI archives (tasks_from: prepare_offline_images / offline_images)
+kubernetes_offline_images_prepare_approved: false
+kubernetes_offline_images_import_approved: false
+kubernetes_offline_images_source: ""
+kubernetes_offline_images_workspace: ""
+kubernetes_offline_images_lock_sha256: ""
+kubernetes_offline_images_receipt_sha256: ""
+kubernetes_offline_images_archive: ""
+kubernetes_offline_images_archive_sha256: ""

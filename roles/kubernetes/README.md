@@ -92,6 +92,14 @@ roles/kubernetes/
 | `kubernetes_offline_repository_lock_sha256` | `""` | Trusted repository lock digest |
 | `kubernetes_offline_keyring` | `""` | Reviewed binary Kubernetes repository keyring |
 | `kubernetes_offline_keyring_sha256` | `""` | Trusted keyring digest |
+| `kubernetes_offline_images_prepare_approved` | `false` | Approve local image archive construction |
+| `kubernetes_offline_images_import_approved` | `false` | Approve dedicated pre-bootstrap image import |
+| `kubernetes_offline_images_source` | `""` | Reviewed manifest and blob directory |
+| `kubernetes_offline_images_workspace` | `""` | Private archive output workspace |
+| `kubernetes_offline_images_lock_sha256` | `""` | Trusted candidate image lock digest |
+| `kubernetes_offline_images_receipt_sha256` | `""` | Trusted publisher verification receipt digest |
+| `kubernetes_offline_images_archive` | `""` | Reviewed OCI archive path |
+| `kubernetes_offline_images_archive_sha256` | `""` | Trusted OCI archive digest |
 | `kubernetes_cni_provider` | `calico` | `calico`, `cilium`, `external` |
 | `kubernetes_manage_plugins` | `true` | Enable Helm-managed CNI install |
 | `kubernetes_calico_chart_version` | `v3.33.0` | Pin Calico chart + CRD versions |
@@ -246,3 +254,31 @@ resolve current repository metadata again.
 The offline entry points have no implicit Helm or repository role dependency.
 Helm installation is confined to the online Debian control-plane path when
 plugin management is enabled.
+
+## Offline control-plane images
+
+The `prepare_offline_images` entry point runs unprivileged on a local
+controller. Supply the reviewed candidate image lock and independently
+trusted publisher verification receipt digests. The source directory must
+contain `candidate-image-lock.json`, `publisher-verification-receipt.json`,
+each repository's signed index and selected AMD64 manifest, and
+`verified-blobs/` named by SHA256. Publisher signatures must already have
+been independently verified; a self-asserted receipt is not a trust anchor.
+The helper verifies the selected manifest's membership in the signed index,
+all image content hashes and the platform, then constructs a deterministic
+OCI archive with exact tag and repository digest aliases. Reusing an exact
+archive is unchanged. The role exposes its identity in
+`kubernetes_offline_images_prepared_receipt`.
+
+The `offline_images` entry point transfers the independently reviewed archive
+to the exact Ubuntu 22.04 KVM guest. Before importing it verifies the entire
+archive, exact kubeadm image list, guest UUID, active containerd 2.2.x with ready CRI and systemd cgroups, disabled
+boot startup, inactive kubelet and absence of existing workloads. It uses
+local containerd import into the Kubernetes namespace, not a registry pull.
+An already complete exact image set is unchanged; partial or unexpected
+references are rejected, not overwritten. Every required tag and repository
+digest must be visible through CRI after import; local content must also be
+complete and unpacked using overlayfs. The caller must independently
+verify network containment and pinned SSH identity. Run this entry point
+before cluster initialization; it does not initialize Kubernetes or authorize
+workloads. Import is not a substitute for build provenance review.
