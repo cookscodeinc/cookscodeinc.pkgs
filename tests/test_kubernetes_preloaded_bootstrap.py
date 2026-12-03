@@ -31,10 +31,12 @@ def test_defaults_preserve_online_behavior() -> None:
 def test_no_online_install_in_preloaded_profile() -> None:
     tasks = load("tasks/state/install.yml")
     package_tasks = [t for t in tasks if "ansible.builtin.include_role" in t]
-    assert len(package_tasks) == 2
-    assert all(
-        t["when"] == 'kubernetes_bootstrap_profile == "online"' for t in package_tasks
-    )
+    assert len(package_tasks) == 3
+    for task in package_tasks:
+        conditions = task["when"]
+        if isinstance(conditions, str):
+            conditions = [conditions]
+        assert 'kubernetes_bootstrap_profile == "online"' in conditions
     includes = {
         t["ansible.builtin.include_tasks"]: i
         for i, t in enumerate(tasks)

@@ -119,7 +119,7 @@
     - name: Validate and install the exact authenticated package closure
       ansible.builtin.script:
         cmd: >-
-          install_offline.py
+          install_kubernetes_offline.py
           {{ kubernetes_offline_stage.path | quote }}
           {{ kubernetes_offline_manifest_sha256 | quote }}
           {{ kubernetes_offline_baseline_sha256 | quote }}
