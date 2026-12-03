@@ -1,0 +1,3 @@
+{% for address, password_hash in dovecot_mailboxes | dictsort %}
+{{ address }}:{{ password_hash }}:{{ dovecot_vmail_account.uid }}:{{ dovecot_vmail_account.group }}::/var/vmail/{{ address.split('@')[1] }}/{{ address.split('@')[0] }}
+{% endfor %}

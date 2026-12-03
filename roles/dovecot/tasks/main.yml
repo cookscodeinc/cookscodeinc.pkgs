@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require a supported mail server platform
+  ansible.builtin.assert:
+    that:
+      - >-
+        (ansible_facts['distribution'] == 'Debian' and ansible_facts['distribution_major_version'] == '12')
+        or (ansible_facts['distribution'] == 'Ubuntu' and ansible_facts['distribution_version'] in ['22.04', '24.04'])
+    fail_msg: "This role supports Debian 12 and Ubuntu 22.04 or 24.04."
+
+- name: Load platform package variables
+  ansible.builtin.include_vars: "debian.yml"
+
+- name: Inspect existing mail configuration
+  ansible.builtin.stat:
+    path: "{{ dovecot_config_path }}"
+  register: dovecot_existing_config
+  become: true
+
+- name: Inspect configuration ownership marker
+  ansible.builtin.command:
+    argv: ["grep", "-Fx", "{{ dovecot_managed_marker }}", "{{ dovecot_config_path }}"]
+  register: dovecot_ownership
+  changed_when: false
+  failed_when: dovecot_ownership.rc not in [0, 1]
+  check_mode: false
+  become: true
+  when: dovecot_existing_config.stat.exists
+
+- name: Refuse to adopt an unmanaged configuration
+  ansible.builtin.assert:
+    that:
+      - not dovecot_existing_config.stat.exists or dovecot_ownership.rc == 0
+    fail_msg: "Existing configuration is not role-managed. Back up and review it before migration."
+
+- name: Install and configure mail service
+  ansible.builtin.include_tasks: "state/install.yml"
+  when: dovecot_state == "present"
+
+- name: Remove mail service without purging data
+  ansible.builtin.include_tasks: "state/uninstall.yml"
+  when: dovecot_state == "absent" and dovecot_existing_config.stat.exists
+
+- name: Teardown managed configuration while retaining mail data
+  ansible.builtin.include_tasks: "state/teardown.yml"
+  when: dovecot_state == "teardown" and dovecot_existing_config.stat.exists
