@@ -119,3 +119,7 @@ kubernetes_offline_images_lock_sha256: ""
 kubernetes_offline_images_receipt_sha256: ""
 kubernetes_offline_images_archive: ""
 kubernetes_offline_images_archive_sha256: ""
+
+# Reviewed offline Cilium preparation, controller only.
+kubernetes_offline_cilium_prepare_approved: false
+kubernetes_offline_cilium_contract: {}
