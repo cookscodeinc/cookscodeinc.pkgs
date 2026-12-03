@@ -8,6 +8,9 @@ nodeRegistration:
   criSocket: {{ kubernetes_cri_socket_effective | to_json }}
 {% if kubernetes_bootstrap_profile | default("online") == "preloaded" %}
   imagePullPolicy: Never
+  kubeletExtraArgs:
+    - name: node-ip
+      value: {{ kubernetes_api_advertise_address | to_json }}
 {% endif %}
 localAPIEndpoint:
 {% if kubernetes_api_advertise_address | length > 0 %}
@@ -21,6 +24,12 @@ clusterName: {{ kubernetes_cluster_name | to_json }}
 kubernetesVersion: {{ ('v' ~ kubernetes_kubernetes_version) | to_json }}
 {% if kubernetes_control_plane_endpoint | length > 0 %}
 controlPlaneEndpoint: {{ kubernetes_control_plane_endpoint | to_json }}
+{% endif %}
+{% if kubernetes_bootstrap_profile | default("online") == "preloaded" %}
+apiServer:
+  extraArgs:
+    - name: enable-bootstrap-token-auth
+      value: "false"
 {% endif %}
 networking:
   dnsDomain: {{ kubernetes_dns_domain | to_json }}

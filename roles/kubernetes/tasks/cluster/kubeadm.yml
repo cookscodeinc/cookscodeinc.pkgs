@@ -54,6 +54,38 @@
   become: true
   when: not ansible_check_mode
 
+- name: Verify the actual local control-plane authentication
+  ansible.builtin.include_tasks: preloaded_api_policy.yml
+  when: kubernetes_bootstrap_profile == "preloaded"
+
+- name: Read the registered control-plane node address
+  ansible.builtin.command:
+    argv:
+      - "kubectl"
+      - "--kubeconfig=/etc/kubernetes/admin.conf"
+      - "get"
+      - "node"
+      - "{{ kubernetes_node_name_effective }}"
+      - "-o"
+      - "json"
+  become: true
+  changed_when: false
+  register: kubernetes_preloaded_node
+  when: kubernetes_bootstrap_profile == "preloaded"
+
+- name: Require the explicit private node address and retained control-plane taint
+  ansible.builtin.assert:
+    that:
+      - >-
+        (kubernetes_preloaded_node.stdout | from_json).status.addresses |
+        selectattr("type", "equalto", "InternalIP") | map(attribute="address") | list ==
+        [kubernetes_api_advertise_address]
+      - >-
+        (kubernetes_preloaded_node.stdout | from_json).spec.taints |
+        selectattr("key", "equalto", "node-role.kubernetes.io/control-plane") |
+        selectattr("effect", "equalto", "NoSchedule") | list | length == 1
+  when: kubernetes_bootstrap_profile == "preloaded"
+
 - name: Verify automatic service startup remains disabled in the isolated profile
   ansible.builtin.include_tasks: preloaded_startup.yml
   when: kubernetes_bootstrap_profile == "preloaded"
