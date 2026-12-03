@@ -40,6 +40,9 @@
   loop:
     - "/etc/kubernetes/admin.conf"
     - "/etc/kubernetes/manifests/kube-apiserver.yaml"
+    - "/etc/kubernetes/manifests/kube-controller-manager.yaml"
+    - "/etc/kubernetes/manifests/kube-scheduler.yaml"
+    - "/etc/kubernetes/manifests/etcd.yaml"
     - "/etc/kubernetes/pki/ca.crt"
     - "/var/lib/etcd/member"
   loop_control:
@@ -58,4 +61,9 @@
 
 - name: Verify pre-existing control-plane authentication before configuration
   ansible.builtin.include_tasks: preloaded_api_policy.yml
+  when: kubernetes_preloaded_state.results[0].stat.exists
+
+
+- name: Verify pre-existing control-plane image policy without rewriting static Pods
+  ansible.builtin.include_tasks: preloaded_static_policy.yml
   when: kubernetes_preloaded_state.results[0].stat.exists
