@@ -367,6 +367,18 @@ argument_specs:
         type: dict
         default: {}
         description: "Exact two Cilium tags and platform digests."
+      kubernetes_offline_system_network_approved:
+        type: bool
+        default: false
+        description: "Approve only the independently locked offline system networking resources."
+      kubernetes_offline_system_manifests:
+        type: dict
+        default: {}
+        description: "Exact controller paths and independent SHA256 locks for kube-proxy, CoreDNS and Cilium."
+      kubernetes_offline_node_pod_cidr:
+        type: str
+        default: ""
+        description: "Expected IPv4 Pod CIDR allocated to the dedicated node."
   offline_packages:
     short_description: "Install a reviewed offline Kubernetes package closure."
     options:
@@ -545,3 +557,18 @@ argument_specs:
         type: str
         required: true
         description: "Exact Kubernetes release."
+  offline_system_network:
+    short_description: "Install only reviewed system networking manifests after isolated bootstrap."
+    options:
+      kubernetes_offline_system_network_approved:
+        type: bool
+        default: false
+        description: "Approve only the independently locked offline system networking resources."
+      kubernetes_offline_system_manifests:
+        type: dict
+        default: {}
+        description: "Exact controller paths and independent SHA256 locks for kube-proxy, CoreDNS and Cilium."
+      kubernetes_offline_node_pod_cidr:
+        type: str
+        default: ""
+        description: "Expected IPv4 Pod CIDR allocated to the dedicated node."

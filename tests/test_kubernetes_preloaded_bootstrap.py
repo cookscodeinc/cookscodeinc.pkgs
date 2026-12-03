@@ -85,7 +85,11 @@ def test_kubeadm_image_pull_policy(profile: str) -> None:
         assert cluster["apiServer"]["extraArgs"] == [
             {"name": "enable-bootstrap-token-auth", "value": "false"}
         ]
-        assert "skipPhases" not in init
+        assert init["skipPhases"] == ["addon"]
+        assert (
+            init["patches"]["directory"]
+            == "/etc/kubernetes/cookscodeinc-offline-patches"
+        )
 
 
 def test_local_image_checks_do_not_pull() -> None:
@@ -196,8 +200,11 @@ def test_preloaded_authentication_checks_precede_configuration_and_follow_init()
     None
 ):
     lifecycle = load("tasks/cluster/preloaded_lifecycle.yml")
-    assert lifecycle[-1]["ansible.builtin.include_tasks"] == "preloaded_api_policy.yml"
-    assert lifecycle[-1]["when"] == "kubernetes_preloaded_state.results[0].stat.exists"
+    assert lifecycle[-2]["ansible.builtin.include_tasks"] == "preloaded_api_policy.yml"
+    assert lifecycle[-2]["when"] == "kubernetes_preloaded_state.results[0].stat.exists"
+    assert (
+        lifecycle[-1]["ansible.builtin.include_tasks"] == "preloaded_static_policy.yml"
+    )
     kubeadm = load("tasks/cluster/kubeadm.yml")
     assert any(
         t.get("ansible.builtin.include_tasks") == "preloaded_api_policy.yml"

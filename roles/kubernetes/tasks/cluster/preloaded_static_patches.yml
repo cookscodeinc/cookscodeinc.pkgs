@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Prepare exact reviewed kubeadm static Pod patches
+  ansible.builtin.script:
+    cmd: >-
+      kubernetes_static_patches.py
+      {{ kubernetes_preloaded_image_digests | to_json | quote }}
+    executable: "/usr/bin/python3"
+  become: true
+  register: kubernetes_static_patch_result
+  changed_when: (kubernetes_static_patch_result.stdout | from_json).changed | bool

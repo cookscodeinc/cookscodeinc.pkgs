@@ -86,6 +86,10 @@
         selectattr("effect", "equalto", "NoSchedule") | list | length == 1
   when: kubernetes_bootstrap_profile == "preloaded"
 
+- name: Verify actual pinned static Pod images
+  ansible.builtin.include_tasks: preloaded_static_policy.yml
+  when: kubernetes_bootstrap_profile == "preloaded"
+
 - name: Verify automatic service startup remains disabled in the isolated profile
   ansible.builtin.include_tasks: preloaded_startup.yml
   when: kubernetes_bootstrap_profile == "preloaded"

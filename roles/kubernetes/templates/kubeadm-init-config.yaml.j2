@@ -12,6 +12,12 @@ nodeRegistration:
     - name: node-ip
       value: {{ kubernetes_api_advertise_address | to_json }}
 {% endif %}
+{% if kubernetes_bootstrap_profile | default("online") == "preloaded" %}
+skipPhases:
+  - addon
+patches:
+  directory: /etc/kubernetes/cookscodeinc-offline-patches
+{% endif %}
 localAPIEndpoint:
 {% if kubernetes_api_advertise_address | length > 0 %}
   advertiseAddress: {{ kubernetes_api_advertise_address | to_json }}

@@ -1,0 +1,87 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Read only local kubeconfig endpoint metadata
+  ansible.builtin.command:
+    argv:
+      - "/usr/bin/kubectl"
+      - "--kubeconfig=/etc/kubernetes/admin.conf"
+      - "config"
+      - "view"
+      - "--minify"
+      - "-o"
+      - "json"
+  become: true
+  changed_when: false
+  register: kubernetes_system_kubeconfig
+  no_log: true
+
+- name: Require the exact local API server without a proxy
+  ansible.builtin.assert:
+    that:
+      - >-
+        kubernetes_system_cluster.server ==
+        "https://" ~ kubernetes_api_advertise_address ~ ":" ~ (kubernetes_api_bind_port | string)
+      - not kubernetes_system_cluster["insecure-skip-tls-verify"] | default(false) | bool
+      - not kubernetes_system_cluster["proxy-url"] | default("")
+  vars:
+    kubernetes_system_cluster: "{{ (kubernetes_system_kubeconfig.stdout | from_json).clusters[0].cluster }}"
+  no_log: true
+
+- name: Read exact node inventory
+  ansible.builtin.command:
+    argv: ["/usr/bin/kubectl", "--kubeconfig=/etc/kubernetes/admin.conf", "get", "nodes", "-o", "json"]
+  become: true
+  changed_when: false
+  register: kubernetes_system_nodes
+
+- name: Require exactly one reviewed tainted control-plane node and Pod CIDR
+  ansible.builtin.assert:
+    that:
+      - kubernetes_system_node_list | length == 1
+      - kubernetes_system_node.metadata.name == kubernetes_node_name
+      - kubernetes_system_node.spec.podCIDR == kubernetes_offline_node_pod_cidr
+      - kubernetes_system_node.spec.podCIDRs == [kubernetes_offline_node_pod_cidr]
+      - >-
+        kubernetes_system_node.status.addresses | selectattr("type", "equalto", "InternalIP") |
+        map(attribute="address") | list == [kubernetes_api_advertise_address]
+      - >-
+        kubernetes_system_node.spec.taints | selectattr("key", "equalto", "node-role.kubernetes.io/control-plane") |
+        selectattr("effect", "equalto", "NoSchedule") | list | length == 1
+  vars:
+    kubernetes_system_node_list: "{{ (kubernetes_system_nodes.stdout | from_json).get('items') }}"
+    kubernetes_system_node: "{{ kubernetes_system_node_list[0] }}"
+
+- name: Read system-only Pod inventory
+  ansible.builtin.command:
+    argv: ["/usr/bin/kubectl", "--kubeconfig=/etc/kubernetes/admin.conf", "get", "pods", "-A", "-o", "json"]
+  become: true
+  changed_when: false
+  register: kubernetes_system_pods
+  no_log: true
+
+- name: Refuse unexpected namespaces, workloads or images
+  ansible.builtin.assert:
+    that:
+      - kubernetes_system_pod.metadata.namespace == "kube-system"
+      - >-
+        kubernetes_system_pod.metadata.name is match(
+        "^(etcd|kube-apiserver|kube-controller-manager|kube-scheduler)-" ~
+        (kubernetes_node_name | regex_escape) ~ "$") or
+        kubernetes_system_pod.metadata.name is match("^(kube-proxy|coredns|cilium|cilium-operator)-[a-z0-9-]+$")
+      - kubernetes_system_pod.spec.ephemeralContainers | default([]) | length == 0
+      - >-
+        (kubernetes_system_pod.spec.containers + (kubernetes_system_pod.spec.initContainers | default([]))) |
+        map(attribute="image") | difference(kubernetes_system_allowed_images) | length == 0
+    fail_msg: "Unexpected existing workloads; only the dedicated system cluster is supported."
+  vars:
+    kubernetes_system_image_lock: >-
+      {{ kubernetes_preloaded_image_digests | combine(kubernetes_offline_cilium_image_digests) }}
+    kubernetes_system_allowed_images: >-
+      {{ kubernetes_system_image_lock.keys() |
+      zip(kubernetes_system_image_lock.values() | map("regex_replace", "^[^@]+@", "")) |
+      map("join", "@") | list }}
+  loop: "{{ (kubernetes_system_pods.stdout | from_json).get('items') }}"
+  loop_control:
+    loop_var: kubernetes_system_pod
+  no_log: true
