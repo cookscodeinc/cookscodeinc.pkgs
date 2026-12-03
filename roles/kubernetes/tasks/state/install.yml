@@ -101,6 +101,10 @@
   ansible.builtin.include_tasks: cluster/preloaded_images.yml
   when: kubernetes_bootstrap_profile == "preloaded"
 
+- name: Prepare verified offline static Pod patches
+  ansible.builtin.include_tasks: cluster/preloaded_static_patches.yml
+  when: kubernetes_bootstrap_profile == "preloaded"
+
 - name: Initialize or reconcile the Kubernetes cluster
   ansible.builtin.include_tasks: cluster/main.yml
   when: kubernetes_manage_cluster | bool

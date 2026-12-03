@@ -1,0 +1,202 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require the dedicated preloaded system networking approval
+  ansible.builtin.assert:
+    that:
+      - not ansible_check_mode
+      - kubernetes_offline_system_network_approved | bool
+      - ansible_play_hosts_all | length == 1
+      - inventory_hostname != "localhost"
+      - kubernetes_preloaded_guest_uuid is match("^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$")
+      - kubernetes_node_name | length > 0
+      - kubernetes_preloaded_image_digests | length == 7
+      - kubernetes_offline_cilium_image_digests | length == 2
+      - kubernetes_offline_system_manifests is mapping
+
+- name: Verify all independently locked system manifests on the controller
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "-I"
+      - "-B"
+      - "{{ role_path }}/files/kubernetes_offline_network.py"
+      - "{{ kubernetes_system_manifest_contract | to_json }}"
+  vars:
+    kubernetes_system_manifest_contract:
+      manifests: "{{ kubernetes_offline_system_manifests }}"
+      images: "{{ kubernetes_preloaded_image_digests | combine(kubernetes_offline_cilium_image_digests) }}"
+      api_address: "{{ kubernetes_api_advertise_address }}"
+      api_port: "{{ kubernetes_api_bind_port | int }}"
+      pods: "{{ kubernetes_pod_subnet }}"
+      services: "{{ kubernetes_service_subnet }}"
+      node_cidr: "{{ kubernetes_offline_node_pod_cidr }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  register: kubernetes_offline_system_documents
+  no_log: true
+
+- name: Verify the exact dedicated guest UUID
+  ansible.builtin.command:
+    argv: ["/usr/bin/cat", "/sys/class/dmi/id/product_uuid"]
+  become: true
+  changed_when: false
+  register: kubernetes_offline_system_guest
+
+- name: Verify the isolated VM type
+  ansible.builtin.command:
+    argv: ["/usr/bin/systemd-detect-virt", "--vm"]
+  changed_when: false
+  register: kubernetes_offline_system_virtualization
+
+- name: Require the reviewed KVM guest
+  ansible.builtin.assert:
+    that:
+      - kubernetes_offline_system_guest.stdout | trim | lower == kubernetes_preloaded_guest_uuid
+      - kubernetes_offline_system_virtualization.stdout | trim == "kvm"
+
+- name: Verify runtime startup remains disabled
+  ansible.builtin.include_tasks: cluster/preloaded_startup.yml
+
+- name: Verify existing API authentication policy
+  ansible.builtin.include_tasks: cluster/preloaded_api_policy.yml
+
+- name: Verify existing static Pod image policy
+  ansible.builtin.include_tasks: cluster/preloaded_static_policy.yml
+
+- name: Verify local API endpoint and node identity
+  ansible.builtin.include_tasks: cluster/offline_network_identity.yml
+
+- name: Inspect all exact local image references before system networking
+  ansible.builtin.command:
+    argv:
+      - "/usr/bin/crictl"
+      - "--runtime-endpoint=unix:///run/containerd/containerd.sock"
+      - "--image-endpoint=unix:///run/containerd/containerd.sock"
+      - "inspecti"
+      - "{{ kubernetes_system_image.key }}@{{ kubernetes_system_image.value.split('@')[1] }}"
+  loop: "{{ kubernetes_preloaded_image_digests | combine(kubernetes_offline_cilium_image_digests) | dict2items }}"
+  loop_control:
+    loop_var: kubernetes_system_image
+  become: true
+  changed_when: false
+  register: kubernetes_system_images
+  no_log: true
+
+- name: Require every exact local image digest
+  ansible.builtin.assert:
+    that:
+      - kubernetes_system_image_result.kubernetes_system_image.value in kubernetes_system_image_status.repoDigests
+  vars:
+    kubernetes_system_image_status: "{{ (kubernetes_system_image_result.stdout | from_json).status }}"
+  loop: "{{ kubernetes_system_images.results }}"
+  loop_control:
+    loop_var: kubernetes_system_image_result
+  no_log: true
+
+- name: Inspect existing resources before any mutation
+  ansible.builtin.command:
+    argv:
+      - "/usr/bin/kubectl"
+      - "--kubeconfig=/etc/kubernetes/admin.conf"
+      - "get"
+      - "-f"
+      - "-"
+      - "--ignore-not-found"
+      - "-o"
+      - "json"
+    stdin: "{{ kubernetes_system_document | to_json }}"
+  loop: "{{ kubernetes_offline_system_documents.stdout | from_json }}"
+  loop_control:
+    loop_var: kubernetes_system_document
+  become: true
+  changed_when: false
+  register: kubernetes_offline_system_existing
+  no_log: true
+
+- name: Refuse adoption of existing unrelated system resources
+  ansible.builtin.assert:
+    that:
+      - >-
+        kubernetes_system_existing.stdout | trim | length == 0 or
+        (kubernetes_system_existing.stdout | from_json).metadata.get("annotations", {}).get(
+        "cookscodeinc.com/offline-manifest-sha256", "") ==
+        kubernetes_system_existing.kubernetes_system_document.metadata.annotations.get(
+        "cookscodeinc.com/offline-manifest-sha256")
+  loop: "{{ kubernetes_offline_system_existing.results }}"
+  loop_control:
+    loop_var: kubernetes_system_existing
+  no_log: true
+
+- name: Verify existing owned resources have no managed drift before any mutation
+  ansible.builtin.command:
+    argv:
+      - "/usr/bin/kubectl"
+      - "--kubeconfig=/etc/kubernetes/admin.conf"
+      - "diff"
+      - "--server-side"
+      - "--field-manager=cookscodeinc-offline-system"
+      - "-f"
+      - "-"
+    stdin: "{{ kubernetes_system_existing.kubernetes_system_document | to_json }}"
+  loop: "{{ kubernetes_offline_system_existing.results }}"
+  loop_control:
+    loop_var: kubernetes_system_existing
+  when: kubernetes_system_existing.stdout | trim | length > 0
+  become: true
+  changed_when: false
+  no_log: true
+
+- name: Create only missing independently reviewed system resources
+  ansible.builtin.command:
+    argv:
+      - "/usr/bin/kubectl"
+      - "--kubeconfig=/etc/kubernetes/admin.conf"
+      - "create"
+      - "--field-manager=cookscodeinc-offline-system"
+      - "-f"
+      - "-"
+    stdin: "{{ kubernetes_system_existing.kubernetes_system_document | to_json }}"
+  loop: "{{ kubernetes_offline_system_existing.results }}"
+  loop_control:
+    loop_var: kubernetes_system_existing
+  when: kubernetes_system_existing.stdout | trim | length == 0
+  become: true
+  changed_when: true
+  no_log: true
+
+- name: Verify system workload rollout
+  ansible.builtin.command:
+    argv:
+      - "/usr/bin/kubectl"
+      - "--kubeconfig=/etc/kubernetes/admin.conf"
+      - "-n"
+      - "kube-system"
+      - "rollout"
+      - "status"
+      - "{{ kubernetes_system_rollout }}"
+      - "--timeout={{ kubernetes_wait_timeout }}s"
+  loop: ["daemonset/kube-proxy", "daemonset/cilium", "deployment/cilium-operator", "deployment/coredns"]
+  loop_control:
+    loop_var: kubernetes_system_rollout
+  become: true
+  changed_when: false
+
+- name: Verify control-plane readiness without relaxing its taint
+  ansible.builtin.command:
+    argv:
+      - "/usr/bin/kubectl"
+      - "--kubeconfig=/etc/kubernetes/admin.conf"
+      - "wait"
+      - "--for=condition=Ready"
+      - "node/{{ kubernetes_node_name }}"
+      - "--timeout={{ kubernetes_wait_timeout }}s"
+  become: true
+  changed_when: false
+
+- name: Verify the original node and local endpoint remain unchanged
+  ansible.builtin.include_tasks: cluster/offline_network_identity.yml
+
+- name: Verify runtime startup remains disabled after networking setup
+  ansible.builtin.include_tasks: cluster/preloaded_startup.yml
