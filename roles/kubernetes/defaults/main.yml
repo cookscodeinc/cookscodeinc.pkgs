@@ -12,7 +12,13 @@ kubernetes_debug: true
 # -------------------------------------------------------------------------
 kubernetes_download_url: "https://pkgs.k8s.io/core"
 kubernetes_kubernetes_version: "1.37.2"
-kubernetes_manage_engine: true  # Validate existing containerd CRI; Docker CE owns daemon configuration
+kubernetes_manage_engine: true  # Verify existing containerd CRI; runtime lifecycle stays external
+kubernetes_runtime_profile: "existing"  # existing or standalone
+kubernetes_bootstrap_profile: "online"
+kubernetes_preloaded_bootstrap_approved: false
+kubernetes_preloaded_guest_uuid: ""
+kubernetes_preloaded_package_versions: {}
+kubernetes_preloaded_image_digests: {}
 kubernetes_engine: "containerd"
 kubernetes_install_crictl: true
 
@@ -86,3 +92,30 @@ kubernetes_crictl_debug: false
 # Teardown Safety
 # -------------------------------------------------------------------------
 kubernetes_reset_cluster_on_teardown: false
+
+# Authenticated offline package entry point (tasks_from: offline_packages)
+kubernetes_offline_install_approved: false
+kubernetes_offline_bundle_dir: ""
+kubernetes_offline_baseline: ""
+kubernetes_offline_manifest_sha256: ""
+kubernetes_offline_baseline_sha256: ""
+kubernetes_offline_guest_uuid: ""
+kubernetes_offline_package_versions: {}
+
+# Controller-side authenticated preparation (tasks_from: prepare_offline)
+kubernetes_offline_prepare_approved: false
+kubernetes_offline_workspace: ""
+kubernetes_offline_repository_lock: ""
+kubernetes_offline_repository_lock_sha256: ""
+kubernetes_offline_keyring: ""
+kubernetes_offline_keyring_sha256: ""
+
+# Verified control-plane OCI archives (tasks_from: prepare_offline_images / offline_images)
+kubernetes_offline_images_prepare_approved: false
+kubernetes_offline_images_import_approved: false
+kubernetes_offline_images_source: ""
+kubernetes_offline_images_workspace: ""
+kubernetes_offline_images_lock_sha256: ""
+kubernetes_offline_images_receipt_sha256: ""
+kubernetes_offline_images_archive: ""
+kubernetes_offline_images_archive_sha256: ""

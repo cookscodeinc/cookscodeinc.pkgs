@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Read the dedicated guest identity
+  ansible.builtin.command:
+    argv: ["/usr/bin/cat", "/sys/class/dmi/id/product_uuid"]
+  register: kubernetes_preloaded_guest_identity
+  changed_when: false
+  become: true
+
+- name: Verify the guest is a virtual machine
+  ansible.builtin.command:
+    argv: ["/usr/bin/systemd-detect-virt", "--vm"]
+  register: kubernetes_preloaded_virtualization
+  changed_when: false
+
+- name: Require the exact approved isolated KVM guest
+  ansible.builtin.assert:
+    that:
+      - kubernetes_preloaded_guest_identity.stdout | trim | lower == kubernetes_preloaded_guest_uuid
+      - kubernetes_preloaded_virtualization.stdout | trim == "kvm"
+
+- name: Validate the reviewed local network plan
+  ansible.builtin.script:
+    cmd: >-
+      kubernetes_bootstrap_network.py
+      {{ kubernetes_api_advertise_address | quote }}
+      {{ kubernetes_pod_subnet_effective | quote }}
+      {{ kubernetes_service_subnet | quote }}
+    executable: "/usr/bin/python3"
+  changed_when: false
+
+- name: Verify disabled automatic startup before configuration
+  ansible.builtin.include_tasks: preloaded_startup.yml
+
+- name: Inspect existing control-plane state before configuration
+  ansible.builtin.stat:
+    path: "{{ kubernetes_bootstrap_path }}"
+    follow: false
+  loop:
+    - "/etc/kubernetes/admin.conf"
+    - "/etc/kubernetes/manifests/kube-apiserver.yaml"
+    - "/etc/kubernetes/pki/ca.crt"
+    - "/var/lib/etcd/member"
+  loop_control:
+    loop_var: kubernetes_bootstrap_path
+  register: kubernetes_preloaded_state
+  become: true
+
+- name: Refuse incomplete or symlinked control-plane state
+  ansible.builtin.assert:
+    that:
+      - kubernetes_preloaded_state.results | map(attribute="stat.exists") | unique | list | length == 1
+      - >-
+        kubernetes_preloaded_state.results | selectattr("stat.exists") |
+        selectattr("stat.islnk") | list | length == 0
+    fail_msg: "Existing partial or unsafe control-plane state requires review; no automatic reset."

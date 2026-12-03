@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Manage standalone containerd from trusted OS packages."
+    options:
+      containerd_state:
+        type: "str"
+        default: "present"
+        description: "Package lifecycle state; removal preserves configuration and data."
+        choices: ["present", "absent", "teardown"]
+      containerd_package_version:
+        type: "str"
+        default: ""
+        description: "Optional exact distribution package version; mismatched installed versions are rejected."
+      containerd_fresh_install_approved:
+        type: "bool"
+        default: false
+        description: "Allow initial installation on an empty dedicated node."
+      containerd_manage_kubernetes_config:
+        type: "bool"
+        default: false
+        description: "Create the reviewed CRI configuration only during an approved fresh installation."
+      containerd_removal_approved:
+        type: "bool"
+        default: false
+        description: "Allow removal of only the standalone runtime package on a retired node."
+      containerd_install_profile:
+        type: "str"
+        default: "online"
+        choices: ["online", "preloaded"]
+        description: "Configure a separately authenticated preinstalled runtime without package downloads."
+      containerd_preloaded_guest_uuid:
+        type: "str"
+        default: ""
+        description: "Exact dedicated KVM guest UUID for the preloaded profile."
+      containerd_preloaded_config_sha256:
+        type: "str"
+        default: ""
+        description: "Independently verified pristine package configuration digest, if present."
+      containerd_sandbox_image:
+        type: "str"
+        default: ""
+        description: "Optional explicitly pinned sandbox image reference."
+      containerd_enable_service:
+        type: "bool"
+        default: true
+        description: "Enable runtime startup at boot; disable for the bounded preloaded pilot."

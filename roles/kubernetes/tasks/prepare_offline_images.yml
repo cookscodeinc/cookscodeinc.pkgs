@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require explicitly approved controller-only archive construction
+  ansible.builtin.assert:
+    that:
+      - not ansible_check_mode
+      - kubernetes_offline_images_prepare_approved | bool
+      - ansible_play_hosts_all == ["localhost"]
+      - inventory_hostname == "localhost"
+      - ansible_connection == "local"
+      - kubernetes_offline_images_source is match("^/[A-Za-z0-9_./-]+$")
+      - kubernetes_offline_images_workspace is match("^/[A-Za-z0-9_./-]+$")
+      - kubernetes_offline_images_lock_sha256 is match("^[a-f0-9]{64}$")
+      - kubernetes_offline_images_receipt_sha256 is match("^[a-f0-9]{64}$")
+
+- name: Build and verify the exact reviewed OCI archive
+  ansible.builtin.command:
+    argv:
+      - "/usr/bin/python3"
+      - "-I"
+      - "-B"
+      - "{{ role_path }}/files/kubernetes_offline_images.py"
+      - "prepare"
+      - "{{ kubernetes_offline_images_source }}"
+      - "{{ kubernetes_offline_images_workspace }}"
+      - "{{ kubernetes_offline_images_lock_sha256 }}"
+      - "{{ kubernetes_offline_images_receipt_sha256 }}"
+  become: false
+  register: kubernetes_offline_images_preparation
+  changed_when: (kubernetes_offline_images_preparation.stdout | from_json).changed | bool
+
+- name: Record the independently verified archive receipt
+  ansible.builtin.set_fact:
+    kubernetes_offline_images_prepared_receipt: "{{ kubernetes_offline_images_preparation.stdout | from_json }}"
+
+- name: Report the prepared image archive identity
+  ansible.builtin.debug:
+    msg: "{{ kubernetes_offline_images_prepared_receipt }}"

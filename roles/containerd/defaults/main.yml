@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+containerd_state: "present"
+containerd_package_version: ""
+containerd_fresh_install_approved: false
+containerd_manage_kubernetes_config: false
+containerd_removal_approved: false
+containerd_install_profile: "online"
+containerd_preloaded_guest_uuid: ""
+containerd_preloaded_config_sha256: ""
+containerd_sandbox_image: ""
+containerd_enable_service: true

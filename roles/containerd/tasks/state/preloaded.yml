@@ -1,0 +1,167 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require explicit bounded preloaded runtime configuration
+  ansible.builtin.assert:
+    that:
+      - not ansible_check_mode
+      - containerd_manage_kubernetes_config | bool
+      - not containerd_enable_service | bool
+      - containerd_package_version | length > 0
+      - containerd_sandbox_image | length > 0
+      - containerd_preloaded_guest_uuid is match("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
+      - >-
+        containerd_preloaded_config_sha256 | length == 0 or
+        containerd_preloaded_config_sha256 is match("^[a-f0-9]{64}$")
+      - >-
+        ansible_facts.packages.get("containerd", []) |
+        map(attribute="version") | list == [containerd_package_version]
+      - ansible_facts.packages.get("cri-tools", []) | length == 1
+    fail_msg: "Preloaded configuration requires exact installed package identity and an explicitly identified guest."
+
+- name: Verify hypervisor guest identity
+  ansible.builtin.command:
+    argv: ["/usr/bin/cat", "/sys/class/dmi/id/product_uuid"]
+  become: true
+  register: containerd_preloaded_uuid
+  changed_when: false
+
+- name: Verify virtualization type
+  ansible.builtin.command:
+    argv: ["/usr/bin/systemd-detect-virt", "--vm"]
+  register: containerd_preloaded_virt
+  changed_when: false
+
+- name: Inspect unified cgroups
+  ansible.builtin.stat:
+    path: "/sys/fs/cgroup/cgroup.controllers"
+  register: containerd_preloaded_cgroups
+
+- name: Require exact KVM guest and unified cgroups
+  ansible.builtin.assert:
+    that:
+      - containerd_preloaded_uuid.stdout | trim | lower == containerd_preloaded_guest_uuid
+      - containerd_preloaded_virt.stdout | trim == "kvm"
+      - containerd_preloaded_cgroups.stat.isreg | default(false)
+
+- name: Verify installed runtime version
+  ansible.builtin.command:
+    argv: ["containerd", "--version"]
+  register: containerd_preloaded_version
+  changed_when: false
+
+- name: Select preloaded runtime configuration format
+  ansible.builtin.set_fact:
+    containerd_config_major: >-
+      {{ containerd_preloaded_version.stdout | regex_search('(?<![0-9])[12]\.[0-9]+\.[0-9]+') |
+      default('', true) | split('.') | first }}
+
+- name: Require supported configuration version
+  ansible.builtin.assert:
+    that:
+      - containerd_config_major in ["1", "2"]
+
+- name: Inspect existing preloaded configuration
+  ansible.builtin.stat:
+    path: "{{ containerd_file.config }}"
+    follow: false
+    checksum_algorithm: "sha256"
+  become: true
+  register: containerd_original_config
+  no_log: true
+
+- name: Inspect runtime data directory
+  ansible.builtin.stat:
+    path: "{{ containerd_directory.data }}"
+    follow: false
+    get_checksum: false
+  become: true
+  register: containerd_original_data
+
+- name: Require safe preloaded configuration identity
+  ansible.builtin.assert:
+    that:
+      - >-
+        not containerd_original_config.stat.exists or
+        (containerd_original_config.stat.isreg | default(false)
+        and not containerd_original_config.stat.islnk | default(false)
+        and containerd_original_config.stat.uid == 0
+        and containerd_original_config.stat.gid == 0
+        and containerd_original_config.stat.nlink == 1
+        and containerd_original_config.stat.mode in ["0600", "0640", "0644"])
+  no_log: true
+
+- name: Identify whether the configuration matches the reviewed template
+  ansible.builtin.set_fact:
+    containerd_preloaded_managed: >-
+      {{ containerd_original_config.stat.exists and
+         containerd_original_config.stat.mode == "0644" and
+         containerd_original_config.stat.checksum ==
+         (lookup("ansible.builtin.template", "config.toml.j2") | hash("sha256")) }}
+
+- name: Require a safe existing runtime state
+  ansible.builtin.assert:
+    that:
+      - >-
+        ansible_facts.services.get("kubelet.service", {}).get("state") != "running" or
+        (containerd_preloaded_managed | bool and
+        ansible_facts.services.get("containerd.service", {}).get("state") == "running")
+    fail_msg: "Never modify a running kubelet's unmanaged or stopped runtime."
+
+- name: Require a pristine stopped runtime before first configuration
+  ansible.builtin.assert:
+    that:
+      - containerd_fresh_install_approved | bool
+      - ansible_facts.services.get("containerd.service", {}).get("state") == "stopped"
+      - ansible_facts.services.get("containerd.service", {}).get("status") == "disabled"
+      - not containerd_original_data.stat.exists
+      - >-
+        not containerd_original_config.stat.exists or
+        (containerd_preloaded_config_sha256 | length == 64 and
+        containerd_original_config.stat.checksum == containerd_preloaded_config_sha256)
+    fail_msg: "Unmanaged or previously used runtime requires separate reviewed migration."
+  when: not containerd_preloaded_managed | bool
+  no_log: true
+
+- name: Select the fresh configuration path
+  ansible.builtin.set_fact:
+    containerd_fresh_node: "{{ not containerd_preloaded_managed | bool }}"
+
+- name: Prepare exact reviewed runtime configuration
+  ansible.builtin.include_tasks: "configure/main.yml"
+
+- name: Start the preloaded runtime without enabling boot startup
+  ansible.builtin.systemd_service:
+    name: "containerd"
+    enabled: false
+    state: "started"
+  become: true
+
+
+- name: Read effective preloaded CRI configuration
+  ansible.builtin.command:
+    argv:
+      - "crictl"
+      - "--runtime-endpoint=unix:///run/containerd/containerd.sock"
+      - "info"
+  become: true
+  changed_when: false
+  register: containerd_preloaded_cri
+  no_log: true
+
+- name: Verify the preloaded runtime is ready with systemd cgroups
+  ansible.builtin.assert:
+    that:
+      - >-
+        (containerd_cri_info.status.conditions |
+        selectattr("type", "equalto", "RuntimeReady") | list | length) == 1
+      - >-
+        (containerd_cri_info.status.conditions |
+        selectattr("type", "equalto", "RuntimeReady") | first).status is sameas true
+      - containerd_cri_info.config.containerd.defaultRuntimeName == "runc"
+      - containerd_cri_info.config.containerd.runtimes.runc.runtimeType == "io.containerd.runc.v2"
+      - containerd_cri_info.config.containerd.runtimes.runc.options.SystemdCgroup is sameas true
+    quiet: true
+  vars:
+    containerd_cri_info: "{{ containerd_preloaded_cri.stdout | from_json }}"
+  no_log: true

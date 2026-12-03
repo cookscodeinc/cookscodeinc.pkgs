@@ -5,6 +5,12 @@
   ansible.builtin.assert:
     that:
       - kubernetes_engine == 'containerd'
+      - kubernetes_bootstrap_profile in ['online', 'preloaded']
+      - kubernetes_runtime_profile in ['existing', 'standalone']
+      - >-
+        kubernetes_runtime_profile != 'standalone' or not kubernetes_manage_cluster | bool or
+        (kubernetes_manage_engine | bool and kubernetes_install_crictl | bool and
+        kubernetes_cri_socket_effective == 'unix:///run/containerd/containerd.sock')
       - kubernetes_cni_provider in ['calico', 'cilium', 'external']
       - kubernetes_kubelet_cgroup_driver == 'systemd'
       - kubernetes_cri_socket_effective | length > 0
@@ -12,6 +18,47 @@
     fail_msg: >-
       This automated kubeadm deployment uses containerd with systemd cgroups,
       and supports Calico, Cilium, or a deliberately external CNI.
+
+- name: Require the bounded preloaded control-plane profile
+  ansible.builtin.assert:
+    that:
+      - not ansible_check_mode
+      - kubernetes_preloaded_bootstrap_approved | bool
+      - kubernetes_preloaded_guest_uuid is match("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
+      - ansible_facts["os_family"] == "Debian"
+      - kubernetes_runtime_profile == "standalone"
+      - kubernetes_manage_cluster | bool
+      - not kubernetes_manage_join | bool
+      - not kubernetes_manage_plugins | bool
+      - kubernetes_cni_provider == "external"
+      - not kubernetes_manage_user_kubeconfig | bool
+      - not kubernetes_allow_control_plane_workloads | bool
+      - kubernetes_verify_cluster | bool
+      - kubernetes_kubeadm_api_version == "kubeadm.k8s.io/v1beta4"
+      - kubernetes_api_advertise_address | length > 0
+      - kubernetes_pod_subnet_effective | length > 0
+    fail_msg: "The preloaded profile is limited to a standalone control plane with external CNI and no user workloads."
+  when: kubernetes_bootstrap_profile == "preloaded"
+
+- name: Verify dedicated guest identity and startup safety
+  ansible.builtin.include_tasks: cluster/preloaded_lifecycle.yml
+  when: kubernetes_bootstrap_profile == "preloaded"
+
+- name: Install Helm for online Debian control-plane plugin management
+  ansible.builtin.include_role:
+    name: "cookscodeinc.pkgs.helm"
+  vars:
+    helm_state: "present"
+  when:
+    - kubernetes_bootstrap_profile == "online"
+    - kubernetes_manage_cluster | bool
+    - kubernetes_manage_plugins | bool
+    - not kubernetes_manage_join | bool
+    - ansible_facts["os_family"] == "Debian"
+
+- name: Verify externally staged packages
+  ansible.builtin.include_tasks: cluster/preloaded_packages.yml
+  when: kubernetes_bootstrap_profile == "preloaded"
 
 - name: Configure the Kubernetes package repository
   ansible.builtin.include_role:
@@ -27,6 +74,7 @@
     repo_add_debian_signed_by: "{{ kubernetes_debian_signed_by | default(omit) }}"
     repo_add_redhat_baseurl: "{{ kubernetes_redhat_baseurl | default(omit) }}"
     repo_add_redhat_gpgkey: "{{ kubernetes_redhat_gpgkey | default(omit) }}"
+  when: kubernetes_bootstrap_profile == "online"
 
 - name: Install Kubernetes packages through the shared package manager
   ansible.builtin.include_role:
@@ -35,9 +83,20 @@
     pkg_manager_pkgs: "{{ kubernetes_pkg_names }}"
     pkg_manager_state: present
     pkg_manager_update_cache: true
+  when: kubernetes_bootstrap_profile == "online"
+
+- name: Verify standalone containerd before rendering cluster configuration
+  ansible.builtin.include_tasks: cluster/standalone.yml
+  when:
+    - kubernetes_runtime_profile == "standalone"
+    - kubernetes_manage_cluster | bool
 
 - name: Prepare Kubernetes configuration
   ansible.builtin.include_tasks: configure/main.yml
+
+- name: Verify every required local control-plane image before cluster initialization
+  ansible.builtin.include_tasks: cluster/preloaded_images.yml
+  when: kubernetes_bootstrap_profile == "preloaded"
 
 - name: Initialize or reconcile the Kubernetes cluster
   ansible.builtin.include_tasks: cluster/main.yml

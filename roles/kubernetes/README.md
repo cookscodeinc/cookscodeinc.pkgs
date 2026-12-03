@@ -15,11 +15,20 @@ inside this role, matching `tasks/plugins/` with `vars/plugins/`. The independen
 - `teardown`: remove packages and the package repository. **No cluster reset unless**
   `kubernetes_reset_cluster_on_teardown: true` is set explicitly.
 
-This role **does not install or replace Docker CE/containerd**. Docker CE's existing
-containerd.io runtime must already be running and have its CRI plugin active with a
-compatible systemd cgroup driver. If the runtime check fails, fix the existing
-Docker CE/containerd configuration first. There is no kind, `cri-dockerd`, Podman, or
-Flannel installation in this role.
+This role **does not install or replace Docker CE or containerd**. A running
+containerd runtime with CRI support and compatible systemd cgroups is a
+prerequisite. The default `existing` runtime profile preserves the established
+Docker CE/containerd behavior. A dedicated node can instead use an externally
+provisioned standalone containerd runtime without Docker Engine.
+
+The opt-in `standalone` profile checks the active service, rejects active Docker
+services, requires cgroup v2, and verifies live CRI readiness and systemd cgroups
+on the default runc runtime before rendering cluster configuration or invoking
+kubeadm. CRI network readiness is not required before CNI installation.
+It does not change containerd configuration, stop Docker, or restart services.
+Package provisioning, runtime configuration and actual VM isolation are separate
+acceptance gates. A failed preflight does not roll back prerequisite packages.
+There is no kind, `cri-dockerd`, Podman, or Flannel installation in this role.
 
 ## Supported Helm CNI providers
 
@@ -66,6 +75,33 @@ roles/kubernetes/
 | `kubernetes_manage_cluster` | `true` | Run kubeadm and cluster tasks |
 | `kubernetes_engine` | `containerd` | Use existing containerd CRI socket |
 | `kubernetes_manage_engine` | `true` | Verify containerd runtime rather than install it |
+| `kubernetes_runtime_profile` | `existing` | Opt in to strict standalone runtime preflight |
+| `kubernetes_bootstrap_profile` | `online` | Online or preloaded control-plane bootstrap |
+| `kubernetes_preloaded_bootstrap_approved` | `false` | Explicit approval after containment review |
+| `kubernetes_preloaded_guest_uuid` | `""` | Exact isolated KVM guest UUID |
+| `kubernetes_preloaded_package_versions` | `{}` | Reviewed installed package versions |
+| `kubernetes_preloaded_image_digests` | `{}` | Reviewed exact image references and repository digests |
+| `kubernetes_offline_install_approved` | `false` | Explicit installation approval |
+| `kubernetes_offline_bundle_dir` | `""` | Reviewed controller bundle directory |
+| `kubernetes_offline_baseline` | `""` | Authenticated controller package baseline |
+| `kubernetes_offline_manifest_sha256` | `""` | Trusted manifest digest |
+| `kubernetes_offline_baseline_sha256` | `""` | Trusted baseline digest |
+| `kubernetes_offline_guest_uuid` | `""` | Exact KVM guest UUID |
+| `kubernetes_offline_package_versions` | `{}` | Exact seven-package version map |
+| `kubernetes_offline_prepare_approved` | `false` | Approve controller download-only preparation |
+| `kubernetes_offline_workspace` | `""` | Private controller workspace |
+| `kubernetes_offline_repository_lock` | `""` | Reviewed signed repository lock file |
+| `kubernetes_offline_repository_lock_sha256` | `""` | Trusted repository lock digest |
+| `kubernetes_offline_keyring` | `""` | Reviewed binary Kubernetes repository keyring |
+| `kubernetes_offline_keyring_sha256` | `""` | Trusted keyring digest |
+| `kubernetes_offline_images_prepare_approved` | `false` | Approve local image archive construction |
+| `kubernetes_offline_images_import_approved` | `false` | Approve dedicated pre-bootstrap image import |
+| `kubernetes_offline_images_source` | `""` | Reviewed manifest and blob directory |
+| `kubernetes_offline_images_workspace` | `""` | Private archive output workspace |
+| `kubernetes_offline_images_lock_sha256` | `""` | Trusted candidate image lock digest |
+| `kubernetes_offline_images_receipt_sha256` | `""` | Trusted publisher verification receipt digest |
+| `kubernetes_offline_images_archive` | `""` | Reviewed OCI archive path |
+| `kubernetes_offline_images_archive_sha256` | `""` | Trusted OCI archive digest |
 | `kubernetes_cni_provider` | `calico` | `calico`, `cilium`, `external` |
 | `kubernetes_manage_plugins` | `true` | Enable Helm-managed CNI install |
 | `kubernetes_calico_chart_version` | `v3.33.0` | Pin Calico chart + CRD versions |
@@ -101,6 +137,28 @@ To use Cilium instead, select `kubernetes_cni_provider: cilium` **only on a new
 cluster or after a planned network migration**. The switch is deliberately rejected
 when another CNI is already installed.
 
+## Dedicated execution VM profile
+
+After a separate runtime provisioning step using the
+`cookscodeinc.pkgs.containerd` role on Debian or Ubuntu, use Kubernetes on the verified VM,
+not on the physical Docker host:
+
+```yaml
+kubernetes_runtime_profile: "standalone"
+kubernetes_manage_engine: true
+kubernetes_install_crictl: true
+kubernetes_manage_user_kubeconfig: false
+kubernetes_cni_provider: "cilium"
+```
+
+Select non-overlapping pod and service networks in the deployment inventory.
+Keep the administrative kubeconfig on the trusted control plane. This profile
+is a reusable cluster prerequisite for sandbox controllers and automation
+operators such as AWX; it does not install either application or establish
+worker containment. Use separate trust boundaries for untrusted agent workloads
+and privileged automation, and independently verify live network policy,
+access controls, image provenance and cleanup before admitting workloads.
+
 ## Verification
 
 ```bash
@@ -126,3 +184,116 @@ conventions.
 - [Calico Helm](https://docs.tigera.io/calico/latest/getting-started/kubernetes/helm)
 - [Cilium kubeadm](https://docs.cilium.io/en/stable/installation/k8s-install-kubeadm/)
 - [Kubernetes kubeadm](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/)
+
+
+## Preloaded control-plane bootstrap
+
+The default online profile is unchanged. An opt-in `preloaded` profile
+consumes packages and images staged independently on an isolated Debian-family
+node. It does not download, install or authenticate those artifacts itself.
+The operator must independently verify package signatures, bundle provenance,
+image digests, node identity and network isolation before invocation.
+
+```yaml
+kubernetes_bootstrap_profile: "preloaded"
+kubernetes_runtime_profile: "standalone"
+kubernetes_preloaded_bootstrap_approved: true
+# Supply kubernetes_preloaded_guest_uuid from the reviewed inventory.
+kubernetes_cni_provider: "external"
+kubernetes_manage_plugins: false
+kubernetes_manage_user_kubeconfig: false
+kubernetes_allow_control_plane_workloads: false
+kubernetes_manage_join: false
+kubernetes_verify_cluster: true
+# Supply exact reviewed package versions, image references and digests,
+# explicit API address and pod/service networks from the dedicated inventory.
+```
+
+The preloaded profile skips repository setup and package installation,
+requires exact package and kubeadm version parity, sets kubeadm's
+`imagePullPolicy: Never` and checks local CRI image tags and digests against
+the exact kubeadm image list. It requires the reviewed external CNI boundary;
+no CNI chart, join, user kubeconfig, workload scheduling change or destructive
+lifecycle is supported by this profile. It is not an air-gap implementation:
+the hypervisor/network policy must independently prohibit unwanted egress.
+The kubelet and other system components may still attempt network requests.
+A successful control-plane bootstrap is not node readiness, CNI acceptance,
+or permission to run agents. Check mode cannot prove the rendered image
+configuration; run the preloaded profile only after staging and review.
+
+## Offline package installation entry point
+
+Use `tasks_from: offline_packages` to transfer and install an independently
+authenticated controller bundle on a dedicated Ubuntu 22.04 KVM guest before
+calling the preloaded containerd and Kubernetes profiles. This entry point
+does not contact repositories, initialize a cluster or start the runtime.
+It accepts the bounded seven-package closure (containerd, runc, kubeadm,
+kubelet, kubectl, cri-tools and kubernetes-cni), independently locked by
+manifest and baseline digests and exact versions. The isolated APT simulation
+must match the entire closure; upgrades and removals are rejected. Existing
+exact installed package state is an unchanged result. A partial installation
+fails closed and retains staging for investigation.
+
+Controller-side signed package staging and image provenance validation remain
+independent prerequisites. The caller must verify guest isolation and pinned
+SSH identity before invoking the entry point.
+
+
+## Offline controller preparation
+
+Invoke the `prepare_offline` task entry point on a dedicated localhost play
+using the local connection as a normal non-root user. The controller must
+already have APT, GPG verification tools and the trusted Ubuntu archive
+keyring. The exact Ubuntu 22.04 package baseline, independently reviewed
+Kubernetes signing key and repository lock are inputs, not discovered trust
+anchors. The role refuses changed signed Kubernetes metadata and any
+dependency plan differing from the exact seven-package version map.
+It downloads archives into a new private workspace without installing
+anything. The resulting manifest receipt is exposed as
+`kubernetes_offline_prepared_receipt`. Review and retain this receipt;
+subsequent deployment runs should reuse the accepted bundle rather than
+resolve current repository metadata again.
+
+
+The offline entry points have no implicit Helm or repository role dependency.
+Helm installation is confined to the online Debian control-plane path when
+plugin management is enabled.
+
+## Offline control-plane images
+
+The `prepare_offline_images` entry point runs unprivileged on a local
+controller. Supply the reviewed candidate image lock and independently
+trusted publisher verification receipt digests. The source directory must
+contain `candidate-image-lock.json`, `publisher-verification-receipt.json`,
+each repository's signed index and selected AMD64 manifest, and
+`verified-blobs/` named by SHA256. Publisher signatures must already have
+been independently verified; a self-asserted receipt is not a trust anchor.
+The helper verifies the selected manifest's membership in the signed index,
+all image content hashes and the platform, then constructs a deterministic
+OCI archive with exact tag and repository digest aliases. Reusing an exact
+archive is unchanged. The role exposes its identity in
+`kubernetes_offline_images_prepared_receipt`.
+
+The `offline_images` entry point transfers the independently reviewed archive
+to the exact Ubuntu 22.04 KVM guest. Before importing it verifies the entire
+archive, exact kubeadm image list, guest UUID, active containerd 2.2.x with ready CRI and systemd cgroups, disabled
+boot startup, inactive kubelet and absence of existing workloads. It uses
+local containerd import into the Kubernetes namespace, not a registry pull.
+An already complete exact image set is unchanged; partial or unexpected
+references are rejected, not overwritten. Every required tag and repository
+digest must be visible through CRI after import; local content must also be
+complete and unpacked using overlayfs. The caller must independently
+verify network containment and pinned SSH identity. Run this entry point
+before cluster initialization; it does not initialize Kubernetes or authorize
+workloads. Import is not a substitute for build provenance review.
+
+
+Preloaded bootstrap also requires explicit approval and an exact KVM guest
+UUID. It refuses an enabled containerd or kubelet boot service, verifies
+the requested node API address and disjoint node, Pod, and service networks,
+and refuses incomplete control-plane state before configuration changes.
+Kubelet starts for the current session only; automatic startup remains
+disabled and is checked after initialization. The external lifecycle
+controller must independently establish fail-closed host containment.
+Kubeadm initialization output is suppressed because it can contain
+bootstrap credentials.

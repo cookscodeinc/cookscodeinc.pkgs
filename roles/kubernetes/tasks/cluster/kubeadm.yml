@@ -30,6 +30,7 @@
       - "{{ kubernetes_file.kubeadm_init }}"
   become: true
   register: kubernetes_kubeadm_init
+  no_log: true
   when: not kubernetes_existing_admin.stat.exists
 
 - name: Wait for the Kubernetes API server to listen
@@ -52,3 +53,7 @@
   until: kubernetes_cluster_info.rc == 0
   become: true
   when: not ansible_check_mode
+
+- name: Verify automatic service startup remains disabled in the isolated profile
+  ansible.builtin.include_tasks: preloaded_startup.yml
+  when: kubernetes_bootstrap_profile == "preloaded"
