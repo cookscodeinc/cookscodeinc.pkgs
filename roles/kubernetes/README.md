@@ -95,6 +95,12 @@ roles/kubernetes/
 | `kubernetes_offline_keyring` | `""` | Reviewed binary Kubernetes repository keyring |
 | `kubernetes_offline_keyring_sha256` | `""` | Trusted keyring digest |
 | `kubernetes_offline_images_prepare_approved` | `false` | Approve local image archive construction |
+| `kubernetes_offline_cilium_prepare_approved` | `false` | Approve controller-only offline Cilium preparation |
+| `kubernetes_offline_cilium_contract` | `{}` | Independently reviewed offline Cilium artifact locks |
+| `kubernetes_offline_cilium_import_approved` | `false` | Approve exact pre-bootstrap Cilium import |
+| `kubernetes_offline_cilium_archive` | `""` | Reviewed Cilium OCI archive |
+| `kubernetes_offline_cilium_archive_sha256` | `""` | Independent Cilium archive digest |
+| `kubernetes_offline_cilium_image_digests` | `{}` | Exact two Cilium image tags and platform digests |
 | `kubernetes_offline_images_import_approved` | `false` | Approve dedicated pre-bootstrap image import |
 | `kubernetes_offline_images_source` | `""` | Reviewed manifest and blob directory |
 | `kubernetes_offline_images_workspace` | `""` | Private archive output workspace |
@@ -297,3 +303,47 @@ disabled and is checked after initialization. The external lifecycle
 controller must independently establish fail-closed host containment.
 Kubeadm initialization output is suppressed because it can contain
 bootstrap credentials.
+
+## Offline Cilium preparation
+
+Use `tasks_from: prepare_offline_cilium` on an unprivileged local controller
+with `kubernetes_offline_cilium_prepare_approved: true`. The controller
+Ansible Python environment must provide PyYAML. This is preparation only,
+not installation or authorization to execute CNI images.
+
+The contract requires absolute paths `source`, `workspace`, `helm` and
+`values`; exact `cilium_version` and `kubernetes_version`; and independently
+reviewed SHA256 values `lock_sha`, `chart_sha`, `helm_sha`, `values_sha`
+and `render_sha`. The source contains the signed chart archive
+`cilium-<version>.tgz`, `candidate-images.json`, each image's signed index
+and selected AMD64 manifest, and `verified-blobs/` named by SHA256.
+Publisher verification must already be performed and the lock independently
+reviewed. A self-generated receipt is not sufficient proof of trust.
+
+The prepared profile uses Kubernetes IPAM, IPv4 tunnel networking,
+existing kube-proxy, no masquerading, no IPv6, no L7 proxy, and no Hubble.
+The output permits only the reviewed Cilium agent and generic operator,
+with exact platform digests and imagePullPolicy Never. The signed Envoy
+image may exist in the input inventory but is not included or executed in
+this minimal profile. CNI privileges and RBAC are part of the independently
+reviewed exact manifest. Do not treat preparation as a runtime isolation
+or build-provenance acceptance.
+
+The role renders from the locally authenticated Helm binary and chart,
+requires exact reviewed manifest bytes, validates the workload/image
+closure, constructs a deterministic OCI archive, and returns the artifact
+identities through `kubernetes_offline_cilium_prepared_receipt`. Repeat
+preparation of identical content is unchanged. It does not access a
+Kubernetes API, install packages, pull images or mutate the guest.
+
+Use `tasks_from: offline_cilium_images` only after the original control-plane
+image import has passed, before kubelet starts. Supply the independent
+control-plane archive and digest, seven-image map, Cilium archive and digest,
+two-image map, exact guest UUID and Kubernetes release. The explicit
+Cilium import approval defaults to false. The entry point checks the full
+content closure of both archives, checks disk staging capacity in /var/tmp,
+requires the original exact runtime
+references and unpacked content, and imports only the two additional
+images without registry access. A complete combined set is unchanged;
+unexpected, incomplete or conflicting images are rejected, not repaired.
+It does not start kubelet, initialize Kubernetes or install Cilium.

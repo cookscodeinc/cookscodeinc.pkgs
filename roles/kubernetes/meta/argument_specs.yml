@@ -343,6 +343,30 @@ argument_specs:
         type: str
         default: ""
         description: "Independently trusted archive SHA256."
+      kubernetes_offline_cilium_prepare_approved:
+        type: bool
+        default: false
+        description: "Approve unprivileged offline Cilium preparation."
+      kubernetes_offline_cilium_contract:
+        type: dict
+        default: {}
+        description: "Independent chart, values, manifest, Helm and image content locks."
+      kubernetes_offline_cilium_import_approved:
+        type: bool
+        default: false
+        description: "Approve the bounded pre-bootstrap Cilium image import."
+      kubernetes_offline_cilium_archive:
+        type: str
+        default: ""
+        description: "Reviewed Cilium OCI archive."
+      kubernetes_offline_cilium_archive_sha256:
+        type: str
+        default: ""
+        description: "Independent Cilium archive digest."
+      kubernetes_offline_cilium_image_digests:
+        type: dict
+        default: {}
+        description: "Exact two Cilium tags and platform digests."
   offline_packages:
     short_description: "Install a reviewed offline Kubernetes package closure."
     options:
@@ -471,3 +495,53 @@ argument_specs:
         type: dict
         required: true
         description: "Exact reviewed image tags and platform repository digests."
+  prepare_offline_cilium:
+    short_description: "Prepare the reviewed minimal Cilium manifest and OCI archive on the controller."
+    options:
+      kubernetes_offline_cilium_prepare_approved:
+        type: bool
+        default: false
+        description: "Approve unprivileged offline Cilium preparation."
+      kubernetes_offline_cilium_contract:
+        type: dict
+        required: true
+        description: "Independent chart, values, manifest, Helm and image content locks."
+  offline_cilium_images:
+    short_description: "Extend the exact pre-bootstrap control-plane image closure with Cilium."
+    options:
+      kubernetes_offline_cilium_import_approved:
+        type: bool
+        default: false
+        description: "Approve the bounded pre-bootstrap Cilium image import."
+      kubernetes_offline_cilium_archive:
+        type: str
+        default: ""
+        description: "Reviewed Cilium OCI archive."
+      kubernetes_offline_cilium_archive_sha256:
+        type: str
+        default: ""
+        description: "Independent Cilium archive digest."
+      kubernetes_offline_cilium_image_digests:
+        type: dict
+        default: {}
+        description: "Exact two Cilium tags and platform digests."
+      kubernetes_offline_images_archive:
+        type: str
+        required: true
+        description: "Reviewed control-plane OCI archive."
+      kubernetes_offline_images_archive_sha256:
+        type: str
+        required: true
+        description: "Independent control-plane archive digest."
+      kubernetes_preloaded_image_digests:
+        type: dict
+        required: true
+        description: "Exact seven control-plane image tags and digests."
+      kubernetes_offline_guest_uuid:
+        type: str
+        required: true
+        description: "Exact dedicated guest UUID."
+      kubernetes_kubernetes_version:
+        type: str
+        required: true
+        description: "Exact Kubernetes release."

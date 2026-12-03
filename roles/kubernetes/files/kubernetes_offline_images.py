@@ -95,7 +95,34 @@ def read_json(path: Path, expected: str = "") -> Any:
     return json.loads(raw)
 
 
-def validate_map(images: dict[str, str]) -> None:
+def validate_map(images: dict[str, str], cilium: bool = False) -> None:
+    if cilium:
+        require(
+            isinstance(images, dict) and len(images) == 2, "Expected two Cilium images"
+        )
+        repos = set()
+        for ref, locked in images.items():
+            require(
+                isinstance(ref, str)
+                and isinstance(locked, str)
+                and re.fullmatch(
+                    r"quay[.]io/cilium/(cilium|operator-generic):v1[.][0-9]+[.][0-9]+",
+                    ref,
+                ),
+                "Unexpected Cilium image reference",
+            )
+            repo = ref.rsplit(":", 1)[0]
+            repos.add(repo)
+            require(
+                re.fullmatch(re.escape(repo) + r"@sha256:[a-f0-9]{64}", locked),
+                "Invalid Cilium digest reference",
+            )
+        require(
+            repos == {"quay.io/cilium/cilium", "quay.io/cilium/operator-generic"}
+            and len({ref.rsplit(":", 1)[1] for ref in images}) == 1,
+            "Unexpected Cilium repository or release closure",
+        )
+        return
     require(
         isinstance(images, dict) and len(images) == 7,
         "Expected exactly seven image references",
@@ -307,8 +334,10 @@ def member_json(archive: tarfile.TarFile, name: str) -> Any:
         return json.load(stream)
 
 
-def verify_archive(path: Path, images: dict[str, str]) -> dict[str, str]:
-    validate_map(images)
+def verify_archive(
+    path: Path, images: dict[str, str], cilium: bool = False
+) -> dict[str, str]:
+    validate_map(images, cilium)
     trusted_file(path, MAX_ARCHIVE)
     expected_refs = {
         **{k: v.split("@")[1] for k, v in images.items()},
@@ -347,7 +376,7 @@ def verify_archive(path: Path, images: dict[str, str]) -> dict[str, str]:
         )
         idx = member_json(archive, "index.json")
         require(
-            idx["schemaVersion"] == 2 and len(idx["manifests"]) == 14,
+            idx["schemaVersion"] == 2 and len(idx["manifests"]) == 2 * len(images),
             "Wrong archive index",
         )
         seen: dict[str, str] = {}
@@ -557,6 +586,55 @@ def import_images(
     return True
 
 
+def import_cilium(
+    cilium_archive: tuple[Path, str, dict[str, str]],
+    baseline_archive: tuple[Path, str, dict[str, str]],
+    guest_uuid: str,
+    release: str,
+) -> bool:
+    """Extend the exact accepted pre-bootstrap image set without replacing it."""
+    path, archive_sha, images = cilium_archive
+    baseline_path, baseline_sha, baseline_images = baseline_archive
+    for candidate, checksum in ((path, archive_sha), (baseline_path, baseline_sha)):
+        require(
+            re.fullmatch(r"[a-f0-9]{64}", checksum),
+            "Independent archive SHA256 required",
+        )
+        trusted_file(candidate, MAX_ARCHIVE)
+        require(sha_file(candidate) == checksum, "Offline archive digest mismatch")
+    baseline = verify_archive(baseline_path, baseline_images)
+    added = verify_archive(path, images, cilium=True)
+    require(not (set(baseline) & set(added)), "Image identity collision")
+    combined = {**baseline, **added}
+    verify_guest_identity(guest_uuid, release, baseline_images)
+    refs = runtime_refs()
+    if set(refs) & set(added):
+        verify_runtime({**baseline_images, **images}, combined)
+        return False
+    verify_runtime(baseline_images, baseline)
+    run(
+        *CTR,
+        "images",
+        "import",
+        "--local",
+        "--platform",
+        "linux/amd64",
+        "--snapshotter",
+        "overlayfs",
+        str(path),
+        timeout=600,
+    )
+    for _ in range(20):
+        try:
+            verify_runtime({**baseline_images, **images}, combined)
+        except (RejectedError, subprocess.CalledProcessError):
+            time.sleep(1)
+        else:
+            return True
+    verify_runtime({**baseline_images, **images}, combined)
+    return True
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -569,6 +647,13 @@ def main() -> None:
     load.add_argument("archive", type=Path)
     for name in ("archive_sha", "images_json", "guest_uuid", "release"):
         load.add_argument(name)
+    cilium = sub.add_parser("import-cilium")
+    cilium.add_argument("archive", type=Path)
+    cilium.add_argument("archive_sha")
+    cilium.add_argument("images_json")
+    cilium.add_argument("baseline_archive", type=Path)
+    for name in ("baseline_sha", "baseline_images_json", "guest_uuid", "release"):
+        cilium.add_argument(name)
     args = parser.parse_args()
     if args.command == "prepare":
         print(
@@ -576,6 +661,22 @@ def main() -> None:
                 prepare(args.source, args.workspace, args.lock_sha, args.receipt_sha),
                 sort_keys=True,
             )
+        )
+    elif args.command == "import-cilium":
+        changed = import_cilium(
+            (args.archive, args.archive_sha, json.loads(args.images_json)),
+            (
+                args.baseline_archive,
+                args.baseline_sha,
+                json.loads(args.baseline_images_json),
+            ),
+            args.guest_uuid,
+            args.release,
+        )
+        print(
+            "IMPORTED: exact reviewed Cilium images"
+            if changed
+            else "UNCHANGED: exact reviewed Cilium images"
         )
     else:
         changed = import_images(
