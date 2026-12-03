@@ -1,0 +1,78 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require a real configuration for the local image check
+  ansible.builtin.assert:
+    that:
+      - not ansible_check_mode
+    fail_msg: "The preloaded image check requires the actual rendered kubeadm configuration."
+
+- name: Enumerate exact images required by the rendered kubeadm configuration
+  ansible.builtin.command:
+    argv:
+      - "kubeadm"
+      - "config"
+      - "images"
+      - "list"
+      - "--config"
+      - "{{ kubernetes_file.kubeadm_init }}"
+  become: true
+  register: kubernetes_preloaded_required_images
+  changed_when: false
+
+- name: Require a complete image digest lock
+  ansible.builtin.assert:
+    that:
+      - kubernetes_preloaded_image_digests is mapping
+      - kubernetes_preloaded_required_images.stdout_lines | length > 0
+      - >-
+        kubernetes_preloaded_required_images.stdout_lines | unique | list | length ==
+        kubernetes_preloaded_required_images.stdout_lines | length
+      - >-
+        kubernetes_preloaded_required_images.stdout_lines | sort ==
+        kubernetes_preloaded_image_digests.keys() | list | sort
+    fail_msg: "The local image lock must cover exactly the image references required by kubeadm."
+
+- name: Validate each reviewed image digest before inspecting the runtime
+  ansible.builtin.assert:
+    that:
+      - kubernetes_locked_image.key is match("^[a-zA-Z0-9][a-zA-Z0-9./:_-]+:[a-zA-Z0-9._-]+$")
+      - kubernetes_locked_image.value is string
+      - kubernetes_locked_image.value is match("^[a-zA-Z0-9][a-zA-Z0-9./:_-]+@sha256:[0-9a-f]{64}$")
+      - kubernetes_locked_image.value.split("@")[0] == kubernetes_locked_image.key.rsplit(":", 1)[0]
+    fail_msg: "Each locked image must bind its exact repository to a reviewed SHA-256 digest."
+  loop: "{{ kubernetes_preloaded_image_digests | dict2items }}"
+  loop_control:
+    loop_var: kubernetes_locked_image
+    label: "{{ kubernetes_locked_image.key }}"
+
+- name: Inspect the existing local image through CRI
+  ansible.builtin.command:
+    argv:
+      - "crictl"
+      - "--runtime-endpoint={{ kubernetes_cri_socket_effective }}"
+      - "--image-endpoint={{ kubernetes_cri_socket_effective }}"
+      - "inspecti"
+      - "{{ kubernetes_locked_image.key }}"
+  become: true
+  changed_when: false
+  no_log: true
+  register: kubernetes_preloaded_image_inspections
+  loop: "{{ kubernetes_preloaded_image_digests | dict2items }}"
+  loop_control:
+    loop_var: kubernetes_locked_image
+    label: "{{ kubernetes_locked_image.key }}"
+
+- name: Verify each local image has the exact reviewed tag and digest
+  ansible.builtin.assert:
+    that:
+      - kubernetes_image_result.kubernetes_locked_image.key in kubernetes_image_status.repoTags
+      - kubernetes_image_result.kubernetes_locked_image.value in kubernetes_image_status.repoDigests
+    fail_msg: "A required local image tag or digest is missing."
+  vars:
+    kubernetes_image_status: "{{ (kubernetes_image_result.stdout | from_json).status }}"
+  loop: "{{ kubernetes_preloaded_image_inspections.results }}"
+  loop_control:
+    loop_var: kubernetes_image_result
+    label: "{{ kubernetes_image_result.kubernetes_locked_image.key }}"
+  no_log: true

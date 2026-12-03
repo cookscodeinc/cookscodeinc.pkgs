@@ -5,6 +5,8 @@
   ansible.builtin.assert:
     that:
       - kubernetes_state in ['present', 'absent', 'teardown']
+      - kubernetes_bootstrap_profile in ['online', 'preloaded']
+      - kubernetes_bootstrap_profile != 'preloaded' or kubernetes_state == 'present'
       - ansible_facts['os_family'] in ['Debian', 'RedHat']
     fail_msg: "Unsupported Kubernetes lifecycle state or operating system family."
 

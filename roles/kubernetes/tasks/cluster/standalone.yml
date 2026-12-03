@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Inspect standalone runtime service state
+  ansible.builtin.service_facts:
+
+- name: Require an active containerd service and no active Docker service
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.services.get("containerd.service", {}).get("state") == "running"
+      - ansible_facts.services.get("docker.service", {}).get("state") != "running"
+      - ansible_facts.services.get("docker.socket", {}).get("state") not in ["running", "active"]
+    fail_msg: "The standalone profile requires an externally prepared containerd runtime without active Docker."
+
+- name: Inspect unified cgroup support
+  ansible.builtin.stat:
+    path: "/sys/fs/cgroup/cgroup.controllers"
+  register: kubernetes_standalone_cgroups
+
+- name: Require unified cgroups for the standalone profile
+  ansible.builtin.assert:
+    that:
+      - kubernetes_standalone_cgroups.stat.isreg | default(false)
+    fail_msg: "The standalone runtime profile requires cgroup v2."
+
+- name: Query effective containerd runtime configuration
+  ansible.builtin.command:
+    argv:
+      - "crictl"
+      - "--runtime-endpoint=unix:///run/containerd/containerd.sock"
+      - "info"
+  become: true
+  changed_when: false
+  check_mode: false
+  no_log: true
+  register: kubernetes_standalone_cri
+
+- name: Validate effective standalone runtime configuration
+  ansible.builtin.include_tasks: standalone_validate.yml
+  vars:
+    kubernetes_standalone_info: "{{ kubernetes_standalone_cri.stdout | from_json }}"

@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+containerd_pkg_names:
+  - "containerd"
+containerd_file:
+  config: "/etc/containerd/config.toml"
+containerd_directory:
+  data: "/var/lib/containerd"
+containerd_conflicting_packages:
+  - "containerd.io"
+  - "docker.io"
+  - "docker-ce"
+  - "docker-engine"
+  - "moby-engine"
+  - "moby-containerd"
