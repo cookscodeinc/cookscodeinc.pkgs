@@ -36,6 +36,9 @@
       - kubernetes_verify_cluster | bool
       - kubernetes_kubeadm_api_version == "kubeadm.k8s.io/v1beta4"
       - kubernetes_api_advertise_address | length > 0
+      - >-
+        kubernetes_control_plane_endpoint in ["",
+        kubernetes_api_advertise_address ~ ":" ~ (kubernetes_api_bind_port | string)]
       - kubernetes_pod_subnet_effective | length > 0
     fail_msg: "The preloaded profile is limited to a standalone control plane with external CNI and no user workloads."
   when: kubernetes_bootstrap_profile == "preloaded"

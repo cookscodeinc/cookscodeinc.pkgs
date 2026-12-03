@@ -347,3 +347,18 @@ references and unpacked content, and imports only the two additional
 images without registry access. A complete combined set is unchanged;
 unexpected, incomplete or conflicting images are rejected, not repaired.
 It does not start kubelet, initialize Kubernetes or install Cilium.
+
+### Dedicated preloaded node identity
+
+The preloaded profile sets the kubelet node IP explicitly to the reviewed
+private API address, so it does not rely on default-route discovery. A
+separate control-plane endpoint, if supplied, must be that same address
+and bind port. The rendered kubeadm configuration is validated before
+starting kubelet. Bootstrap-token authentication is disabled at the API
+server; the kubeadm bootstrap-token phase is retained because it also
+configures node certificate rotation and API-to-kubelet access. Existing
+control-plane manifests must already satisfy the authentication policy;
+the role does not rewrite a running static Pod to change this setting.
+After initialization, verify the actual static Pod argument, node
+InternalIP and control-plane NoSchedule taint. This does not authorize
+untrusted workloads, provide a join path, or establish restart containment.

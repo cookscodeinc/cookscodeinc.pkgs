@@ -55,3 +55,7 @@
         kubernetes_preloaded_state.results | selectattr("stat.exists") |
         selectattr("stat.islnk") | list | length == 0
     fail_msg: "Existing partial or unsafe control-plane state requires review; no automatic reset."
+
+- name: Verify pre-existing control-plane authentication before configuration
+  ansible.builtin.include_tasks: preloaded_api_policy.yml
+  when: kubernetes_preloaded_state.results[0].stat.exists
