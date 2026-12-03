@@ -8,6 +8,12 @@
       - ansible_facts["service_mgr"] == "systemd"
       - containerd_state in ["present", "absent", "teardown"]
       - containerd_pkg_names == ["containerd"]
+      - containerd_install_profile in ["online", "preloaded"]
+      - containerd_install_profile != "preloaded" or containerd_state == "present"
+      - >-
+        containerd_sandbox_image | length == 0 or
+        (containerd_manage_kubernetes_config | bool and
+        containerd_sandbox_image is match("^[a-z0-9][a-z0-9./:_-]+:[A-Za-z0-9._-]+$"))
       - >-
         containerd_package_version | length == 0 or
         containerd_package_version is match("^[0-9][0-9A-Za-z.+:~_-]*$")
@@ -35,5 +41,6 @@
   ansible.builtin.include_tasks: "{{ containerd_lifecycle_task }}"
   vars:
     containerd_lifecycle_task: >-
-      {{ {"present": "state/install.yml", "absent": "state/uninstall.yml",
+      {{ "state/preloaded.yml" if containerd_install_profile == "preloaded" else
+         {"present": "state/install.yml", "absent": "state/uninstall.yml",
           "teardown": "state/teardown.yml"}[containerd_state] }}

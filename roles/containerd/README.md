@@ -16,6 +16,11 @@ package-triggered service startup until the approved configuration is ready.
 | `containerd_fresh_install_approved` | bool | `false` | Explicit initial installation approval on an empty node |
 | `containerd_manage_kubernetes_config` | bool | `false` | Seed the reviewed CRI configuration for Kubernetes |
 | `containerd_removal_approved` | bool | `false` | Explicit retirement approval before runtime removal |
+| `containerd_install_profile` | str | `online` | Online or preloaded configuration |
+| `containerd_preloaded_guest_uuid` | str | `""` | Exact dedicated KVM guest identity |
+| `containerd_preloaded_config_sha256` | str | `""` | Reviewed pristine package config digest |
+| `containerd_sandbox_image` | str | `""` | Explicit sandbox image tag |
+| `containerd_enable_service` | bool | `true` | Enable boot startup; must be false for preloaded |
 
 For a newly provisioned VM, use:
 
@@ -53,3 +58,18 @@ Do not use this role to migrate an active Docker or Kubernetes node.
 This is a reusable runtime prerequisite, not a cluster, sandbox, or proof
 of workload isolation. Validate the selected package version against the
 cluster release and test the complete VM runtime before admitting workloads.
+
+## Preloaded runtime
+
+The opt-in preloaded profile configures an already authenticated distribution
+package on an exact dedicated KVM guest without contacting repositories.
+It requires the exact package version, guest UUID, sandbox image tag and
+disabled service startup and explicit first configuration approval. The caller
+supplies the verified pristine package configuration digest if the package creates one. A nonmatching configuration
+or existing runtime data is rejected before first configuration; managed
+reruns require exact template identity. The caller must independently verify
+the offline package closure and network containment before invoking the role.
+
+This profile does not install packages, import images, or authorize workloads.
+Check mode cannot prove live runtime configuration. The Kubernetes role still
+validates live CRI readiness before control-plane initialization.
