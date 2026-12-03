@@ -2,4 +2,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 minor_changes:
-  - Install the reviewed offline system networking resources without adopting unrelated objects or enabling registry pulls.
+  - >-
+    Install reviewed offline system networking resources without adopting unrelated objects or enabling registry pulls.
