@@ -303,6 +303,38 @@ argument_specs:
         type: str
         default: ""
         description: "Trusted SHA-256 of the binary keyring."
+      kubernetes_offline_images_prepare_approved:
+        type: bool
+        default: false
+        description: "Explicitly approve local archive construction."
+      kubernetes_offline_images_import_approved:
+        type: bool
+        default: false
+        description: "Explicitly approve the bounded pre-bootstrap image import."
+      kubernetes_offline_images_source:
+        type: str
+        default: ""
+        description: "Controller directory containing reviewed manifest bytes and content blobs."
+      kubernetes_offline_images_workspace:
+        type: str
+        default: ""
+        description: "Private canonical controller archive output directory."
+      kubernetes_offline_images_lock_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted candidate image lock SHA256."
+      kubernetes_offline_images_receipt_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted publisher verification receipt SHA256."
+      kubernetes_offline_images_archive:
+        type: str
+        default: ""
+        description: "Controller path to the reviewed OCI archive."
+      kubernetes_offline_images_archive_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted archive SHA256."
   offline_packages:
     short_description: "Install a reviewed offline Kubernetes package closure."
     options:
@@ -381,3 +413,53 @@ argument_specs:
         type: dict
         required: true
         description: "Exact seven-package version map."
+  prepare_offline_images:
+    short_description: "Construct an OCI archive from independently verified control-plane images."
+    options:
+      kubernetes_offline_images_prepare_approved:
+        type: bool
+        default: false
+        description: "Explicitly approve local archive construction."
+      kubernetes_offline_images_source:
+        type: str
+        default: ""
+        description: "Controller directory containing reviewed manifest bytes and content blobs."
+      kubernetes_offline_images_workspace:
+        type: str
+        default: ""
+        description: "Private canonical controller archive output directory."
+      kubernetes_offline_images_lock_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted candidate image lock SHA256."
+      kubernetes_offline_images_receipt_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted publisher verification receipt SHA256."
+  offline_images:
+    short_description: "Import only the exact reviewed image archive into a dedicated pre-bootstrap runtime."
+    options:
+      kubernetes_offline_images_import_approved:
+        type: bool
+        default: false
+        description: "Explicitly approve the bounded pre-bootstrap image import."
+      kubernetes_offline_images_archive:
+        type: str
+        default: ""
+        description: "Controller path to the reviewed OCI archive."
+      kubernetes_offline_images_archive_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted archive SHA256."
+      kubernetes_offline_guest_uuid:
+        type: str
+        required: true
+        description: "Exact dedicated KVM guest UUID."
+      kubernetes_kubernetes_version:
+        type: str
+        required: true
+        description: "Exact Kubernetes release."
+      kubernetes_preloaded_image_digests:
+        type: dict
+        required: true
+        description: "Exact reviewed image tags and platform repository digests."
