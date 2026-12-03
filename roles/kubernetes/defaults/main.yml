@@ -15,6 +15,8 @@ kubernetes_kubernetes_version: "1.37.2"
 kubernetes_manage_engine: true  # Verify existing containerd CRI; runtime lifecycle stays external
 kubernetes_runtime_profile: "existing"  # existing or standalone
 kubernetes_bootstrap_profile: "online"
+kubernetes_preloaded_bootstrap_approved: false
+kubernetes_preloaded_guest_uuid: ""
 kubernetes_preloaded_package_versions: {}
 kubernetes_preloaded_image_digests: {}
 kubernetes_engine: "containerd"

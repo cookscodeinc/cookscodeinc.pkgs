@@ -165,9 +165,9 @@
       kubeadm's installed major/minor must match the requested cluster release.
       Check the installed collection and package repository selection.
 
-- name: Ensure the kubelet is enabled for the kubeadm lifecycle
+- name: Start kubelet with profile-specific automatic startup
   ansible.builtin.systemd_service:
     name: kubelet
-    enabled: true
+    enabled: "{{ kubernetes_bootstrap_profile == 'online' }}"
     state: started
   become: true
