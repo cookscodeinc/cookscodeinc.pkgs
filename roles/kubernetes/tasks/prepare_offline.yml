@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require an explicitly approved local preparation target
+  ansible.builtin.assert:
+    that:
+      - not ansible_check_mode
+      - kubernetes_offline_prepare_approved | bool
+      - ansible_play_hosts_all == ["localhost"]
+      - inventory_hostname == "localhost"
+      - ansible_connection == "local"
+      - kubernetes_offline_workspace is match("^/[A-Za-z0-9_./-]+$")
+      - kubernetes_offline_baseline is match("^/[A-Za-z0-9_./-]+$")
+      - kubernetes_offline_repository_lock is match("^/[A-Za-z0-9_./-]+$")
+      - kubernetes_offline_keyring is match("^/[A-Za-z0-9_./-]+$")
+      - kubernetes_offline_baseline_sha256 is match("^[a-f0-9]{64}$")
+      - kubernetes_offline_repository_lock_sha256 is match("^[a-f0-9]{64}$")
+      - kubernetes_offline_keyring_sha256 is match("^[a-f0-9]{64}$")
+      - kubernetes_offline_package_versions is mapping
+
+- name: Resolve and download only the independently reviewed package closure
+  ansible.builtin.command:
+    argv:
+      - "/usr/bin/python3"
+      - "-I"
+      - "-B"
+      - "{{ role_path }}/files/stage_offline.py"
+      - "{{ kubernetes_offline_workspace }}"
+      - "{{ kubernetes_offline_baseline }}"
+      - "{{ kubernetes_offline_baseline_sha256 }}"
+      - "{{ kubernetes_offline_repository_lock }}"
+      - "{{ kubernetes_offline_repository_lock_sha256 }}"
+      - "{{ kubernetes_offline_keyring }}"
+      - "{{ kubernetes_offline_keyring_sha256 }}"
+      - "{{ kubernetes_kubernetes_version }}"
+      - "{{ kubernetes_offline_package_versions | to_json }}"
+  become: false
+  register: kubernetes_offline_preparation
+  changed_when: true
+
+- name: Record the exact prepared package receipt
+  ansible.builtin.set_fact:
+    kubernetes_offline_prepared_receipt: "{{ kubernetes_offline_preparation.stdout_lines | last | from_json }}"
+
+- name: Report the prepared bundle receipt for review
+  ansible.builtin.debug:
+    msg: "{{ kubernetes_offline_prepared_receipt }}"
