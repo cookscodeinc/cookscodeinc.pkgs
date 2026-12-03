@@ -3,6 +3,7 @@
 """Protect the bounded opt-in control-plane bootstrap."""
 
 import json
+import runpy
 from pathlib import Path
 from typing import Any
 
@@ -92,3 +93,85 @@ def test_local_image_checks_do_not_pull() -> None:
     assert "repoTags" in str(tasks[-1])
     assert "repoDigests" in str(tasks[-1])
     assert tasks[-1]["no_log"] is True
+
+
+def test_preloaded_lifecycle_requires_identity_and_explicit_approval() -> None:
+    defaults = load("defaults/main.yml")
+    options = load("meta/argument_specs.yml")["argument_specs"]["main"]["options"]
+    assert defaults["kubernetes_preloaded_bootstrap_approved"] is False
+    assert options["kubernetes_preloaded_bootstrap_approved"]["default"] is False
+    assert defaults["kubernetes_preloaded_guest_uuid"] == ""
+    tasks = load("tasks/state/install.yml")
+    gate = next(
+        t
+        for t in tasks
+        if t["name"] == "Require the bounded preloaded control-plane profile"
+    )
+    assert (
+        "kubernetes_preloaded_bootstrap_approved | bool"
+        in gate["ansible.builtin.assert"]["that"]
+    )
+    identity = next(
+        t
+        for t in tasks
+        if t.get("ansible.builtin.include_tasks") == "cluster/preloaded_lifecycle.yml"
+    )
+    assert tasks.index(identity) < next(
+        i
+        for i, t in enumerate(tasks)
+        if t.get("ansible.builtin.include_tasks") == "configure/main.yml"
+    )
+    preflight = load("tasks/cluster/preflight.yml")
+    service = next(
+        t["ansible.builtin.systemd_service"]
+        for t in preflight
+        if "ansible.builtin.systemd_service" in t
+    )
+    assert service["enabled"] == "{{ kubernetes_bootstrap_profile == 'online' }}"
+    assert service["state"] == "started"
+    kubeadm = load("tasks/cluster/kubeadm.yml")
+    assert (
+        next(t for t in kubeadm if t.get("register") == "kubernetes_kubeadm_init")[
+            "no_log"
+        ]
+        is True
+    )
+    assert kubeadm[-1]["ansible.builtin.include_tasks"] == "preloaded_startup.yml"
+
+
+@pytest.mark.parametrize(
+    ("api", "pods", "services", "accepted"),
+    [
+        ("192.168.253.18", "10.240.0.0/16", "10.241.0.0/20", True),
+        ("192.168.253.19", "10.240.0.0/16", "10.241.0.0/20", False),
+        ("192.168.253.18", "10.240.0.0/16", "10.240.0.0/20", False),
+        ("192.168.253.18", "192.168.253.0/24", "10.241.0.0/20", False),
+        ("192.168.253.18", "10.240.0.0/16", "192.168.253.16/28", False),
+        ("192.168.253.18", "8.0.0.0/8", "10.241.0.0/20", False),
+        ("127.0.0.1", "10.240.0.0/16", "10.241.0.0/20", False),
+    ],
+)
+def test_private_network_plan(
+    api: str, pods: str, services: str, accepted: bool
+) -> None:
+
+    validate = runpy.run_path(str(ROLE / "files/kubernetes_bootstrap_network.py"))[
+        "validate"
+    ]
+    links = [
+        {
+            "ifname": "lo",
+            "addr_info": [{"family": "inet", "local": "127.0.0.1", "prefixlen": 8}],
+        },
+        {
+            "ifname": "enp1s0",
+            "addr_info": [
+                {"family": "inet", "local": "192.168.253.18", "prefixlen": 28}
+            ],
+        },
+    ]
+    if accepted:
+        validate(api, pods, services, links)
+    else:
+        with pytest.raises(ValueError):
+            validate(api, pods, services, links)

@@ -48,6 +48,14 @@ argument_specs:
         choices:
         - "online"
         - "preloaded"
+      kubernetes_preloaded_bootstrap_approved:
+        type: bool
+        default: false
+        description: "Approve isolated preloaded control-plane initialization after containment review."
+      kubernetes_preloaded_guest_uuid:
+        type: str
+        default: ""
+        description: "Exact dedicated KVM guest UUID for preloaded bootstrap."
       kubernetes_preloaded_package_versions:
         type: dict
         default: {}

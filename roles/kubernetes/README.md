@@ -77,6 +77,8 @@ roles/kubernetes/
 | `kubernetes_manage_engine` | `true` | Verify containerd runtime rather than install it |
 | `kubernetes_runtime_profile` | `existing` | Opt in to strict standalone runtime preflight |
 | `kubernetes_bootstrap_profile` | `online` | Online or preloaded control-plane bootstrap |
+| `kubernetes_preloaded_bootstrap_approved` | `false` | Explicit approval after containment review |
+| `kubernetes_preloaded_guest_uuid` | `""` | Exact isolated KVM guest UUID |
 | `kubernetes_preloaded_package_versions` | `{}` | Reviewed installed package versions |
 | `kubernetes_preloaded_image_digests` | `{}` | Reviewed exact image references and repository digests |
 | `kubernetes_offline_install_approved` | `false` | Explicit installation approval |
@@ -195,6 +197,8 @@ image digests, node identity and network isolation before invocation.
 ```yaml
 kubernetes_bootstrap_profile: "preloaded"
 kubernetes_runtime_profile: "standalone"
+kubernetes_preloaded_bootstrap_approved: true
+# Supply kubernetes_preloaded_guest_uuid from the reviewed inventory.
 kubernetes_cni_provider: "external"
 kubernetes_manage_plugins: false
 kubernetes_manage_user_kubeconfig: false
@@ -282,3 +286,14 @@ complete and unpacked using overlayfs. The caller must independently
 verify network containment and pinned SSH identity. Run this entry point
 before cluster initialization; it does not initialize Kubernetes or authorize
 workloads. Import is not a substitute for build provenance review.
+
+
+Preloaded bootstrap also requires explicit approval and an exact KVM guest
+UUID. It refuses an enabled containerd or kubelet boot service, verifies
+the requested node API address and disjoint node, Pod, and service networks,
+and refuses incomplete control-plane state before configuration changes.
+Kubelet starts for the current session only; automatic startup remains
+disabled and is checked after initialization. The external lifecycle
+controller must independently establish fail-closed host containment.
+Kubeadm initialization output is suppressed because it can contain
+bootstrap credentials.

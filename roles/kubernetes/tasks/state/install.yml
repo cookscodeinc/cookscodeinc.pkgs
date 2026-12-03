@@ -23,6 +23,8 @@
   ansible.builtin.assert:
     that:
       - not ansible_check_mode
+      - kubernetes_preloaded_bootstrap_approved | bool
+      - kubernetes_preloaded_guest_uuid is match("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
       - ansible_facts["os_family"] == "Debian"
       - kubernetes_runtime_profile == "standalone"
       - kubernetes_manage_cluster | bool
@@ -36,6 +38,10 @@
       - kubernetes_api_advertise_address | length > 0
       - kubernetes_pod_subnet_effective | length > 0
     fail_msg: "The preloaded profile is limited to a standalone control plane with external CNI and no user workloads."
+  when: kubernetes_bootstrap_profile == "preloaded"
+
+- name: Verify dedicated guest identity and startup safety
+  ansible.builtin.include_tasks: cluster/preloaded_lifecycle.yml
   when: kubernetes_bootstrap_profile == "preloaded"
 
 - name: Install Helm for online Debian control-plane plugin management
