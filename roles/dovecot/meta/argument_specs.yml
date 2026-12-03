@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Manage dovecot."
+    author: "Jared W. Cook"
+    options:
+      dovecot_state:
+        type: "str"
+        default: "present"
+        description: "Lifecycle state."
+        choices: ["present", "absent", "teardown"]
+      dovecot_listen:
+        type: "str"
+        default: "127.0.0.1"
+        description: "IMAPS listener address; loopback or explicit private IPv4 address."
+      dovecot_tls_cert:
+        type: "str"
+        default: ""
+        description: "Absolute path to an existing PEM certificate."
+      dovecot_tls_key:
+        type: "str"
+        default: ""
+        description: "Absolute path to an existing private PEM key."
+      dovecot_mailboxes:
+        type: "dict"
+        default: {}
+        description: "Mailbox address to SHA512-CRYPT password hash mapping; use Vault."

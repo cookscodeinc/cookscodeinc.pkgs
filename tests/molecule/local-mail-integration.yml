@@ -1,0 +1,96 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard local mail integration targets
+  ansible.builtin.import_playbook: "runtime-guard.yml"
+
+- name: Exercise private SMTP and IMAPS on disposable targets
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+  vars:
+    mail_fixture_address: "mailbox@example.invalid"
+    mail_fixture_alias: "alias@example.invalid"
+    mail_fixture_dir: "/etc/local-mail-fixture"
+    mail_fixture_password: "disposable-fixture-only"
+  tasks:
+    - name: Require explicit mail fixture permission
+      ansible.builtin.assert:
+        that:
+          - molecule_mail_fixture | default(false) | bool
+
+    - name: Create private fixture certificate directory
+      ansible.builtin.file:
+        path: "{{ mail_fixture_dir }}"
+        state: "directory"
+        owner: "root"
+        group: "root"
+        mode: "0700"
+
+    - name: Generate disposable TLS certificate
+      ansible.builtin.command:
+        argv:
+          - "openssl"
+          - "req"
+          - "-x509"
+          - "-newkey"
+          - "rsa:2048"
+          - "-nodes"
+          - "-days"
+          - "2"
+          - "-subj"
+          - "/CN=localhost"
+          - "-addext"
+          - "subjectAltName=DNS:localhost"
+          - "-keyout"
+          - "{{ mail_fixture_dir }}/key.pem"
+          - "-out"
+          - "{{ mail_fixture_dir }}/cert.pem"
+        creates: "{{ mail_fixture_dir }}/cert.pem"
+      no_log: true
+
+    - name: Secure fixture TLS key
+      ansible.builtin.file:
+        path: "{{ mail_fixture_dir }}/key.pem"
+        owner: "root"
+        group: "root"
+        mode: "0600"
+
+    - name: Generate deterministic test password hash
+      ansible.builtin.command:
+        argv: ["openssl", "passwd", "-6", "-salt", "mailfixture", "-stdin"]
+        stdin: "{{ mail_fixture_password }}"
+      register: mail_fixture_hash
+      changed_when: false
+      no_log: true
+
+    - name: Deploy SMTP role
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.postfix"
+      vars:
+        postfix_mailboxes: ["{{ mail_fixture_address }}"]
+        postfix_aliases:
+          "alias@example.invalid": "{{ mail_fixture_address }}"
+
+    - name: Deploy mailbox access role
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.dovecot"
+      vars:
+        dovecot_tls_cert: "{{ mail_fixture_dir }}/cert.pem"
+        dovecot_tls_key: "{{ mail_fixture_dir }}/key.pem"
+        dovecot_mailboxes:
+          "mailbox@example.invalid": "{SHA512-CRYPT}{{ mail_fixture_hash.stdout }}"
+
+    - name: Exercise SMTP delivery and encrypted mailbox access
+      ansible.builtin.script:
+        cmd: >-
+          local_mail_probe.py
+          {{ mail_fixture_dir }}/cert.pem
+          {{ mail_fixture_address }}
+          {{ mail_fixture_alias }}
+        executable: "python3"
+      environment:
+        MAIL_FIXTURE_PASSWORD: "{{ mail_fixture_password }}"
+      changed_when: false
+      no_log: true
