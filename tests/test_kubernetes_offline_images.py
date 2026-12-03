@@ -194,3 +194,115 @@ def test_role_entry_points_are_bounded() -> None:
     assert "kubernetes_offline_guest_uuid" in str(tasks[0])
     assert "kubernetes_offline_images_archive_sha256" in str(tasks[0])
     assert "rescue" in tasks[-1]
+
+
+def cilium_fixture(tmp_path: Path) -> tuple[Path, dict[str, str]]:
+    cilium = runpy.run_path(str(ROLE / "files/kubernetes_cilium_prepare.py"))
+    entries = []
+    blobs = {}
+    refs = {}
+    for repo in sorted(cilium["REPOS"]):
+        config = raw({"architecture": "amd64", "os": "linux", "repo": repo})
+        layer = repo.encode()
+        manifest = raw(
+            {
+                "schemaVersion": 2,
+                "mediaType": MEDIA,
+                "config": descriptor(
+                    config, "application/vnd.oci.image.config.v1+json"
+                ),
+                "layers": [
+                    descriptor(layer, "application/vnd.oci.image.layer.v1.tar+gzip")
+                ],
+            }
+        )
+        for data in (config, layer, manifest):
+            path = tmp_path / sha(data)
+            path.write_bytes(data)
+            blobs["blobs/sha256/" + sha(data)] = path
+        tag, locked = repo + ":v1.20.5", repo + "@sha256:" + sha(manifest)
+        refs[tag] = locked
+        for ref in (tag, locked):
+            entries.append(
+                {
+                    **descriptor(manifest, MEDIA),
+                    "platform": {"os": "linux", "architecture": "amd64"},
+                    "annotations": {HELPER["IMAGE_NAME"]: ref, HELPER["REF_NAME"]: ref},
+                }
+            )
+    archive = tmp_path / "cilium.tar"
+    cilium["archive_file"](archive, entries, blobs)
+    return archive, refs
+
+
+@pytest.mark.parametrize(
+    "mode", ["fresh", "repeat", "partial", "drift", "missing-baseline", "bad-archive"]
+)
+def test_cilium_extension_preserves_control_plane(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    baseline = HELPER["prepare"](*source_fixture(tmp_path))
+    baseline_path = Path(baseline["archive"])
+    original = HELPER["verify_archive"](baseline_path, baseline["image_digests"])
+    archive, refs = cilium_fixture(tmp_path)
+    checksum = HELPER["sha_file"](archive)
+    extra = HELPER["verify_archive"](archive, refs, cilium=True)
+    state = dict(original)
+    if mode == "repeat":
+        state.update(extra)
+    elif mode == "partial":
+        key = next(iter(refs))
+        state[key] = extra[key]
+    elif mode == "drift":
+        state[next(iter(original))] = "sha256:" + "0" * 64
+    elif mode == "missing-baseline":
+        state.clear()
+    elif mode == "bad-archive":
+        checksum = "0" * 64
+    all_images = {**baseline["image_digests"], **refs}
+    calls: list[tuple[str, ...]] = []
+
+    def run(*argv: str, timeout: int = 60) -> str:
+        if "import" in argv:
+            calls.append(argv)
+            assert argv[-1] == str(archive) and "--local" in argv
+            assert state == original
+            state.update(extra)
+            return ""
+        if "check" in argv:
+            return "\n".join(state)
+        if "inspecti" in argv:
+            ref = argv[-1]
+            return json.dumps(
+                {"status": {"repoTags": [ref], "repoDigests": [all_images[ref]]}}
+            )
+        raise AssertionError(argv)
+
+    scope = HELPER["import_cilium"].__globals__
+    monkeypatch.setitem(scope, "run", run)
+    monkeypatch.setitem(scope, "runtime_refs", lambda: dict(state))
+    monkeypatch.setitem(scope, "verify_guest_identity", lambda *_: None)
+    args = (
+        (archive, checksum, refs),
+        (baseline_path, baseline["archive_sha256"], baseline["image_digests"]),
+        "fixture",
+        "1.36.7",
+    )
+    if mode in ("fresh", "repeat"):
+        assert HELPER["import_cilium"](*args) is (mode == "fresh")
+        assert HELPER["import_cilium"](*args) is False
+        assert state == {**original, **extra}
+    else:
+        with pytest.raises(REJECTED):
+            HELPER["import_cilium"](*args)
+    assert len(calls) == int(mode == "fresh")
+
+
+def test_cilium_import_has_independent_approval_and_baseline() -> None:
+    tasks = yaml.safe_load((ROLE / "tasks/offline_cilium_images.yml").read_text())
+    assert (
+        "kubernetes_offline_cilium_import_approved | bool"
+        in tasks[0]["ansible.builtin.assert"]["that"]
+    )
+    assert "kubernetes_offline_images_archive_sha256" in str(tasks)
+    assert "import-cilium" in str(tasks)
