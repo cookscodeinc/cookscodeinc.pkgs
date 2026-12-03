@@ -123,3 +123,7 @@ kubernetes_offline_images_archive_sha256: ""
 # Reviewed offline Cilium preparation, controller only.
 kubernetes_offline_cilium_prepare_approved: false
 kubernetes_offline_cilium_contract: {}
+kubernetes_offline_cilium_import_approved: false
+kubernetes_offline_cilium_archive: ""
+kubernetes_offline_cilium_archive_sha256: ""
+kubernetes_offline_cilium_image_digests: {}
