@@ -251,3 +251,66 @@ argument_specs:
         type: bool
         default: false
         description: Configure kubernetes reset cluster on teardown.
+      kubernetes_offline_install_approved:
+        type: bool
+        default: false
+        description: "Explicit approval to install an authenticated offline package closure."
+      kubernetes_offline_bundle_dir:
+        type: str
+        default: ""
+        description: "Controller directory containing the independently reviewed bundle."
+      kubernetes_offline_baseline:
+        type: str
+        default: ""
+        description: "Controller file containing the independently authenticated package baseline."
+      kubernetes_offline_manifest_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted manifest digest."
+      kubernetes_offline_baseline_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted baseline digest."
+      kubernetes_offline_guest_uuid:
+        type: str
+        default: ""
+        description: "Exact dedicated KVM guest UUID."
+      kubernetes_offline_package_versions:
+        type: dict
+        default: {}
+        description: "Exact versions for the seven supported Kubernetes and runtime packages."
+  offline_packages:
+    short_description: "Install a reviewed offline Kubernetes package closure."
+    options:
+      kubernetes_kubernetes_version:
+        type: str
+        default: "1.37.2"
+        description: "Exact Kubernetes release."
+      kubernetes_offline_install_approved:
+        type: bool
+        default: false
+        description: "Explicit approval to install the authenticated closure."
+      kubernetes_offline_bundle_dir:
+        type: str
+        required: true
+        description: "Controller directory of reviewed package archives."
+      kubernetes_offline_baseline:
+        type: str
+        required: true
+        description: "Controller file containing the authenticated package baseline."
+      kubernetes_offline_manifest_sha256:
+        type: str
+        required: true
+        description: "Independently trusted manifest digest."
+      kubernetes_offline_baseline_sha256:
+        type: str
+        required: true
+        description: "Independently trusted baseline digest."
+      kubernetes_offline_guest_uuid:
+        type: str
+        required: true
+        description: "Exact dedicated KVM guest UUID."
+      kubernetes_offline_package_versions:
+        type: dict
+        required: true
+        description: "Exact versions for the seven supported Kubernetes and runtime packages."

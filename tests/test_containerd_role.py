@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Check the guarded standalone runtime configuration and lifecycle."""
 
+import json
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -86,3 +87,73 @@ def test_retirement_preserves_storage() -> None:
         tasks("tasks/state/teardown.yml")[0]["ansible.builtin.include_tasks"]
         == "uninstall.yml"
     )
+
+
+@pytest.mark.parametrize(
+    ("major", "plugin", "field"),
+    [
+        ("1", "io.containerd.grpc.v1.cri", "sandbox_image"),
+        ("2", "io.containerd.cri.v1.images", "pinned_images"),
+    ],
+)
+def test_explicit_sandbox_image(major: str, plugin: str, field: str) -> None:
+
+    env = Environment(trim_blocks=True, keep_trailing_newline=True)
+    env.filters["to_json"] = json.dumps
+    template = env.from_string((ROLE / "templates/config.toml.j2").read_text())
+    image = "registry.k8s.io/pause:3.10.2"
+    config = tomllib.loads(
+        template.render(containerd_config_major=major, containerd_sandbox_image=image)
+    )
+    value = config["plugins"][plugin][field]
+    assert (value if major == "1" else value["sandbox"]) == image
+
+
+def test_preloaded_profile_is_bounded() -> None:
+    defaults = tasks("defaults/main.yml")
+    options = tasks("meta/argument_specs.yml")["argument_specs"]["main"]["options"]
+    for key in (
+        "containerd_install_profile",
+        "containerd_preloaded_guest_uuid",
+        "containerd_preloaded_config_sha256",
+        "containerd_sandbox_image",
+        "containerd_enable_service",
+    ):
+        assert defaults[key] == options[key]["default"]
+    preloaded = tasks("tasks/state/preloaded.yml")
+    assert not any("ansible.builtin.apt" in task for task in preloaded)
+    assert "containerd_preloaded_guest_uuid" in str(preloaded[0])
+    assert "containerd_package_version" in str(preloaded[0])
+    assert "containerd_fresh_install_approved" in str(preloaded)
+    assert "containerd_original_data.stat.exists" in str(preloaded)
+    assert "containerd_preloaded_config_sha256" in str(preloaded)
+    start = next(t for t in preloaded if "ansible.builtin.systemd_service" in t)
+    assert start["ansible.builtin.systemd_service"]["enabled"] is False
+    assert "RuntimeReady" in str(preloaded[-1])
+    assert "state/preloaded.yml" in str(tasks("tasks/main.yml"))
+
+
+def test_preloaded_template_matches_validated_pilot() -> None:
+    env = Environment(trim_blocks=True, keep_trailing_newline=True)
+    env.filters["to_json"] = json.dumps
+    template = env.from_string((ROLE / "templates/config.toml.j2").read_text())
+    rendered = template.render(
+        containerd_config_major="2",
+        containerd_install_profile="preloaded",
+        containerd_sandbox_image="registry.k8s.io/pause:3.10.2",
+    )
+    assert rendered == """# Managed standalone Kubernetes runtime configuration.
+version = 3
+
+[plugins."io.containerd.cri.v1.runtime".containerd]
+  default_runtime_name = "runc"
+
+[plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runc]
+  runtime_type = "io.containerd.runc.v2"
+
+[plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runc.options]
+  SystemdCgroup = true
+
+[plugins."io.containerd.cri.v1.images".pinned_images]
+  sandbox = "registry.k8s.io/pause:3.10.2"
+"""
