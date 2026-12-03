@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Managed by cookscodeinc.pkgs.postfix
+compatibility_level = 3.6
+myhostname = {{ postfix_hostname }}
+mydomain = {{ postfix_domain }}
+myorigin = $mydomain
+inet_interfaces = {{ postfix_listen }}
+inet_protocols = ipv4
+mydestination =
+mynetworks = 127.0.0.0/8
+smtpd_relay_restrictions = reject_unauth_destination
+smtpd_recipient_restrictions = reject_unlisted_recipient
+smtpd_helo_required = yes
+smtpd_reject_unlisted_recipient = yes
+disable_vrfy_command = yes
+virtual_mailbox_domains = {{ postfix_domain }}
+virtual_mailbox_maps = proxy:texthash:/etc/postfix/cookscodeinc-mailboxes
+virtual_alias_maps = proxy:texthash:/etc/postfix/cookscodeinc-aliases
+virtual_transport = lmtp:unix:private/dovecot-lmtp
+default_transport = error:External delivery disabled
+relay_transport = error:External delivery disabled

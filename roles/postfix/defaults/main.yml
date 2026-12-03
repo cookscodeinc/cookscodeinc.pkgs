@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+postfix_state: "present"
+postfix_hostname: "mail.example.invalid"
+postfix_domain: "example.invalid"
+postfix_listen: "loopback-only"
+postfix_mailboxes: []
+postfix_aliases: {}
