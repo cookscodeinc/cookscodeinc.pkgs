@@ -67,29 +67,44 @@ def test_kubeadm_image_pull_policy(profile: str) -> None:
         kubernetes_node_name_effective="agent-kube",
         kubernetes_cri_socket_effective="unix:///run/containerd/containerd.sock",
         kubernetes_pod_subnet_effective="10.244.0.0/16",
+        kubernetes_api_advertise_address="192.168.253.18",
     )
     rendered = env.from_string(
         (ROLE / "templates/kubeadm-init-config.yaml.j2").read_text()
     ).render(**values)
-    init = next(iter(yaml.safe_load_all(rendered)))
+    init, cluster, _ = list(yaml.safe_load_all(rendered))
     if profile == "online":
         assert "imagePullPolicy" not in init["nodeRegistration"]
+        assert "kubeletExtraArgs" not in init["nodeRegistration"]
+        assert "apiServer" not in cluster
     else:
         assert init["nodeRegistration"]["imagePullPolicy"] == "Never"
+        assert init["nodeRegistration"]["kubeletExtraArgs"] == [
+            {"name": "node-ip", "value": "192.168.253.18"}
+        ]
+        assert cluster["apiServer"]["extraArgs"] == [
+            {"name": "enable-bootstrap-token-auth", "value": "false"}
+        ]
+        assert "skipPhases" not in init
 
 
 def test_local_image_checks_do_not_pull() -> None:
     tasks = load("tasks/cluster/preloaded_images.yml")
     commands = [t for t in tasks if "ansible.builtin.command" in t]
-    assert len(commands) == 2
-    assert commands[0]["ansible.builtin.command"]["argv"][:4] == [
+    assert len(commands) == 3
+    assert commands[0]["ansible.builtin.command"]["argv"][:3] == [
+        "kubeadm",
+        "config",
+        "validate",
+    ]
+    assert commands[1]["ansible.builtin.command"]["argv"][:4] == [
         "kubeadm",
         "config",
         "images",
         "list",
     ]
-    assert "inspecti" in commands[1]["ansible.builtin.command"]["argv"]
-    assert commands[1]["no_log"] is True
+    assert "inspecti" in commands[2]["ansible.builtin.command"]["argv"]
+    assert commands[2]["no_log"] is True
     assert "repoTags" in str(tasks[-1])
     assert "repoDigests" in str(tasks[-1])
     assert tasks[-1]["no_log"] is True
@@ -175,3 +190,21 @@ def test_private_network_plan(
     else:
         with pytest.raises(ValueError):
             validate(api, pods, services, links)
+
+
+def test_preloaded_authentication_checks_precede_configuration_and_follow_init() -> (
+    None
+):
+    lifecycle = load("tasks/cluster/preloaded_lifecycle.yml")
+    assert lifecycle[-1]["ansible.builtin.include_tasks"] == "preloaded_api_policy.yml"
+    assert lifecycle[-1]["when"] == "kubernetes_preloaded_state.results[0].stat.exists"
+    kubeadm = load("tasks/cluster/kubeadm.yml")
+    assert any(
+        t.get("ansible.builtin.include_tasks") == "preloaded_api_policy.yml"
+        for t in kubeadm
+    )
+    assert "InternalIP" in str(kubeadm)
+    assert "NoSchedule" in str(kubeadm)
+    policy = load("tasks/cluster/preloaded_api_policy.yml")
+    assert policy[0]["no_log"] is True and policy[1]["no_log"] is True
+    assert "--enable-bootstrap-token-auth=false" in str(policy[1])
