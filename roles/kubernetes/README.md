@@ -97,6 +97,10 @@ roles/kubernetes/
 | `kubernetes_offline_images_prepare_approved` | `false` | Approve local image archive construction |
 | `kubernetes_offline_cilium_prepare_approved` | `false` | Approve controller-only offline Cilium preparation |
 | `kubernetes_offline_cilium_contract` | `{}` | Independently reviewed offline Cilium artifact locks |
+| `kubernetes_offline_cilium_import_approved` | `false` | Approve exact pre-bootstrap Cilium import |
+| `kubernetes_offline_cilium_archive` | `""` | Reviewed Cilium OCI archive |
+| `kubernetes_offline_cilium_archive_sha256` | `""` | Independent Cilium archive digest |
+| `kubernetes_offline_cilium_image_digests` | `{}` | Exact two Cilium image tags and platform digests |
 | `kubernetes_offline_images_import_approved` | `false` | Approve dedicated pre-bootstrap image import |
 | `kubernetes_offline_images_source` | `""` | Reviewed manifest and blob directory |
 | `kubernetes_offline_images_workspace` | `""` | Private archive output workspace |
@@ -331,3 +335,15 @@ closure, constructs a deterministic OCI archive, and returns the artifact
 identities through `kubernetes_offline_cilium_prepared_receipt`. Repeat
 preparation of identical content is unchanged. It does not access a
 Kubernetes API, install packages, pull images or mutate the guest.
+
+Use `tasks_from: offline_cilium_images` only after the original control-plane
+image import has passed, before kubelet starts. Supply the independent
+control-plane archive and digest, seven-image map, Cilium archive and digest,
+two-image map, exact guest UUID and Kubernetes release. The explicit
+Cilium import approval defaults to false. The entry point checks the full
+content closure of both archives, checks disk staging capacity in /var/tmp,
+requires the original exact runtime
+references and unpacked content, and imports only the two additional
+images without registry access. A complete combined set is unchanged;
+unexpected, incomplete or conflicting images are rejected, not repaired.
+It does not start kubelet, initialize Kubernetes or install Cilium.
