@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Uninstall mail service
+  ansible.builtin.include_tasks: "uninstall.yml"
+
+- name: Remove role-managed configuration files
+  ansible.builtin.file:
+    path: "{{ dovecot_managed_file }}"
+    state: "absent"
+  become: true
+  loop:
+    - "/etc/dovecot/dovecot.conf"
+    - "/etc/dovecot/cookscodeinc-users"
+
+  loop_control:
+    loop_var: dovecot_managed_file
+    label: "{{ dovecot_managed_file }}"
+  when: dovecot_existing_config.stat.exists
