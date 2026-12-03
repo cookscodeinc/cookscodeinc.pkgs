@@ -90,3 +90,12 @@ kubernetes_crictl_debug: false
 # Teardown Safety
 # -------------------------------------------------------------------------
 kubernetes_reset_cluster_on_teardown: false
+
+# Authenticated offline package entry point (tasks_from: offline_packages)
+kubernetes_offline_install_approved: false
+kubernetes_offline_bundle_dir: ""
+kubernetes_offline_baseline: ""
+kubernetes_offline_manifest_sha256: ""
+kubernetes_offline_baseline_sha256: ""
+kubernetes_offline_guest_uuid: ""
+kubernetes_offline_package_versions: {}

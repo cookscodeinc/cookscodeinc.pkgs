@@ -1,0 +1,149 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require a reviewed offline package installation contract
+  ansible.builtin.assert:
+    that:
+      - not ansible_check_mode
+      - kubernetes_offline_install_approved | bool
+      - ansible_facts.distribution == "Ubuntu"
+      - ansible_facts.distribution_version == "22.04"
+      - ansible_facts.architecture == "x86_64"
+      - kubernetes_offline_bundle_dir is match("^/[A-Za-z0-9_./-]+$")
+      - kubernetes_offline_baseline is match("^/[A-Za-z0-9_./-]+$")
+      - kubernetes_offline_manifest_sha256 is match("^[a-f0-9]{64}$")
+      - kubernetes_offline_baseline_sha256 is match("^[a-f0-9]{64}$")
+      - kubernetes_offline_guest_uuid is match("^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$")
+      - kubernetes_offline_package_versions is mapping
+      - >-
+        kubernetes_offline_package_versions.keys() | list | sort ==
+        ["containerd", "cri-tools", "kubeadm", "kubectl", "kubelet", "kubernetes-cni", "runc"]
+
+- name: Verify exact guest identity before transferring package bytes
+  ansible.builtin.command:
+    argv: ["/usr/bin/cat", "/sys/class/dmi/id/product_uuid"]
+  become: true
+  register: kubernetes_offline_identity
+  changed_when: false
+
+- name: Require the reviewed guest UUID
+  ansible.builtin.assert:
+    that:
+      - kubernetes_offline_identity.stdout | trim | lower == kubernetes_offline_guest_uuid
+
+- name: Read controller manifest metadata
+  ansible.builtin.stat:
+    path: "{{ kubernetes_offline_bundle_dir }}/bundle-manifest.json"
+    follow: false
+    checksum_algorithm: "sha256"
+  delegate_to: localhost
+  become: false
+  register: kubernetes_offline_manifest_info
+
+- name: Require the independently trusted manifest before interpreting it
+  ansible.builtin.assert:
+    that:
+      - kubernetes_offline_manifest_info.stat.isreg | default(false)
+      - kubernetes_offline_manifest_info.stat.checksum == kubernetes_offline_manifest_sha256
+
+- name: Read the exact reviewed package manifest
+  ansible.builtin.set_fact:
+    kubernetes_offline_manifest: >-
+      {{ lookup("ansible.builtin.file", kubernetes_offline_bundle_dir + "/bundle-manifest.json") | from_json }}
+
+- name: Validate the bounded archive list
+  ansible.builtin.assert:
+    that:
+      - kubernetes_offline_manifest.archives | length == 7
+      - >-
+        kubernetes_offline_manifest.archives | map(attribute="filename") | unique | list | length == 7
+
+- name: Validate each archive filename before transfer
+  ansible.builtin.assert:
+    that:
+      - kubernetes_offline_archive.filename is match("^[A-Za-z0-9][A-Za-z0-9._+%~:-]*[.]deb$")
+  loop: "{{ kubernetes_offline_manifest.archives }}"
+  loop_control:
+    loop_var: "kubernetes_offline_archive"
+    label: "{{ kubernetes_offline_archive.filename }}"
+
+- name: Stage and install the authenticated package closure
+  become: true
+  block:
+    - name: Reserve private guest staging
+      ansible.builtin.tempfile:
+        state: "directory"
+        prefix: "kubernetes-offline-"
+      register: kubernetes_offline_stage
+      changed_when: false
+
+    - name: Create the private archive directory
+      ansible.builtin.file:
+        path: "{{ kubernetes_offline_stage.path }}/archives"
+        state: "directory"
+        owner: "root"
+        group: "root"
+        mode: "0700"
+      changed_when: false
+
+    - name: Transfer the reviewed manifest and baseline
+      ansible.builtin.copy:
+        src: "{{ kubernetes_offline_file.src }}"
+        dest: "{{ kubernetes_offline_stage.path }}/{{ kubernetes_offline_file.dest }}"
+        owner: "root"
+        group: "root"
+        mode: "0600"
+      loop:
+        - src: "{{ kubernetes_offline_bundle_dir }}/bundle-manifest.json"
+          dest: "bundle-manifest.json"
+        - src: "{{ kubernetes_offline_baseline }}"
+          dest: "baseline"
+      loop_control:
+        loop_var: "kubernetes_offline_file"
+        label: "{{ kubernetes_offline_file.dest }}"
+      changed_when: false
+
+    - name: Transfer only the reviewed package archives
+      ansible.builtin.copy:
+        src: "{{ kubernetes_offline_bundle_dir }}/cache/archives/{{ kubernetes_offline_archive.filename }}"
+        dest: "{{ kubernetes_offline_stage.path }}/archives/{{ kubernetes_offline_archive.filename }}"
+        owner: "root"
+        group: "root"
+        mode: "0600"
+      loop: "{{ kubernetes_offline_manifest.archives }}"
+      loop_control:
+        loop_var: "kubernetes_offline_archive"
+        label: "{{ kubernetes_offline_archive.filename }}"
+      changed_when: false
+
+    - name: Validate and install the exact authenticated package closure
+      ansible.builtin.script:
+        cmd: >-
+          install_offline.py
+          {{ kubernetes_offline_stage.path | quote }}
+          {{ kubernetes_offline_manifest_sha256 | quote }}
+          {{ kubernetes_offline_baseline_sha256 | quote }}
+          {{ kubernetes_offline_guest_uuid | quote }}
+          {{ kubernetes_kubernetes_version | quote }}
+          {{ kubernetes_offline_package_versions | to_json | quote }}
+        executable: "/usr/bin/python3"
+      register: kubernetes_offline_result
+      changed_when: "'INSTALLED: ' in kubernetes_offline_result.stdout"
+
+    - name: Report authenticated installation result
+      ansible.builtin.debug:
+        msg: "{{ kubernetes_offline_result.stdout_lines }}"
+
+    - name: Remove only successfully consumed private staging
+      ansible.builtin.file:
+        path: "{{ kubernetes_offline_stage.path }}"
+        state: "absent"
+      changed_when: false
+
+  rescue:
+    - name: Stop after an offline installation failure
+      ansible.builtin.fail:
+        msg: >-
+          Offline package installation failed. Preserve the guest staging directory
+          {{ kubernetes_offline_stage.path | default("not created") }} for investigation.
+          Do not automatically retry a partial package transaction.

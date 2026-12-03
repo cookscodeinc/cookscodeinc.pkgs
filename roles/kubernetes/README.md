@@ -79,6 +79,13 @@ roles/kubernetes/
 | `kubernetes_bootstrap_profile` | `online` | Online or preloaded control-plane bootstrap |
 | `kubernetes_preloaded_package_versions` | `{}` | Reviewed installed package versions |
 | `kubernetes_preloaded_image_digests` | `{}` | Reviewed exact image references and repository digests |
+| `kubernetes_offline_install_approved` | `false` | Explicit installation approval |
+| `kubernetes_offline_bundle_dir` | `""` | Reviewed controller bundle directory |
+| `kubernetes_offline_baseline` | `""` | Authenticated controller package baseline |
+| `kubernetes_offline_manifest_sha256` | `""` | Trusted manifest digest |
+| `kubernetes_offline_baseline_sha256` | `""` | Trusted baseline digest |
+| `kubernetes_offline_guest_uuid` | `""` | Exact KVM guest UUID |
+| `kubernetes_offline_package_versions` | `{}` | Exact seven-package version map |
 | `kubernetes_cni_provider` | `calico` | `calico`, `cilium`, `external` |
 | `kubernetes_manage_plugins` | `true` | Enable Helm-managed CNI install |
 | `kubernetes_calico_chart_version` | `v3.33.0` | Pin Calico chart + CRD versions |
@@ -195,3 +202,20 @@ The kubelet and other system components may still attempt network requests.
 A successful control-plane bootstrap is not node readiness, CNI acceptance,
 or permission to run agents. Check mode cannot prove the rendered image
 configuration; run the preloaded profile only after staging and review.
+
+## Offline package installation entry point
+
+Use `tasks_from: offline_packages` to transfer and install an independently
+authenticated controller bundle on a dedicated Ubuntu 22.04 KVM guest before
+calling the preloaded containerd and Kubernetes profiles. This entry point
+does not contact repositories, initialize a cluster or start the runtime.
+It accepts the bounded seven-package closure (containerd, runc, kubeadm,
+kubelet, kubectl, cri-tools and kubernetes-cni), independently locked by
+manifest and baseline digests and exact versions. The isolated APT simulation
+must match the entire closure; upgrades and removals are rejected. Existing
+exact installed package state is an unchanged result. A partial installation
+fails closed and retains staging for investigation.
+
+Controller-side signed package staging and image provenance validation remain
+independent prerequisites. The caller must verify guest isolation and pinned
+SSH identity before invoking the entry point.

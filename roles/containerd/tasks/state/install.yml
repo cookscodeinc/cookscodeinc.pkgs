@@ -120,7 +120,7 @@
 - name: Enable and start the standalone runtime after configuration
   ansible.builtin.systemd_service:
     name: "containerd"
-    enabled: true
+    enabled: "{{ containerd_enable_service | bool }}"
     state: "started"
   become: true
   when:
