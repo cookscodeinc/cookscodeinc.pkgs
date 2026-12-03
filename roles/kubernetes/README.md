@@ -241,3 +241,8 @@ anything. The resulting manifest receipt is exposed as
 `kubernetes_offline_prepared_receipt`. Review and retain this receipt;
 subsequent deployment runs should reuse the accepted bundle rather than
 resolve current repository metadata again.
+
+
+The offline entry points have no implicit Helm or repository role dependency.
+Helm installation is confined to the online Debian control-plane path when
+plugin management is enabled.
