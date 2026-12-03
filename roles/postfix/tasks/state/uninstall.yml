@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Gather service facts
+  ansible.builtin.service_facts:
+  become: true
+
+- name: Stop and disable managed service
+  ansible.builtin.service:
+    name: "{{ postfix_service }}"
+    state: "stopped"
+    enabled: false
+  become: true
+  when: (postfix_service ~ '.service') in ansible_facts.services
+
+- name: Remove packages without purging configuration
+  ansible.builtin.apt:
+    name: "{{ postfix_packages }}"
+    state: "absent"
+    purge: false
+    autoremove: false
+  become: true

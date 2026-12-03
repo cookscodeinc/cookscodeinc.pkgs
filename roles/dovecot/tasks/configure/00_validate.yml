@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Validate mailbox and TLS settings
+  ansible.builtin.assert:
+    that:
+      - >-
+        dovecot_listen == '127.0.0.1' or
+        dovecot_listen is match('^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)[0-9.]+$')
+      - dovecot_tls_cert is match('^/[a-zA-Z0-9_./-]+$')
+      - dovecot_tls_key is match('^/[a-zA-Z0-9_./-]+$')
+      - dovecot_mailboxes | length > 0
+
+- name: Validate mailbox address and password hash format
+  ansible.builtin.assert:
+    that:
+      - dovecot_mailbox.key is match('^[a-z0-9][a-z0-9._+-]*@[a-z0-9][a-z0-9.-]+[a-z0-9]$')
+      - dovecot_mailbox.value is string
+      - dovecot_mailbox.value is match('^\{SHA512-CRYPT\}\$6\$[a-zA-Z0-9./=$]+$')
+  loop: "{{ dovecot_mailboxes | dict2items }}"
+  loop_control:
+    loop_var: dovecot_mailbox
+    label: "{{ dovecot_mailbox.key }}"
+  no_log: true
+
+- name: Inspect TLS input files
+  ansible.builtin.stat:
+    path: "{{ dovecot_tls_path }}"
+    follow: true
+  loop: ["{{ dovecot_tls_cert }}", "{{ dovecot_tls_key }}"]
+  loop_control:
+    loop_var: dovecot_tls_path
+    label: "{{ dovecot_tls_path }}"
+  register: dovecot_tls_files
+  become: true
+
+- name: Require existing TLS inputs
+  ansible.builtin.assert:
+    that:
+      - dovecot_tls_file.stat.exists
+      - dovecot_tls_file.stat.isreg
+  loop: "{{ dovecot_tls_files.results }}"
+  loop_control:
+    loop_var: dovecot_tls_file
+    label: "{{ dovecot_tls_file.dovecot_tls_path }}"
+
+- name: Require a protected TLS private key
+  ansible.builtin.assert:
+    that:
+      - dovecot_tls_files.results[1].stat.uid == 0
+      - dovecot_tls_files.results[1].stat.mode in ['0400', '0600']
+    fail_msg: "The TLS private key must be root-owned and readable only by root."

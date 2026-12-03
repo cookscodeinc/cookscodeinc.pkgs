@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Validate configuration inputs
+  ansible.builtin.include_tasks: "configure/00_validate.yml"
+
+- name: Install packages without starting unconfigured services
+  ansible.builtin.apt:
+    name: "{{ dovecot_packages }}"
+    state: "present"
+    policy_rc_d: 101
+    fail_on_autoremove: true
+  become: true
+
+- name: Configure mail service
+  ansible.builtin.include_tasks: "configure/main.yml"
+  when: not ansible_check_mode or dovecot_existing_config.stat.exists

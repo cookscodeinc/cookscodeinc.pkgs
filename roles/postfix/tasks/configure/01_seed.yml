@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Deploy managed SMTP configuration and recipient maps
+  ansible.builtin.template:
+    src: "{{ postfix_template.src }}"
+    dest: "{{ postfix_template.dest }}"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  become: true
+  loop:
+    - {src: "mailboxes.j2", dest: "/etc/postfix/cookscodeinc-mailboxes"}
+    - {src: "aliases.j2", dest: "/etc/postfix/cookscodeinc-aliases"}
+    - {src: "main.cf.j2", dest: "/etc/postfix/main.cf"}
+  loop_control:
+    loop_var: postfix_template
+    label: "{{ postfix_template.dest }}"
+  notify: Restart postfix service
