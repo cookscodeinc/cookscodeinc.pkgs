@@ -7,6 +7,12 @@
       - not ansible_check_mode
     fail_msg: "The preloaded image check requires the actual rendered kubeadm configuration."
 
+- name: Validate the actual rendered kubeadm configuration
+  ansible.builtin.command:
+    argv: ["kubeadm", "config", "validate", "--config", "{{ kubernetes_file.kubeadm_init }}"]
+  become: true
+  changed_when: false
+
 - name: Enumerate exact images required by the rendered kubeadm configuration
   ansible.builtin.command:
     argv:
