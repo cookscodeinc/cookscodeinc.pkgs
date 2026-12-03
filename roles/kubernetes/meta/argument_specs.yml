@@ -279,6 +279,30 @@ argument_specs:
         type: dict
         default: {}
         description: "Exact versions for the seven supported Kubernetes and runtime packages."
+      kubernetes_offline_prepare_approved:
+        type: bool
+        default: false
+        description: "Approve download-only controller preparation."
+      kubernetes_offline_workspace:
+        type: str
+        default: ""
+        description: "Private canonical controller workspace."
+      kubernetes_offline_repository_lock:
+        type: str
+        default: ""
+        description: "Independently reviewed signed repository metadata lock file."
+      kubernetes_offline_repository_lock_sha256:
+        type: str
+        default: ""
+        description: "Trusted SHA-256 of the repository lock."
+      kubernetes_offline_keyring:
+        type: str
+        default: ""
+        description: "Reviewed binary Kubernetes repository keyring file."
+      kubernetes_offline_keyring_sha256:
+        type: str
+        default: ""
+        description: "Trusted SHA-256 of the binary keyring."
   offline_packages:
     short_description: "Install a reviewed offline Kubernetes package closure."
     options:
@@ -314,3 +338,46 @@ argument_specs:
         type: dict
         required: true
         description: "Exact versions for the seven supported Kubernetes and runtime packages."
+  prepare_offline:
+    short_description: "Prepare a locked offline Kubernetes package bundle on the controller."
+    options:
+      kubernetes_offline_prepare_approved:
+        type: bool
+        default: false
+        description: "Approve download-only controller preparation."
+      kubernetes_offline_workspace:
+        type: str
+        default: ""
+        description: "Private canonical controller workspace."
+      kubernetes_offline_repository_lock:
+        type: str
+        default: ""
+        description: "Independently reviewed signed repository metadata lock file."
+      kubernetes_offline_repository_lock_sha256:
+        type: str
+        default: ""
+        description: "Trusted SHA-256 of the repository lock."
+      kubernetes_offline_keyring:
+        type: str
+        default: ""
+        description: "Reviewed binary Kubernetes repository keyring file."
+      kubernetes_offline_keyring_sha256:
+        type: str
+        default: ""
+        description: "Trusted SHA-256 of the binary keyring."
+      kubernetes_kubernetes_version:
+        type: str
+        required: true
+        description: "Exact Kubernetes release."
+      kubernetes_offline_baseline:
+        type: str
+        required: true
+        description: "Authenticated source package baseline."
+      kubernetes_offline_baseline_sha256:
+        type: str
+        required: true
+        description: "Trusted SHA-256 of the package baseline."
+      kubernetes_offline_package_versions:
+        type: dict
+        required: true
+        description: "Exact seven-package version map."

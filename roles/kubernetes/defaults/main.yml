@@ -99,3 +99,11 @@ kubernetes_offline_manifest_sha256: ""
 kubernetes_offline_baseline_sha256: ""
 kubernetes_offline_guest_uuid: ""
 kubernetes_offline_package_versions: {}
+
+# Controller-side authenticated preparation (tasks_from: prepare_offline)
+kubernetes_offline_prepare_approved: false
+kubernetes_offline_workspace: ""
+kubernetes_offline_repository_lock: ""
+kubernetes_offline_repository_lock_sha256: ""
+kubernetes_offline_keyring: ""
+kubernetes_offline_keyring_sha256: ""

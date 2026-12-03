@@ -24,14 +24,6 @@ galaxy_info:
     - linux
     - kubernetes
     - containers
-dependencies:
-  - role: cookscodeinc.pkgs.helm
-    helm_state: present
-    when:
-      - kubernetes_state == 'present'
-      - kubernetes_manage_cluster | bool
-      - kubernetes_manage_plugins | bool
-      - not kubernetes_manage_join | bool
-      - ansible_facts['os_family'] == 'Debian'
+dependencies: []
 collections:
   - "cookscodeinc.utils"

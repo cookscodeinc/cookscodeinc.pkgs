@@ -86,6 +86,12 @@ roles/kubernetes/
 | `kubernetes_offline_baseline_sha256` | `""` | Trusted baseline digest |
 | `kubernetes_offline_guest_uuid` | `""` | Exact KVM guest UUID |
 | `kubernetes_offline_package_versions` | `{}` | Exact seven-package version map |
+| `kubernetes_offline_prepare_approved` | `false` | Approve controller download-only preparation |
+| `kubernetes_offline_workspace` | `""` | Private controller workspace |
+| `kubernetes_offline_repository_lock` | `""` | Reviewed signed repository lock file |
+| `kubernetes_offline_repository_lock_sha256` | `""` | Trusted repository lock digest |
+| `kubernetes_offline_keyring` | `""` | Reviewed binary Kubernetes repository keyring |
+| `kubernetes_offline_keyring_sha256` | `""` | Trusted keyring digest |
 | `kubernetes_cni_provider` | `calico` | `calico`, `cilium`, `external` |
 | `kubernetes_manage_plugins` | `true` | Enable Helm-managed CNI install |
 | `kubernetes_calico_chart_version` | `v3.33.0` | Pin Calico chart + CRD versions |
@@ -219,3 +225,24 @@ fails closed and retains staging for investigation.
 Controller-side signed package staging and image provenance validation remain
 independent prerequisites. The caller must verify guest isolation and pinned
 SSH identity before invoking the entry point.
+
+
+## Offline controller preparation
+
+Invoke the `prepare_offline` task entry point on a dedicated localhost play
+using the local connection as a normal non-root user. The controller must
+already have APT, GPG verification tools and the trusted Ubuntu archive
+keyring. The exact Ubuntu 22.04 package baseline, independently reviewed
+Kubernetes signing key and repository lock are inputs, not discovered trust
+anchors. The role refuses changed signed Kubernetes metadata and any
+dependency plan differing from the exact seven-package version map.
+It downloads archives into a new private workspace without installing
+anything. The resulting manifest receipt is exposed as
+`kubernetes_offline_prepared_receipt`. Review and retain this receipt;
+subsequent deployment runs should reuse the accepted bundle rather than
+resolve current repository metadata again.
+
+
+The offline entry points have no implicit Helm or repository role dependency.
+Helm installation is confined to the online Debian control-plane path when
+plugin management is enabled.

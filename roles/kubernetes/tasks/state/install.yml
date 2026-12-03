@@ -38,6 +38,18 @@
     fail_msg: "The preloaded profile is limited to a standalone control plane with external CNI and no user workloads."
   when: kubernetes_bootstrap_profile == "preloaded"
 
+- name: Install Helm for online Debian control-plane plugin management
+  ansible.builtin.include_role:
+    name: "cookscodeinc.pkgs.helm"
+  vars:
+    helm_state: "present"
+  when:
+    - kubernetes_bootstrap_profile == "online"
+    - kubernetes_manage_cluster | bool
+    - kubernetes_manage_plugins | bool
+    - not kubernetes_manage_join | bool
+    - ansible_facts["os_family"] == "Debian"
+
 - name: Verify externally staged packages
   ansible.builtin.include_tasks: cluster/preloaded_packages.yml
   when: kubernetes_bootstrap_profile == "preloaded"
