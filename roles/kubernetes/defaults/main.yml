@@ -127,3 +127,8 @@ kubernetes_offline_cilium_import_approved: false
 kubernetes_offline_cilium_archive: ""
 kubernetes_offline_cilium_archive_sha256: ""
 kubernetes_offline_cilium_image_digests: {}
+
+# Explicit offline system networking; never authorizes application workloads.
+kubernetes_offline_system_network_approved: false
+kubernetes_offline_system_manifests: {}
+kubernetes_offline_node_pod_cidr: ""

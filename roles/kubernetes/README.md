@@ -101,6 +101,9 @@ roles/kubernetes/
 | `kubernetes_offline_cilium_archive` | `""` | Reviewed Cilium OCI archive |
 | `kubernetes_offline_cilium_archive_sha256` | `""` | Independent Cilium archive digest |
 | `kubernetes_offline_cilium_image_digests` | `{}` | Exact two Cilium image tags and platform digests |
+| `kubernetes_offline_system_network_approved` | `false` | Explicit offline system networking approval |
+| `kubernetes_offline_system_manifests` | `{}` | Exact independently reviewed controller manifest paths and hashes |
+| `kubernetes_offline_node_pod_cidr` | `""` | Expected IPv4 node Pod CIDR |
 | `kubernetes_offline_images_import_approved` | `false` | Approve dedicated pre-bootstrap image import |
 | `kubernetes_offline_images_source` | `""` | Reviewed manifest and blob directory |
 | `kubernetes_offline_images_workspace` | `""` | Private archive output workspace |
@@ -362,3 +365,44 @@ the role does not rewrite a running static Pod to change this setting.
 After initialization, verify the actual static Pod argument, node
 InternalIP and control-plane NoSchedule taint. This does not authorize
 untrusted workloads, provide a join path, or establish restart containment.
+
+### Offline static Pod image policy
+
+For preloaded bootstrap, kubeadm receives an exact root-owned patch directory
+outside its static Pod manifest directory. Four strategic patches pin etcd and
+the control-plane containers to the independently reviewed platform digests
+and set their image pull policy to Never. The role refuses incomplete or
+different patch content instead of overwriting it. The API server and all
+other static Pods must satisfy the policy on existing and newly initialized
+control planes. The kubeadm addon phase is deliberately deferred; the
+bootstrap-token phase is not skipped. CoreDNS and kube-proxy must be installed
+from separately reviewed offline manifests before CNI acceptance. No online
+profile behavior changes. Existing initialized control planes without this
+policy require review rather than automatic static Pod rewriting.
+
+### Offline system networking
+
+The explicit `tasks_from: offline_system_network` entry point is a separate
+guest-only phase after preloaded control-plane initialization and independent
+outer containment acceptance. Supply the reviewed guest UUID, node name,
+private API endpoint, Pod and service networks, allocated node Pod CIDR,
+the seven control-plane and two Cilium image locks, and the independent
+`kubernetes_offline_system_manifests` map. Its three keys are
+`kube-proxy`, `coredns`, and `cilium`; each contains an absolute controller
+`path` and exact `sha256` of the reviewed manifest. The controller Python
+environment must provide PyYAML. The Cilium render must be the reduced
+profile without cluster-wide secret reads or secret synchronization.
+
+The controller verifies the whole resource and image inventory before
+guest mutation. The guest must have the exact initialized API, node, static
+Pod image policy, retained control-plane taint, disabled boot services and
+local images. The entry point refuses to adopt unmarked existing objects,
+or reconcile managed drift automatically. It adds a digest ownership
+annotation and removes only kubeadm's create-only DNS resourceVersion
+sentinel. It creates only missing reviewed resources, in dependency order,
+using atomic create without overwriting existing objects. Server-side diff
+checks managed drift on repeat runs. It checks rollout and
+node readiness; it never removes the control-plane taint or installs
+application workloads. A partial result requires operator review. Neither
+the offline manifest validator nor the live CNI is an outer isolation
+boundary. Verify live containment before and after this entry point.
