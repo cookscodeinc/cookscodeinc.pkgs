@@ -12,7 +12,7 @@ import pytest
 import yaml
 
 ROLE = Path(__file__).resolve().parents[1] / "roles/kubernetes"
-INSTALL = runpy.run_path(str(ROLE / "files/install_offline.py"))
+INSTALL = runpy.run_path(str(ROLE / "files/install_kubernetes_offline.py"))
 ERROR = INSTALL["RejectedError"]
 VERSIONS = {
     "containerd": "2.2.1-0ubuntu1~22.04.2",
@@ -124,4 +124,4 @@ def test_ansible_entry_is_explicit_and_bounded() -> None:
     assert "kubernetes_offline_install_approved" in str(tasks[0])
     assert tasks[-1]["become"] is True
     assert "rescue" in tasks[-1]
-    assert "install_offline.py" in str(tasks[-1])
+    assert "install_kubernetes_offline.py" in str(tasks[-1])

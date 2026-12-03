@@ -13,7 +13,7 @@ import pytest
 import yaml
 
 ROLE = Path(__file__).resolve().parents[1] / "roles/kubernetes"
-STAGE = runpy.run_path(str(ROLE / "files/stage_offline.py"))
+STAGE = runpy.run_path(str(ROLE / "files/stage_kubernetes_offline.py"))
 VERSIONS = {
     "containerd": "2.2.1-0ubuntu1~22.04.2",
     "runc": "1.3.4-0ubuntu1~22.04.1",
@@ -111,5 +111,5 @@ def test_entry_point_is_explicit_and_local() -> None:
     assert "ansible_play_hosts_all" in str(tasks[0])
     assert "kubernetes_offline_prepare_approved" in str(tasks[0])
     assert tasks[1]["become"] is False
-    assert "stage_offline.py" in str(tasks[1])
+    assert "stage_kubernetes_offline.py" in str(tasks[1])
     assert "kubernetes_offline_prepared_receipt" in str(tasks[-1])

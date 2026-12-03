@@ -24,7 +24,7 @@
       - "/usr/bin/python3"
       - "-I"
       - "-B"
-      - "{{ role_path }}/files/stage_offline.py"
+      - "{{ role_path }}/files/stage_kubernetes_offline.py"
       - "{{ kubernetes_offline_workspace }}"
       - "{{ kubernetes_offline_baseline }}"
       - "{{ kubernetes_offline_baseline_sha256 }}"
