@@ -57,7 +57,8 @@
   become: true
   loop: >-
     {{ claude_desktop_record.kvm_members_added
-       | intersect((ansible_facts.getent_group[claude_desktop_kvm_group] | default(['', '', '']))[2].split(',')) }}
+       | intersect(((ansible_facts.getent_group | default({})).get(claude_desktop_kvm_group)
+                    or ['', '', ''])[2].split(',')) }}
   loop_control:
     loop_var: user
   when: claude_desktop_record.kvm_members_added | length > 0
