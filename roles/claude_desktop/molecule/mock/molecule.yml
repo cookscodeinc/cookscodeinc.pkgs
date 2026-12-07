@@ -4,6 +4,7 @@
 # Install, repeat (changed=0), remove and teardown against a signed local mock repository on an explicitly
 # supplied disposable target (MOLECULE_ALLOW_RUNTIME=1, MOLECULE_TEST_INVENTORY), for targets that cannot
 # reach downloads.claude.ai. The controller needs gpg, dpkg-deb and dpkg-scanpackages.
+prerun: false
 ansible:
   executor:
     backend: "ansible-playbook"
