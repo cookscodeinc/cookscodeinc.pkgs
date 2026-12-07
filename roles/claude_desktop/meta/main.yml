@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+galaxy_info:
+  author: "Jared W. Cook"
+  description: >-
+    Installs or removes Claude Desktop for Linux (beta) from Anthropic's signed apt
+    repository, with optional Cowork prerequisites (kvm group, vhost_vsock).
+  company: "Cook's Code, Inc."
+  license: "AGPL-3.0-or-later"
+  min_ansible_version: ">=2.15"
+  role_name: claude_desktop
+
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+
+  galaxy_tags:
+    - packages
+    - apt
+    - desktop
+    - apps
+    - claude
+
+dependencies: []
+
+collections:
+  - cookscodeinc.utils
+  - community.general

@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require every Cowork user to exist already
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ user.name }}"
+  loop: "{{ claude_desktop_cowork_users }}"
+  loop_control:
+    loop_var: user
+    label: "{{ user.name }}"
+
+- name: Read the kvm group members
+  ansible.builtin.getent:
+    database: group
+    key: "{{ claude_desktop_kvm_group }}"
+
+- name: Work out the kvm memberships to add and to take back
+  ansible.builtin.set_fact:
+    claude_desktop_kvm_members: "{{ claude_desktop_kvm_members_now }}"
+    claude_desktop_kvm_to_add: "{{ claude_desktop_kvm_wanted | difference(claude_desktop_kvm_members_now) }}"
+    claude_desktop_kvm_to_remove: >-
+      {{ claude_desktop_record.kvm_members_added | difference(claude_desktop_kvm_wanted)
+         | intersect(claude_desktop_kvm_members_now) }}
+  vars:
+    claude_desktop_kvm_wanted: "{{ claude_desktop_cowork_users | map(attribute='name') | list }}"
+    claude_desktop_kvm_members_now: >-
+      {{ ansible_facts.getent_group[claude_desktop_kvm_group][2].split(',') | select | list }}
+
+- name: Add Cowork users to the kvm group
+  ansible.builtin.user:
+    name: "{{ user }}"
+    groups: "{{ claude_desktop_kvm_group }}"
+    append: true
+  become: true
+  loop: "{{ claude_desktop_kvm_to_add }}"
+  loop_control:
+    loop_var: user
+
+- name: Take back kvm memberships this role added for users no longer listed
+  ansible.builtin.command:
+    argv: ["gpasswd", "--delete", "{{ user }}", "{{ claude_desktop_kvm_group }}"]
+  changed_when: true
+  become: true
+  loop: "{{ claude_desktop_kvm_to_remove }}"
+  loop_control:
+    loop_var: user
+
+- name: Record the kvm memberships this role added
+  ansible.builtin.set_fact:
+    claude_desktop_record: >-
+      {{ claude_desktop_record | combine({'kvm_members_added':
+           (claude_desktop_record.kvm_members_added
+            | intersect(claude_desktop_cowork_users | map(attribute='name') | list))
+           | union(claude_desktop_kvm_to_add) | sort}) }}
