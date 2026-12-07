@@ -1,0 +1,5 @@
+---
+bugfixes:
+  - >-
+    systemd_vconsole_setup - absent and teardown succeed when /etc/vconsole.conf does not exist, and teardown
+    removes the file when the role created it and nothing else is left in it.
