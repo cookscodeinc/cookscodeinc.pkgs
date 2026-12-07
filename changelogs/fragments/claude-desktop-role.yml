@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+minor_changes:
+  - >-
+    claude_desktop - Add Claude Desktop for Linux (beta) from Anthropic's apt repository, with a
+    signing key fingerprint check, optional Cowork prerequisites, a built-in installation proof
+    and exact removal of what the role added.

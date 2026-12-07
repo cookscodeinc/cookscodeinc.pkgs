@@ -1,0 +1,71 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Acceptance checks: the run fails unless apt trusts only the published key for this repository and
+# claude-desktop is installed from it.
+- name: Create a private scratch directory to read the installed key
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: ".claude_desktop_verify"
+  changed_when: false
+  become: true
+  register: claude_desktop_verify_dir
+
+- name: Read the installed repository key
+  ansible.builtin.command:
+    argv:
+      - gpg
+      - --homedir
+      - "{{ claude_desktop_verify_dir.path }}"
+      - --batch
+      - --no-options
+      - --with-colons
+      - --show-keys
+      - "{{ claude_desktop_signing_key }}"
+  changed_when: false
+  become: true
+  register: claude_desktop_installed_key
+
+- name: Remove the scratch directory
+  ansible.builtin.file:
+    path: "{{ claude_desktop_verify_dir.path }}"
+    state: absent
+  changed_when: false
+  become: true
+
+- name: Read the claude-desktop package status
+  ansible.builtin.command:
+    argv: ["dpkg-query", "--show", "--showformat=${Status} ${Version}", "{{ claude_desktop_pkg_names | first }}"]
+  changed_when: false
+  failed_when: false
+  register: claude_desktop_dpkg_status
+
+- name: Read the apt policy for claude-desktop
+  ansible.builtin.command:
+    argv: ["apt-cache", "policy", "{{ claude_desktop_pkg_names | first }}"]
+  changed_when: false
+  register: claude_desktop_apt_policy
+
+- name: Prove Claude Desktop is installed from the verified repository
+  ansible.builtin.assert:
+    that:
+      - >-
+        claude_desktop_installed_key.stdout | regex_findall('(?m)^fpr:+([0-9A-F]{40}):')
+        == [claude_desktop_key_fingerprint | upper | replace(' ', '')]
+      - claude_desktop_dpkg_status.stdout is match('install ok installed ')
+      # The installed version (***) is offered by this repository's suite and component.
+      - >-
+        claude_desktop_apt_policy.stdout is search(
+          '\*\*\* \S+ -?\d+\n(?:[ \t]+-?\d+ .*\n)*?[ \t]+-?\d+ \S*'
+          ~ (claude_desktop_repo_match | regex_escape) ~ '/? '
+          ~ (claude_desktop_repo_suite | regex_escape) ~ '/' ~ (claude_desktop_repo_component | regex_escape) ~ ' ',
+          multiline=true)
+    fail_msg: >-
+      Claude Desktop acceptance failed. Key fingerprints in {{ claude_desktop_signing_key }}:
+      {{ claude_desktop_installed_key.stdout | regex_findall('(?m)^fpr:+([0-9A-F]{40}):') }};
+      dpkg: {{ claude_desktop_dpkg_status.stdout | default('') }};
+      apt-cache policy: {{ claude_desktop_apt_policy.stdout }}
+    success_msg: >-
+      claude-desktop {{ claude_desktop_dpkg_status.stdout.split(' ') | last }} installed from
+      {{ claude_desktop_repo_url }} ({{ claude_desktop_repo_suite }}/{{ claude_desktop_repo_component }}),
+      key {{ claude_desktop_key_fingerprint }}.

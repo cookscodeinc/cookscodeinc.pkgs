@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Verify the installation from the mock repository
+  hosts: molecule_targets
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  vars_files:
+    - "vars/mock.yml"
+  tasks:
+    - name: Inspect the files the role manages
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/apt/sources.list.d/claude-desktop.sources
+        - /etc/apt/keyrings/claude-desktop.asc
+        - /etc/modules-load.d/vhost_vsock.conf
+        - /var/lib/claude_desktop_role.json
+        - /etc/apt/sources.list.d/claude-desktop.list
+      register: claude_desktop_mock_files
+
+    - name: Read the role's record
+      ansible.builtin.slurp:
+        src: /var/lib/claude_desktop_role.json
+      register: claude_desktop_mock_record
+
+    - name: Read the package states and the kvm group
+      ansible.builtin.command:
+        argv:
+          - sh
+          - -c
+          - "dpkg-query -W -f='${Package} ${Status}\\n' claude-desktop claude-desktop-mock-recommended;
+            getent group kvm"
+      changed_when: false
+      register: claude_desktop_mock_state
+
+    - name: Require the expected installation
+      ansible.builtin.assert:
+        that:
+          - claude_desktop_mock_files.results[0].stat.exists
+          - claude_desktop_mock_files.results[1].stat.exists
+          - claude_desktop_mock_files.results[2].stat.exists
+          - claude_desktop_mock_files.results[3].stat.exists
+          - not claude_desktop_mock_files.results[4].stat.exists  # replaced by the deb822 entry
+          - "'claude-desktop install ok installed' in claude_desktop_mock_state.stdout"
+          - "'claude-desktop-mock-recommended install ok installed' in claude_desktop_mock_state.stdout"
+          - claude_desktop_mock_user in (claude_desktop_mock_state.stdout_lines[-1].split(':')[3].split(','))
+          - claude_desktop_mock_record_data.kvm_members_added == [claude_desktop_mock_user]
+          - claude_desktop_mock_record_data.modules_load_file_created
+          - "'claude-desktop-mock-recommended' in claude_desktop_mock_record_data.packages_added"
+          - "'claude-desktop' not in claude_desktop_mock_record_data.packages_added"
+      vars:
+        claude_desktop_mock_record_data: "{{ claude_desktop_mock_record.content | b64decode | from_json }}"

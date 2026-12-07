@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Lifecycle: present installs; absent and teardown remove everything the role created.
+claude_desktop_state: present
+
+# Install the package's Recommends (audio, tray, keyring, bubblewrap, socat, and
+# qemu-system-x86, ovmf and virtiofsd for Cowork).
+claude_desktop_install_recommends: true
+
+# Existing local accounts added to the kvm group for Cowork, e.g. [{name: "alice"}].
+# The role removes only the memberships it added itself.
+claude_desktop_cowork_users: []
+
+# Load the vhost_vsock kernel module for Cowork, now and at every boot
+# (/etc/modules-load.d/vhost_vsock.conf).
+claude_desktop_load_vhost_vsock: false
+
+# Upstream apt repository and its signing key (https://code.claude.com/docs/en/desktop-linux).
+claude_desktop_download_url: "https://downloads.claude.ai/claude-desktop"
+claude_desktop_key_url: "{{ claude_desktop_download_url }}/key.asc"
+# The only fingerprint the key may carry; the run fails before trusting any other key.
+claude_desktop_key_fingerprint: "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE"
+claude_desktop_repo_url: "{{ claude_desktop_download_url }}/apt/stable"
+claude_desktop_repo_suite: "stable"
+claude_desktop_repo_component: "main"
+
+# Host file in which the role records what it added (kvm memberships, dependency
+# packages, the modules-load file), so absent removes exactly that.
+claude_desktop_record_file: "/var/lib/claude_desktop_role.json"

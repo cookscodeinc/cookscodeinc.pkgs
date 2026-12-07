@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Claude Desktop keeps no system-wide data or service of its own, so teardown removes exactly what
+# absent removes. Per-user data (~/.config/Claude) is never touched: it belongs to each user.
+- name: Ensure Claude Desktop, its repository, key and Cowork settings are removed
+  ansible.builtin.include_tasks: uninstall.yml

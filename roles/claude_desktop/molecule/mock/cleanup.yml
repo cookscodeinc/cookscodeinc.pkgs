@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Remove the scenario's fixtures from the disposable target
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  vars_files:
+    - "vars/mock.yml"
+  tasks:
+    - name: Remove Claude Desktop if a failed stage left it installed
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.claude_desktop"
+      vars:
+        claude_desktop_state: "absent"
+
+    - name: Read whether vhost_vsock was loaded before the test
+      ansible.builtin.slurp:
+        src: "{{ claude_desktop_mock_dir }}/vhost_vsock_loaded_before"
+      register: claude_desktop_mock_vsock_before
+      failed_when: false
+
+    - name: Unload vhost_vsock if the test loaded it
+      community.general.modprobe:
+        name: vhost_vsock
+        state: absent
+      when: (claude_desktop_mock_vsock_before.content | default('MQo=') | b64decode | trim) == '0'
+
+    - name: Remove the test account, the one-line entry and the mock repository
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/apt/sources.list.d/claude-desktop.list
+        - "{{ claude_desktop_mock_dir }}"
+
+    - name: Remove the test accounts
+      ansible.builtin.user:
+        name: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ claude_desktop_mock_user }}"
+        - "claude-desktop-mock-member"
+
+- name: Remove the controller scratch directory
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars_files:
+    - "vars/mock.yml"
+  tasks:
+    - name: Remove the mock build
+      ansible.builtin.file:
+        path: "{{ (lookup('ansible.builtin.file', claude_desktop_mock_state_file) | from_json).build_dir }}"
+        state: absent

@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Inspect the files the role manages
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /etc/apt/sources.list.d/claude-desktop.sources
+    - /etc/apt/keyrings/claude-desktop.asc
+    - /etc/modules-load.d/vhost_vsock.conf
+    - /var/lib/claude_desktop_role.json
+  register: claude_desktop_mock_removed_files
+
+- name: Read the package states and the kvm group
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - "dpkg-query -W -f='${Package} ${Status}\\n' claude-desktop claude-desktop-mock-recommended 2>&1;
+        getent group kvm"
+  changed_when: false
+  failed_when: false
+  register: claude_desktop_mock_removed_state
+
+- name: Require that nothing the role adds is left
+  ansible.builtin.assert:
+    that:
+      - claude_desktop_mock_removed_files.results | selectattr('stat.exists') | list | length == 0
+      - "'install ok installed' not in claude_desktop_mock_removed_state.stdout"
+      - claude_desktop_mock_user not in (claude_desktop_mock_removed_state.stdout_lines[-1].split(':')[3].split(','))
+    fail_msg: >-
+      Left behind: {{ claude_desktop_mock_removed_files.results | selectattr('stat.exists')
+                      | map(attribute='item') | list }}; {{ claude_desktop_mock_removed_state.stdout }}

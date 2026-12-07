@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Check for the vhost_vsock modules-load file
+  ansible.builtin.stat:
+    path: "{{ claude_desktop_modules_load_file }}"
+  register: claude_desktop_modules_load
+
+- name: Load vhost_vsock at every boot
+  ansible.builtin.copy:
+    content: "{{ claude_desktop_vhost_vsock_module }}\n"
+    dest: "{{ claude_desktop_modules_load_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  # A file this role did not create is the administrator's: it is left as it is.
+  when:
+    - claude_desktop_load_vhost_vsock | bool
+    - not claude_desktop_modules_load.stat.exists or claude_desktop_record.modules_load_file_created | bool
+
+- name: Load vhost_vsock now
+  community.general.modprobe:
+    name: "{{ claude_desktop_vhost_vsock_module }}"
+    state: present
+  become: true
+  when: claude_desktop_load_vhost_vsock | bool
+
+- name: Remove the modules-load file this role created when vhost_vsock is no longer wanted
+  ansible.builtin.file:
+    path: "{{ claude_desktop_modules_load_file }}"
+    state: absent
+  become: true
+  when:
+    - not claude_desktop_load_vhost_vsock | bool
+    - claude_desktop_record.modules_load_file_created | bool
+
+- name: Record whether this role owns the modules-load file
+  ansible.builtin.set_fact:
+    claude_desktop_record: >-
+      {{ claude_desktop_record | combine({'modules_load_file_created':
+           (claude_desktop_load_vhost_vsock | bool)
+           and (not claude_desktop_modules_load.stat.exists
+                or claude_desktop_record.modules_load_file_created | bool)}) }}

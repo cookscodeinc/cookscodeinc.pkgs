@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require a Debian-family host for Claude Desktop
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: "Claude Desktop for Linux is published only as an apt package (Debian 12+, Ubuntu 22.04+)."
+    quiet: true
+
+- name: Load Claude Desktop OS-specific variables
+  ansible.builtin.include_vars: "{{ claude_desktop_vars }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: claude_desktop_vars
+    label: "Loading variables file: {{ claude_desktop_vars }}"
+
+- name: Read what earlier runs of this role added
+  ansible.builtin.include_tasks: record/read.yml
+
+- name: Ensure Claude Desktop is installed and configured
+  ansible.builtin.include_tasks: state/install.yml
+  when: claude_desktop_state | default('present') == 'present'
+
+- name: Ensure Claude Desktop is uninstalled
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: claude_desktop_state | default('present') == 'absent'
+
+- name: Teardown Claude Desktop, its repository, key and Cowork settings
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: claude_desktop_state | default('present') == 'teardown'

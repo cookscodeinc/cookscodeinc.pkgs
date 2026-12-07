@@ -1,0 +1,81 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Removes everything state present created: the package, the dependency packages it pulled in that
+# nothing else needs, the repository entry and key, the modules-load file and the kvm memberships the
+# role added. Anything the role found already in place stays.
+- name: Purge Claude Desktop packages
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ claude_desktop_pkg_names }}"
+    pkg_manager_state: absent
+    pkg_manager_remove_level: purge
+    pkg_manager_update_cache: false
+
+- name: List the packages apt would now remove as no longer needed
+  ansible.builtin.command:
+    argv: ["apt-get", "--simulate", "autoremove"]
+  changed_when: false
+  become: true
+  register: claude_desktop_autoremovable
+  when: claude_desktop_record.packages_added | length > 0
+
+- name: Purge the dependency packages this role pulled in that nothing else needs
+  ansible.builtin.apt:
+    name: >-
+      {{ claude_desktop_autoremovable.stdout | regex_findall('(?m)^Remv ([^ :]+)')
+         | intersect(claude_desktop_record.packages_added) }}
+    state: absent
+    purge: true
+  become: true
+  when:
+    - claude_desktop_record.packages_added | length > 0
+    - >-
+      claude_desktop_autoremovable.stdout | regex_findall('(?m)^Remv ([^ :]+)')
+      | intersect(claude_desktop_record.packages_added) | length > 0
+
+- name: Decommission the Claude Desktop package repository via repo_add
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.repo_add
+  vars:
+    repo_add_id: "{{ claude_desktop_repo_id }}"
+    repo_add_name: "{{ claude_desktop_repo_name }}"
+    repo_add_state: "absent"
+
+- name: Read the kvm group members
+  ansible.builtin.getent:
+    database: group
+    key: "{{ claude_desktop_kvm_group }}"
+    fail_key: false
+  when: claude_desktop_record.kvm_members_added | length > 0
+
+- name: Take back the kvm memberships this role added
+  ansible.builtin.command:
+    argv: ["gpasswd", "--delete", "{{ user }}", "{{ claude_desktop_kvm_group }}"]
+  changed_when: true
+  become: true
+  loop: >-
+    {{ claude_desktop_record.kvm_members_added
+       | intersect(((ansible_facts.getent_group | default({})).get(claude_desktop_kvm_group)
+                    or ['', '', ''])[2].split(',')) }}
+  loop_control:
+    loop_var: user
+  when: claude_desktop_record.kvm_members_added | length > 0
+
+- name: Remove the vhost_vsock modules-load file this role created
+  ansible.builtin.file:
+    path: "{{ claude_desktop_modules_load_file }}"
+    state: absent
+  become: true
+  when: claude_desktop_record.modules_load_file_created | bool
+
+- name: Forget what this role added
+  ansible.builtin.set_fact:
+    claude_desktop_record:
+      kvm_members_added: []
+      packages_added: []
+      modules_load_file_created: false
+
+- name: Remove the role's record file
+  ansible.builtin.include_tasks: record/write.yml
