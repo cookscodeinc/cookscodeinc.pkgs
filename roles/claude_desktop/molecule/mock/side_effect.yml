@@ -1,0 +1,86 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Remove, refuse a wrong key, reinstall and tear down
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+  vars_files:
+    - "vars/mock.yml"
+  vars:
+    claude_desktop_mock_member: "claude-desktop-mock-member"
+  tasks:
+    - name: Apply the role with state absent
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.claude_desktop"
+      vars:
+        claude_desktop_state: "absent"
+
+    - name: Require that absent removed everything present created
+      ansible.builtin.include_tasks: "tasks/removed.yml"
+
+    - name: Refuse a key whose fingerprint differs
+      block:
+        - name: Apply the role with an unexpected fingerprint
+          ansible.builtin.include_role:
+            name: "cookscodeinc.pkgs.claude_desktop"
+          vars:
+            claude_desktop_state: "present"
+            claude_desktop_key_fingerprint: "0000000000000000000000000000000000000000"
+
+        - name: The run must not get here
+          ansible.builtin.fail:
+            msg: "The role trusted a key with an unexpected fingerprint."
+      rescue:
+        - name: Require that the failure was the key check
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result.msg is search('Nothing was trusted')
+
+    - name: Require that nothing was trusted or installed
+      ansible.builtin.include_tasks: "tasks/removed.yml"
+
+    - name: Create an account that is already in the kvm group
+      ansible.builtin.user:
+        name: "{{ claude_desktop_mock_member }}"
+        create_home: false
+        shell: /usr/sbin/nologin
+        groups: kvm
+        append: true
+
+    - name: Apply the role with state present, listing that account too
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.claude_desktop"
+      vars:
+        claude_desktop_state: "present"
+        claude_desktop_cowork_users:
+          - name: "{{ claude_desktop_mock_user }}"
+          - name: "{{ claude_desktop_mock_member }}"
+
+    - name: Apply the role with state teardown
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.claude_desktop"
+      vars:
+        claude_desktop_state: "teardown"
+
+    - name: Require that teardown removed everything present created
+      ansible.builtin.include_tasks: "tasks/removed.yml"
+
+    - name: Read the kvm group
+      ansible.builtin.getent:
+        database: group
+        key: kvm
+
+    - name: Require that a membership the role did not add stays
+      ansible.builtin.assert:
+        that:
+          - claude_desktop_mock_member in ansible_facts.getent_group.kvm[2].split(',')
+
+    - name: Remove the account
+      ansible.builtin.user:
+        name: "{{ claude_desktop_mock_member }}"
+        state: absent

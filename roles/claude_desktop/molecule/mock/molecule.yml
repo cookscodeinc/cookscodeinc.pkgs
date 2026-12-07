@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Install, repeat (changed=0), remove and teardown against a signed local mock repository on an explicitly
+# supplied disposable target (MOLECULE_ALLOW_RUNTIME=1, MOLECULE_TEST_INVENTORY), for targets that cannot
+# reach downloads.claude.ai. The controller needs gpg, dpkg-deb and dpkg-scanpackages.
+ansible:
+  executor:
+    backend: "ansible-playbook"
+    args:
+      ansible_playbook:
+        - "--inventory=${MOLECULE_TEST_INVENTORY}"
+  playbooks:
+    prepare: "prepare.yml"
+    converge: "converge.yml"
+    verify: "verify.yml"
+    side_effect: "side_effect.yml"
+    cleanup: "cleanup.yml"
+scenario:
+  test_sequence:
+    - "prepare"
+    - "converge"
+    - "idempotence"
+    - "verify"
+    - "side_effect"
+    - "cleanup"
+verifier:
+  name: "ansible"
