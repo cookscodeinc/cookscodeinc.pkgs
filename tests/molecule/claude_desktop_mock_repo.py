@@ -51,6 +51,9 @@ def build_deb(pool: Path, scratch: Path, name: str, fields: dict[str, str]) -> N
     ]
     control += [f"{key}: {value}" for key, value in fields.items()]
     (root / "DEBIAN/control").write_text("\n".join(control) + "\n", encoding="utf-8")
+    # dpkg-deb refuses a 0700 DEBIAN directory and records the modes it finds: set them under any umask.
+    for path in (root, *root.rglob("*")):
+        path.chmod(0o755 if path.is_dir() else 0o644)
     run(["dpkg-deb", "--root-owner-group", "--build", str(root), str(pool / f"{name}_{VERSION}_all.deb")])
 
 
