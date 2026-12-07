@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+claude_desktop_supported_releases: "{{ claude_desktop_os_supported_releases | default({}) }}"
+claude_desktop_supported_architectures: "{{ claude_desktop_os_supported_architectures | default([]) }}"
+
+claude_desktop_pkg_names: "{{ claude_desktop_os_pkg_names | default(['claude-desktop']) }}"
+
+claude_desktop_repo_id: "{{ claude_desktop_os_repo_id | default('claude-desktop') }}"
+claude_desktop_repo_name: "{{ claude_desktop_os_repo_name | default('Claude Desktop') }}"
+
+claude_desktop_signing_key: "{{ claude_desktop_os_signing_key | default('/etc/apt/keyrings/claude-desktop.asc') }}"
+claude_desktop_package_sources_file: >-
+  {{ claude_desktop_os_package_sources_file | default('/etc/apt/sources.list.d/claude-desktop.list') }}
+
+claude_desktop_kvm_group: "{{ claude_desktop_os_kvm_group | default('kvm') }}"
+claude_desktop_vhost_vsock_module: "{{ claude_desktop_os_vhost_vsock_module | default('vhost_vsock') }}"
+claude_desktop_modules_load_file: >-
+  {{ claude_desktop_os_modules_load_file | default('/etc/modules-load.d/vhost_vsock.conf') }}
+
+# Repository host and path without the scheme: matches every apt entry for this repository.
+claude_desktop_repo_match: "{{ claude_desktop_repo_url | regex_replace('^[a-z]+://', '') | regex_replace('/+$', '') }}"

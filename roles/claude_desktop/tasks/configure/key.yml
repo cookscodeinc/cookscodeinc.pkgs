@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Create a private scratch directory for the signing key
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: ".claude_desktop_key"
+  changed_when: false
+  become: true
+  register: claude_desktop_key_dir
+
+- name: Download the repository signing key
+  ansible.builtin.get_url:
+    url: "{{ claude_desktop_key_url }}"
+    dest: "{{ claude_desktop_key_dir.path }}/key.asc"
+    mode: "0644"
+  changed_when: false
+  become: true
+
+- name: Read the fingerprints the downloaded key carries
+  ansible.builtin.command:
+    argv:
+      - gpg
+      - --homedir
+      - "{{ claude_desktop_key_dir.path }}"
+      - --batch
+      - --no-options
+      - --with-colons
+      - --show-keys
+      - "{{ claude_desktop_key_dir.path }}/key.asc"
+  changed_when: false
+  become: true
+  register: claude_desktop_downloaded_key
+
+- name: Refuse any key but the published Claude Desktop signing key
+  ansible.builtin.assert:
+    that:
+      - >-
+        claude_desktop_downloaded_key.stdout | regex_findall('(?m)^fpr:+([0-9A-F]{40}):')
+        == [claude_desktop_key_fingerprint | upper | replace(' ', '')]
+    fail_msg: >-
+      The key at {{ claude_desktop_key_url }} carries the fingerprints
+      {{ claude_desktop_downloaded_key.stdout | regex_findall('(?m)^fpr:+([0-9A-F]{40}):') }},
+      not only {{ claude_desktop_key_fingerprint }}. Nothing was trusted.
+    quiet: true

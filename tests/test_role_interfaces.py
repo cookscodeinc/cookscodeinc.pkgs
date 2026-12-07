@@ -12,6 +12,7 @@ ROLES = (
     "ansible",
     "apparmor",
     "bash",
+    "claude_desktop",
     "cloudflared",
     "code",
     "containerd",

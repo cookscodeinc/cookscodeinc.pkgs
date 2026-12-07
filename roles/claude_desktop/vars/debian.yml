@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Supported platforms (Claude Desktop for Linux beta): Debian 12+ and Ubuntu 22.04+, amd64 or arm64.
+claude_desktop_os_supported_releases:
+  Debian: 12
+  Ubuntu: 22
+claude_desktop_os_supported_architectures:
+  - "x86_64"
+  - "aarch64"
+
+claude_desktop_os_pkg_names:
+  - "claude-desktop"
+
+claude_desktop_os_repo_id: "claude-desktop"
+claude_desktop_os_repo_name: "Claude Desktop"
+
+# Passed to cookscodeinc.utils.repo_add (deb822 /etc/apt/sources.list.d/<repo id>.sources).
+claude_desktop_debian_uris: "{{ claude_desktop_repo_url }}"
+claude_desktop_debian_suites: "{{ claude_desktop_repo_suite }}"
+claude_desktop_debian_component: "{{ claude_desktop_repo_component }}"
+
+# Where repo_add installs the verified key (its keyring directory + repo id + .asc).
+claude_desktop_os_signing_key: "/etc/apt/keyrings/claude-desktop.asc"
+
+# One-line entry the package's postinst writes, and the upstream manual install
+# instructions create, for the same repository. A second entry with another
+# signed-by key makes every apt update fail, so the role replaces it with its own.
+claude_desktop_os_package_sources_file: "/etc/apt/sources.list.d/claude-desktop.list"
+
+claude_desktop_os_kvm_group: "kvm"
+claude_desktop_os_vhost_vsock_module: "vhost_vsock"
+claude_desktop_os_modules_load_file: "/etc/modules-load.d/vhost_vsock.conf"

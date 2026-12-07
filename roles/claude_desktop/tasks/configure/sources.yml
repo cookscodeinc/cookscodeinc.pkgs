@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The package's postinst (and the upstream manual instructions) register the same repository in
+# claude-desktop.list with a different signed-by key. Two entries for one repository with different
+# keys make every apt update fail, so this role's deb822 entry replaces that one. The postinst
+# itself skips its entry while another apt source lists the repository.
+- name: Check for a one-line entry for the Claude Desktop repository
+  ansible.builtin.stat:
+    path: "{{ claude_desktop_package_sources_file }}"
+  register: claude_desktop_package_sources
+
+- name: Read the one-line entry
+  ansible.builtin.slurp:
+    src: "{{ claude_desktop_package_sources_file }}"
+  register: claude_desktop_package_sources_raw
+  when: claude_desktop_package_sources.stat.isreg | default(false)
+
+- name: Remove the one-line entry for the same repository
+  ansible.builtin.file:
+    path: "{{ claude_desktop_package_sources_file }}"
+    state: absent
+  become: true
+  when:
+    - claude_desktop_package_sources.stat.isreg | default(false)
+    - claude_desktop_repo_match in (claude_desktop_package_sources_raw.content | b64decode)

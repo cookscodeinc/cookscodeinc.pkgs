@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Write what this role added
+  ansible.builtin.copy:
+    content: "{{ claude_desktop_record | to_nice_json(sort_keys=true) }}\n"
+    dest: "{{ claude_desktop_record_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  when: >-
+    claude_desktop_record.kvm_members_added | length > 0
+    or claude_desktop_record.packages_added | length > 0
+    or claude_desktop_record.modules_load_file_created | bool
+
+- name: Remove the record file once nothing added by the role is left
+  ansible.builtin.file:
+    path: "{{ claude_desktop_record_file }}"
+    state: absent
+  become: true
+  when: >-
+    claude_desktop_record.kvm_members_added | length == 0
+    and claude_desktop_record.packages_added | length == 0
+    and not claude_desktop_record.modules_load_file_created | bool
