@@ -1,6 +1,13 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Look for the virtual console configuration
+  ansible.builtin.stat:
+    path: "{{ systemd_vconsole_setup_file.conf }}"
+  register: systemd_vconsole_setup_conf
+  become: true
+
+# Nothing to remove when the file does not exist.
 - name: Remove only the managed virtual console configuration block
   ansible.builtin.blockinfile:
     path: "{{ systemd_vconsole_setup_file.conf }}"
@@ -8,3 +15,4 @@
     state: "absent"
   become: true
   notify: "Apply virtual console configuration"
+  when: systemd_vconsole_setup_conf.stat.exists
