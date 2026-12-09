@@ -1,8 +1,15 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Install NVIDIA driver packages
-  ansible.builtin.package:
-    name: "{{ nvidia_pkg_names }}"
-    state: "present"
-  become: true
+- name: Setup the NVIDIA package repository
+  ansible.builtin.include_tasks: "repo/present.yml"
+  when:
+    - nvidia_manage_packages | bool
+    - nvidia_install_source == 'nvidia'
+
+- name: Install the NVIDIA driver packages
+  ansible.builtin.include_tasks: "packages/present.yml"
+  when: nvidia_manage_packages | bool
+
+- name: Configure the NVIDIA driver
+  ansible.builtin.include_tasks: "configure/main.yml"

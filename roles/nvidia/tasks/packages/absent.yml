@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Remove the NVIDIA driver and pinning packages
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ nvidia_remove_pkg_names }}"
+    pkg_manager_state: "absent"
+    pkg_manager_remove_level: "standard"
+    pkg_manager_update_cache: false
+
+- name: Reset the NVIDIA driver module stream
+  ansible.builtin.command:
+    argv: ["dnf", "--assumeyes", "module", "reset", "nvidia-driver"]
+  register: nvidia_module_reset
+  changed_when: "'Resetting modules' in nvidia_module_reset.stdout"
+  become: true
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - ansible_facts['distribution'] != 'Fedora'
+    - ansible_facts['distribution_major_version'] | int < 10
+    - nvidia_install_source == 'nvidia'
+    - nvidia_pkg_names | length == 0

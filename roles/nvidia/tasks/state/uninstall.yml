@@ -1,8 +1,18 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Remove NVIDIA driver packages
-  ansible.builtin.package:
-    name: "{{ nvidia_pkg_names }}"
-    state: "absent"
-  become: true
+# Removes everything 'present' created: driver and pinning packages, the module options file and, for
+# packages from NVIDIA's repository, the repository and its key. Kernel headers and service states set
+# by the driver packages are left as they are.
+- name: Remove the NVIDIA module options file
+  ansible.builtin.include_tasks: "configure/absent.yml"
+
+- name: Remove the NVIDIA driver packages
+  ansible.builtin.include_tasks: "packages/absent.yml"
+  when: nvidia_manage_packages | bool
+
+- name: Remove the NVIDIA package repository
+  ansible.builtin.include_tasks: "repo/absent.yml"
+  when:
+    - nvidia_manage_packages | bool
+    - nvidia_install_source == 'nvidia'

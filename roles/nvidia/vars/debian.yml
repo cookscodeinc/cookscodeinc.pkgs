@@ -1,5 +1,34 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-nvidia_pkg_names:
-  - ""
+# Packages per source and flavor. Ubuntu's own packages carry the branch in their names.
+nvidia_os_pkg_names:
+  nvidia:
+    proprietary:
+      - "cuda-drivers"
+    open:
+      - "nvidia-open"
+  distribution:
+    proprietary: >-
+      {{ ['nvidia-driver-' ~ nvidia_driver_branch] if ansible_facts['distribution'] == 'Ubuntu'
+         else ['nvidia-kernel-dkms', 'nvidia-driver', 'firmware-misc-nonfree'] }}
+    open: >-
+      {{ ['nvidia-driver-' ~ nvidia_driver_branch ~ '-open'] if ansible_facts['distribution'] == 'Ubuntu'
+         else ['nvidia-open-kernel-dkms', 'nvidia-driver', 'firmware-misc-nonfree'] }}
+
+# NVIDIA's branch and version locking packages (nvidia-driver-pinning-580, nvidia-driver-pinning-580.105.08).
+nvidia_os_pinning_pkg_prefix: "nvidia-driver-pinning-"
+
+nvidia_os_header_pkg_names:
+  - "linux-headers-{{ ansible_facts['kernel'] }}"
+
+# NVIDIA publishes the repository's current keyring under the same name for every release.
+nvidia_os_repo_key_name: "cuda-archive-keyring.gpg"
+nvidia_os_repo_id: "nvidia-cuda"
+nvidia_os_repo_name: "NVIDIA CUDA"
+
+nvidia_debian_uris: "{{ nvidia_repo_url_effective }}/"
+nvidia_debian_suites: "/"
+nvidia_debian_components: ""
+
+nvidia_os_initramfs_command: ["update-initramfs", "-u", "-k", "all"]

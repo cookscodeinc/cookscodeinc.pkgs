@@ -1,6 +1,76 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# -------------------------------------------------------------------------
+# Lifecycle
+# -------------------------------------------------------------------------
+# 'present' installs and configures; 'absent' and 'teardown' remove everything the role created
+# (packages, pinning package, repository, signing key and the module options file).
 nvidia_state: "present"
 nvidia_debug: false
+
+# -------------------------------------------------------------------------
+# Driver packages
+# -------------------------------------------------------------------------
+# Install and remove driver packages. Set to false to manage only the module options and the
+# suspend services of a driver installed some other way (configuration-only mode).
+nvidia_manage_packages: true
+
+# Where the packages come from:
+#   'nvidia'       NVIDIA's CUDA network repository (added and removed by this role, like docker_ce does
+#                  for Docker's repository).
+#   'distribution' The distribution's own packages (Debian needs contrib and non-free enabled; Ubuntu needs
+#                  nvidia_driver_branch). Not available on Red Hat family hosts.
+nvidia_install_source: "nvidia"
+
+# Kernel module flavor. 'proprietary' is required for Maxwell, Pascal and Volta GPUs; 'open' needs Turing
+# or newer.
+nvidia_driver_flavor: "proprietary"
+
+# Driver branch to hold the host on, for example "580" (the last branch supporting Maxwell, Pascal and
+# Volta). Empty follows the newest branch the source offers.
+nvidia_driver_branch: ""
+
+# Install the headers for the running kernel so DKMS can build the modules. They are shared with any other
+# DKMS module, so absent leaves them installed.
+nvidia_install_kernel_headers: true
+
+# Explicit package list. When not empty it replaces the packages the role works out from
+# nvidia_install_source, nvidia_driver_flavor and nvidia_driver_branch.
 nvidia_pkg_names: []
+
+# -------------------------------------------------------------------------
+# NVIDIA package repository (nvidia_install_source: 'nvidia')
+# -------------------------------------------------------------------------
+nvidia_download_url: "https://developer.download.nvidia.com"
+# Full repository and signing key URLs. Empty values are worked out from nvidia_download_url, the
+# distribution, its release and the CPU architecture.
+nvidia_repo_url: ""
+nvidia_repo_key_url: ""
+# Fingerprints the downloaded signing key may carry (40 hex digits each). When not empty, the run fails
+# before trusting a key that carries any other fingerprint.
+nvidia_repo_key_fingerprints: []
+
+# -------------------------------------------------------------------------
+# Kernel module options (/etc/modprobe.d)
+# -------------------------------------------------------------------------
+# Keep video memory across suspend and hibernate (NVreg_PreserveVideoMemoryAllocations=1). Without it the
+# screens can stay black after resume. Needs the nvidia-suspend/resume/hibernate services.
+nvidia_preserve_video_memory: false
+
+# Directory where the driver saves video memory during suspend (NVreg_TemporaryFilePath). It must be on
+# a disk with free space at least the size of the GPU's memory, not tmpfs.
+nvidia_temporary_file_path: "/var/tmp"
+
+# Let the kernel set display modes through nvidia-drm (modeset=1). Makes console switches and returning
+# from a lock screen more reliable.
+nvidia_drm_modeset: false
+
+# Further options for the nvidia module, for example {NVreg_EnableGpuFirmware: 0}.
+nvidia_module_options: {}
+
+# -------------------------------------------------------------------------
+# Suspend and resume services
+# -------------------------------------------------------------------------
+# Enable the driver's nvidia-suspend, nvidia-resume and nvidia-hibernate services (those installed).
+nvidia_manage_suspend_services: false

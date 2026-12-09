@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Verify the installation from the mock repository
+  hosts: molecule_targets
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  vars_files:
+    - "vars/mock.yml"
+  tasks:
+    - name: Inspect the files the role manages
+      ansible.builtin.stat:
+        path: "{{ nvidia_mock_path }}"
+      loop:
+        - "/etc/apt/sources.list.d/nvidia-cuda.sources"
+        - "/etc/apt/keyrings/nvidia-cuda.asc"
+        - "/etc/modprobe.d/nvidia-role-options.conf"
+      loop_control:
+        loop_var: nvidia_mock_path
+      register: nvidia_mock_files
+
+    - name: Read the module options file
+      ansible.builtin.slurp:
+        src: "/etc/modprobe.d/nvidia-role-options.conf"
+      register: nvidia_mock_options
+
+    - name: Read the package and service states
+      ansible.builtin.command:
+        argv:
+          - "sh"
+          - "-c"
+          - "dpkg-query -W -f='${Package} ${Status}\\n' cuda-drivers nvidia-open nvidia-driver-pinning-580 2>&1;
+            systemctl is-enabled nvidia-suspend.service nvidia-resume.service nvidia-hibernate.service"
+      changed_when: false
+      failed_when: false
+      register: nvidia_mock_state
+
+    - name: Require the expected installation
+      ansible.builtin.assert:
+        that:
+          - nvidia_mock_files.results | map(attribute='stat.exists') | list == [true, true, true]
+          - "'cuda-drivers install ok installed' in nvidia_mock_state.stdout"
+          - "'nvidia-driver-pinning-580 install ok installed' in nvidia_mock_state.stdout"
+          - "'nvidia-open install ok installed' not in nvidia_mock_state.stdout"
+          - nvidia_mock_state.stdout_lines[-3:] == ['enabled', 'enabled', 'enabled']
+          - >-
+            'options nvidia NVreg_PreserveVideoMemoryAllocations=1 NVreg_TemporaryFilePath=/var/tmp'
+            in nvidia_mock_text
+          - "'options nvidia-drm modeset=1' in nvidia_mock_text"
+        fail_msg: "{{ nvidia_mock_state.stdout }} / {{ nvidia_mock_text }}"
+      vars:
+        nvidia_mock_text: "{{ nvidia_mock_options.content | b64decode }}"
