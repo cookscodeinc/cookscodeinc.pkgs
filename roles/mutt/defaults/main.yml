@@ -2,4 +2,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 mutt_state: present
+
+# Accounts that get a ~/.muttrc. Keep passwords in Ansible Vault, e.g.
+# mutt_users:
+#   - name: alice
+#     address: alice@example.com
+#     password: "{{ vault_alice_mail_password }}"
+#     realname: Alice Example
+#     smtp_host: smtp.example.com
+mutt_users: []
 mutt_debug: false

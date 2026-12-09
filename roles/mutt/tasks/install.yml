@@ -2,12 +2,41 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 - name: Install Mutt package and dependencies.
-  ansible.builtin.apt:
+  ansible.builtin.package:
     name: "{{ mutt_pkg_names }}"
     state: present
+  become: true
 
-- name: Deploy .muttrc configuration
+# Loop over names only so no mail password appears in the task output.
+- name: Validate each account's mail settings
+  ansible.builtin.assert:
+    that:
+      - mutt_missing_settings | length == 0
+    fail_msg: "mutt_users entry '{{ mutt_account_name }}' is missing: {{ mutt_missing_settings | join(', ') }}"
+    quiet: true
+  loop: "{{ mutt_accounts | map(attribute='name') | list }}"
+  loop_control:
+    loop_var: mutt_account_name
+  vars:
+    mutt_account_settings: "{{ mutt_accounts | selectattr('name', 'equalto', mutt_account_name) | first }}"
+    mutt_missing_settings: >-
+      {{ mutt_required_settings
+         | reject('in', mutt_account_settings | dict2items
+                        | rejectattr('value', 'none')
+                        | rejectattr('value', 'equalto', '')
+                        | map(attribute='key') | list)
+         | list }}
+
+- name: Deploy each account's .muttrc
   ansible.builtin.template:
     src: muttrc.j2
-    dest: "~/.muttrc"
+    dest: "{{ ansible_facts.getent_passwd[mutt_account.name][4] }}/.muttrc"
+    owner: "{{ mutt_account.name }}"
+    group: "{{ ansible_facts.getent_passwd[mutt_account.name][2] }}"
     mode: "0600"
+  become: true
+  no_log: true
+  loop: "{{ mutt_accounts }}"
+  loop_control:
+    loop_var: mutt_account
+    label: "{{ mutt_account.name }}"

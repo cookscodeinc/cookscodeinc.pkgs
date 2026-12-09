@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Resolve the configured Rust accounts from the system account database.
+# Present requires every non-root account to exist; removal skips accounts that
+# are already gone.
+- name: Resolve Rust account details
+  ansible.builtin.getent:
+    database: passwd
+  become: true
+  when: rust_users | default([]) | length > 0
+
+- name: Validate configured Rust accounts
+  ansible.builtin.assert:
+    that:
+      - rust_user.name is defined
+      - rust_user.name | length > 0
+      - >-
+        rust_state | default('present') != 'present'
+        or rust_user.name == 'root'
+        or rust_user.name in ansible_facts.getent_passwd
+    fail_msg: "Each rust_users entry needs a 'name' that is an existing local account."
+    quiet: true
+  loop: "{{ rust_users | default([]) }}"
+  loop_control:
+    loop_var: rust_user
+    label: "{{ rust_user.name | default('undefined') }}"
+
+- name: Select the Rust accounts to manage
+  ansible.builtin.set_fact:
+    rust_accounts: >-
+      {{ rust_users | default([])
+         | rejectattr('name', 'equalto', 'root')
+         | selectattr('name', 'in', ansible_facts.getent_passwd | default({}))
+         | list }}

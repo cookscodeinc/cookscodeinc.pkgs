@@ -20,10 +20,24 @@
 - name: Prepare Mixxx repositories for {{ ansible_distribution }}
   ansible.builtin.include_tasks: "repo-{{ ansible_distribution | lower }}.yml"
   # Arch doesn't need repo prep, so we skip it
-  when: ansible_distribution in ['Ubuntu'] # , 'Debian', 'RedHat'
+  when:
+    - mixxx_state | default('present') == 'present'
+    - ansible_distribution in ['Ubuntu']  # , 'Debian', 'RedHat'
 
 - name: Install Mixxx
   ansible.builtin.include_tasks: install.yml
+  when: mixxx_state | default('present') == 'present'
 
 - name: Configure Mixxx
   ansible.builtin.include_tasks: configure.yml
+  when: mixxx_state | default('present') == 'present'
+
+- name: Uninstall Mixxx
+  ansible.builtin.include_tasks: uninstall.yml
+  when: mixxx_state | default('present') in ['absent', 'teardown']
+
+- name: Remove the Mixxx repository
+  ansible.builtin.include_tasks: teardown.yml
+  when:
+    - mixxx_state | default('present') == 'teardown'
+    - ansible_distribution in ['Ubuntu']

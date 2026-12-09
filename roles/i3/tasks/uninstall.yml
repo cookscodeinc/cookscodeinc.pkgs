@@ -1,7 +1,19 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Remove each account's generated i3 configuration
+  ansible.builtin.file:
+    path: "{{ ansible_facts.getent_passwd[i3_account.name][4] }}/.config/i3/config"
+    state: absent
+  become: true
+  loop: "{{ i3_accounts }}"
+  loop_control:
+    loop_var: i3_account
+    label: "{{ i3_account.name }}"
+  when: i3_state | default('present') == 'teardown'
+
 - name: Uninstall i3
   ansible.builtin.package:
     name: "{{ i3_pkg_names }}"
     state: absent
+  become: true

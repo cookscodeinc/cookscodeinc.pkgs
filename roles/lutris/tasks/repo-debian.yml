@@ -11,8 +11,8 @@
 
 - name: Download lutris armored GPG key
   ansible.builtin.get_url:
-    url: "{{ lutris_repo_gpg_url }}"
-    dest: "{{ lutris_files.gpg }}"
+    url: "{{ lutris_gpg_url }}"
+    dest: "{{ lutris_file.gpg }}"
     mode: "0644"
     owner: root
     group: root
@@ -28,6 +28,7 @@
 - name: Run apt-get update
   ansible.builtin.apt:
     update_cache: true
+  changed_when: false
 
 # - name: Convert Lutris armored text to binary GPG format
 #  ansible.builtin.command:

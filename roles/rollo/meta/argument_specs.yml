@@ -11,8 +11,23 @@ argument_specs:
         default: "1.8.4-1"
       rollo_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
         default: "present"
+        choices:
+          - "present"
+          - "absent"
+          - "teardown"
+        description: "`present` installs the driver, adds the printer queue and adds `rollo_users` to `lp`; `absent` and
+          `teardown` remove the queue and driver."
+      rollo_users:
+        type: "list"
+        elements: "dict"
+        description: "Existing local accounts added to the `lp` printing group. Each entry needs `name`; root is
+          skipped."
+        options:
+          name:
+            type: "str"
+            required: true
+            description: "Local account name."
       rollo_printer_name:
         type: "str"
         description: "Printer queue name."

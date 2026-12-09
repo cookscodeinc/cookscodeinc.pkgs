@@ -6,7 +6,7 @@
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `openvpn_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `openvpn_state` | str | `present` installs; `absent` and `teardown` uninstall the packages (no-op until package names are set). Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `openvpn_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
 
 ## Author Information

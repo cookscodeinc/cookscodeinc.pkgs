@@ -2,4 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 rust_state: present
+
+# Existing local accounts whose home directories this role manages.
+rust_users:
+  - name: "{{ ansible_user | default(ansible_user_id) }}"
 rust_debug: false

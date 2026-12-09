@@ -7,8 +7,41 @@ argument_specs:
     options:
       mutt_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
         default: "present"
+        choices:
+          - "present"
+          - "absent"
+          - "teardown"
+        description: "`present` installs and writes each account's `~/.muttrc`; `absent` uninstalls; `teardown` also
+          deletes each `~/.muttrc`."
+      mutt_users:
+        type: "list"
+        elements: "dict"
+        default: []
+        description: "Existing local accounts that get a `~/.muttrc` (mode 0600). Each entry needs `name`, `address`,
+          `password`, `realname` and `smtp_host`; `smtp_port` defaults to 465. Root is skipped."
+        options:
+          name:
+            type: "str"
+            required: true
+            description: "Local account name."
+          address:
+            type: "str"
+            description: "Mail address, also the IMAP and SMTP login."
+          password:
+            type: "str"
+            no_log: true
+            description: "Mail password. Use Ansible Vault."
+          realname:
+            type: "str"
+            description: "Display name for outgoing mail."
+          smtp_host:
+            type: "str"
+            description: "SMTP server host name."
+          smtp_port:
+            type: "int"
+            default: 465
+            description: "SMTP over TLS port."
       mutt_debug:
         type: "bool"
         description: "Display the requested role state without exposing configuration secrets."

@@ -3,14 +3,10 @@
 ---
 - name: Display ruby role state
   ansible.builtin.debug:
-    msg: "{{ ruby_state }}"
+    msg:
+      state: "{{ ruby_state }}"
+      users: "{{ ruby_users | default([]) | map(attribute='name') | list }}"
   when: ruby_debug | bool
-
-- name: Collect running user facts
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.general
-    tasks_from: sudo_user_facts.yml
-  when: sudo_user is not defined
 
 - name: Load Ruby OS-specific variables
   ansible.builtin.include_vars: "{{ ruby_vars_file }}"
@@ -20,13 +16,13 @@
     loop_var: ruby_vars_file
     label: "{{ ruby_vars_file }}"
 
+- name: Resolve Ruby accounts
+  ansible.builtin.include_tasks: users.yml
 
-- name: Ruby Install
+- name: Install Ruby
   ansible.builtin.include_tasks: install.yml
   when: ruby_state | default('present') == 'present'
 
 - name: Uninstall Ruby
   ansible.builtin.include_tasks: uninstall.yml
-  when:
-    - ruby_state | default('present') == 'absent'
-    - ruby_pkg_names[0] in ansible_facts.packages
+  when: ruby_state | default('present') in ['absent', 'teardown']

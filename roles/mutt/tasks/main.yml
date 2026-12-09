@@ -3,7 +3,9 @@
 ---
 - name: Display mutt role state
   ansible.builtin.debug:
-    msg: "{{ mutt_state }}"
+    msg:
+      state: "{{ mutt_state }}"
+      users: "{{ mutt_users | default([]) | map(attribute='name') | list }}"
   when: mutt_debug | bool
 
 - name: Load Mutt OS-specific variables
@@ -14,6 +16,8 @@
     loop_var: mutt_vars_file
     label: "{{ mutt_vars_file }}"
 
+- name: Resolve Mutt accounts
+  ansible.builtin.include_tasks: users.yml
 
 - name: Install Mutt
   ansible.builtin.include_tasks: install.yml
@@ -21,6 +25,4 @@
 
 - name: Uninstall Mutt
   ansible.builtin.include_tasks: uninstall.yml
-  when:
-    - mutt_state | default('present') == 'absent'
-    - mutt_pkg_names[0] in ansible_facts.packages
+  when: mutt_state | default('present') in ['absent', 'teardown']

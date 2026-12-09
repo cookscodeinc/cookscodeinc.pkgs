@@ -7,8 +7,12 @@ argument_specs:
     options:
       mdadm_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
         default: "present"
+        choices:
+          - "present"
+          - "absent"
+          - "teardown"
+        description: "`present` installs; `absent` and `teardown` uninstall the packages."
       mdadm_mount_directory:
         type: "str"
         description: "RAID mount directory."

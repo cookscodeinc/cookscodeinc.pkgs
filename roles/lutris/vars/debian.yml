@@ -28,6 +28,6 @@ lutris_gpg_url: >-
   {{ lutris_repo_url }}/Release.key
 
 lutris_repo_line: >-
-  deb [signed-by={{ lutris_files.gpg }}]
+  deb [signed-by={{ lutris_file.gpg }}]
   {{ lutris_repo_base_url }}/Debian_12/
   ./

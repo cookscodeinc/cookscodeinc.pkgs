@@ -21,6 +21,4 @@
 
 - name: Uninstall tftpd-hpa
   ansible.builtin.include_tasks: uninstall.yml
-  when:
-    - tftpd_hpa_state | default('present') == 'absent'
-    - tftpd_hpa_pkg_names[0] in ansible_facts.packages
+  when: tftpd_hpa_state | default('present') in ['absent', 'teardown']
