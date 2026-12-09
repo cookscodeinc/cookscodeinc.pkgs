@@ -1,3 +1,70 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# -------------------------------------------------------------------------
+# NVIDIA repository layout
+# -------------------------------------------------------------------------
+# NVIDIA names repositories after the distribution and release (debian13, ubuntu2404, rhel9, fedora42)
+# and the architecture (x86_64, sbsa).
+nvidia_repo_distribution: >-
+  {{ (ansible_facts['distribution'] | lower)
+     ~ (ansible_facts['distribution_version'] | replace('.', '')
+        if ansible_facts['distribution'] == 'Ubuntu'
+        else ansible_facts['distribution_major_version']) }}
+nvidia_repo_arch: "{{ nvidia_repo_arch_map[ansible_facts['architecture']] | default(ansible_facts['architecture']) }}"
+nvidia_repo_arch_map:
+  x86_64: "x86_64"
+  aarch64: "sbsa"
+
+nvidia_repo_url_effective: >-
+  {{ nvidia_repo_url if nvidia_repo_url | length > 0
+     else nvidia_download_url ~ '/compute/cuda/repos/'
+          ~ (nvidia_os_repo_distribution | default(nvidia_repo_distribution)) ~ '/' ~ nvidia_repo_arch }}
+nvidia_repo_key_url_effective: >-
+  {{ nvidia_repo_key_url if nvidia_repo_key_url | length > 0
+     else nvidia_repo_url_effective ~ '/' ~ nvidia_os_repo_key_name }}
+
+nvidia_repo_id: "{{ nvidia_os_repo_id | default('nvidia-cuda') }}"
+nvidia_repo_name: "{{ nvidia_os_repo_name | default('NVIDIA CUDA') }}"
+
+# -------------------------------------------------------------------------
+# Packages
+# -------------------------------------------------------------------------
+nvidia_source_pkg_names: "{{ nvidia_os_pkg_names[nvidia_install_source][nvidia_driver_flavor] | default([]) }}"
+nvidia_driver_pkg_names: "{{ nvidia_pkg_names if nvidia_pkg_names | length > 0 else nvidia_source_pkg_names }}"
+nvidia_pinning_pkg_names: >-
+  {{ [nvidia_os_pinning_pkg_prefix ~ nvidia_driver_branch]
+     if (nvidia_install_source == 'nvidia' and nvidia_driver_branch | length > 0
+         and nvidia_os_pinning_pkg_prefix | default('') | length > 0)
+     else [] }}
+nvidia_header_pkg_names: "{{ nvidia_os_header_pkg_names if nvidia_install_kernel_headers | bool else [] }}"
+nvidia_remove_pkg_names: "{{ nvidia_driver_pkg_names + nvidia_pinning_pkg_names }}"
+
+# Red Hat family: dnf module stream that selects branch and flavor.
+nvidia_module_stream: >-
+  {{ 'nvidia-driver:'
+     ~ (nvidia_driver_branch if nvidia_driver_branch | length > 0 else 'latest')
+     ~ '-' ~ ('dkms' if nvidia_driver_flavor == 'proprietary' else 'open') }}
+
+# -------------------------------------------------------------------------
+# Kernel module options
+# -------------------------------------------------------------------------
+nvidia_kernel_module: "{{ nvidia_os_kernel_module | default('nvidia') }}"
+nvidia_drm_kernel_module: "{{ nvidia_os_drm_kernel_module | default('nvidia-drm') }}"
+# Named to sort after the nvidia-options.conf some distribution packages ship, so these values win.
+nvidia_modprobe_file: "/etc/modprobe.d/nvidia-role-options.conf"
+nvidia_effective_module_options: >-
+  {{ ({'NVreg_PreserveVideoMemoryAllocations': 1, 'NVreg_TemporaryFilePath': nvidia_temporary_file_path}
+      if nvidia_preserve_video_memory | bool else {})
+     | combine(nvidia_module_options) }}
+nvidia_manage_modprobe_file: >-
+  {{ nvidia_effective_module_options | length > 0 or nvidia_drm_modeset | bool }}
+nvidia_initramfs_command: "{{ nvidia_os_initramfs_command }}"
+
+# -------------------------------------------------------------------------
+# Services
+# -------------------------------------------------------------------------
+nvidia_suspend_services:
+  - "nvidia-suspend.service"
+  - "nvidia-resume.service"
+  - "nvidia-hibernate.service"

@@ -1,3 +1,26 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# Red Hat family hosts install from NVIDIA's repository only; the branch and flavor are chosen with the
+# nvidia-driver dnf module stream (nvidia_module_stream). DKMS comes from EPEL on EL 8/9.
+nvidia_os_pkg_names:
+  nvidia:
+    proprietary:
+      - "cuda-drivers"
+    open:
+      - "nvidia-open"
+
+nvidia_os_pinning_pkg_prefix: ""
+
+nvidia_os_header_pkg_names:
+  - "kernel-devel-{{ ansible_facts['kernel'] }}"
+
+# Rocky, AlmaLinux and other EL rebuilds use NVIDIA's rhel repositories.
+nvidia_os_repo_distribution: >-
+  {{ 'fedora' ~ ansible_facts['distribution_major_version'] if ansible_facts['distribution'] == 'Fedora'
+     else 'rhel' ~ ansible_facts['distribution_major_version'] }}
+nvidia_os_repo_key_name: "D42D0685.pub"
+nvidia_os_repo_id: "nvidia-cuda"
+nvidia_os_repo_name: "NVIDIA CUDA"
+
+nvidia_os_initramfs_command: ["dracut", "--force", "--regenerate-all"]

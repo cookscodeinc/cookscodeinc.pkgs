@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Check the directory that receives video memory during suspend
+  when: nvidia_preserve_video_memory | bool
+  block:
+    - name: Read the temporary file directory
+      ansible.builtin.stat:
+        path: "{{ nvidia_temporary_file_path }}"
+      register: nvidia_temporary_dir
+
+    - name: Read the file system type under the temporary file directory
+      ansible.builtin.command:
+        argv: ["findmnt", "--noheadings", "--output", "FSTYPE", "--target", "{{ nvidia_temporary_file_path }}"]
+      register: nvidia_temporary_fstype
+      changed_when: false
+      when: nvidia_temporary_dir.stat.isdir | default(false)
+
+    - name: Require a directory on disk, not in memory
+      ansible.builtin.assert:
+        that:
+          - nvidia_temporary_dir.stat.isdir | default(false)
+          - nvidia_temporary_fstype.stdout | trim not in ['tmpfs', 'ramfs']
+        fail_msg: >-
+          {{ nvidia_temporary_file_path }} must be an existing directory on disk (found
+          {{ nvidia_temporary_fstype.stdout | default('no directory') | trim }}). Saving video memory to tmpfs
+          uses RAM and can make suspend fail.
+        quiet: true
+
+- name: Write the NVIDIA kernel module options
+  ansible.builtin.template:
+    src: "nvidia-role-options.conf.j2"
+    dest: "{{ nvidia_modprobe_file }}"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  become: true
+  notify:
+    - "Rebuild the initramfs for the NVIDIA module options"
+    - "Report that the NVIDIA module options need a reboot"
+  when: nvidia_manage_modprobe_file | bool
+
+- name: Remove the NVIDIA kernel module options when none are set
+  ansible.builtin.include_tasks: "absent.yml"
+  when: not nvidia_manage_modprobe_file | bool

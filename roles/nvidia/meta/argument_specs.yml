@@ -3,19 +3,97 @@
 ---
 argument_specs:
   main:
-    short_description: "Manage nvidia."
+    short_description: "Install, configure or remove the NVIDIA GPU driver."
+    description: >-
+      Installs the NVIDIA driver from NVIDIA's CUDA repository or the distribution, holds it on a chosen
+      branch, and manages the kernel module options and services that make suspend and resume work.
+    author: "Jared W. Cook"
     options:
+      # -------------------------------------------------------------------------
+      # Lifecycle
+      # -------------------------------------------------------------------------
       nvidia_state:
         type: "str"
-        description: "Role lifecycle state."
+        description: "Role lifecycle state. 'absent' and 'teardown' remove everything 'present' created."
         default: "present"
         choices: ["present", "absent", "teardown"]
       nvidia_debug:
         type: "bool"
         description: "Display non-sensitive role settings."
         default: false
+      # -------------------------------------------------------------------------
+      # Driver packages
+      # -------------------------------------------------------------------------
+      nvidia_manage_packages:
+        type: "bool"
+        description: "Install and remove the driver packages. False manages only module options and services."
+        default: true
+      nvidia_install_source:
+        type: "str"
+        description: "Where driver packages come from: NVIDIA's CUDA repository or the distribution."
+        default: "nvidia"
+        choices: ["nvidia", "distribution"]
+      nvidia_driver_flavor:
+        type: "str"
+        description: "Kernel module flavor. 'proprietary' for Maxwell, Pascal and Volta; 'open' for Turing and newer."
+        default: "proprietary"
+        choices: ["proprietary", "open"]
+      nvidia_driver_branch:
+        type: "str"
+        description: "Driver branch or version to hold the host on (for example '580'). Empty follows the newest."
+        default: ""
+      nvidia_install_kernel_headers:
+        type: "bool"
+        description: "Install the running kernel's headers for DKMS. Absent leaves them installed."
+        default: true
       nvidia_pkg_names:
         type: "list"
-        description: "Packages from trusted configured OS repositories."
-        default: []
         elements: "str"
+        description: "Explicit driver package list that replaces the packages the role works out."
+        default: []
+      # -------------------------------------------------------------------------
+      # NVIDIA package repository
+      # -------------------------------------------------------------------------
+      nvidia_download_url:
+        type: "str"
+        description: "Base URL of NVIDIA's package repositories."
+        default: "https://developer.download.nvidia.com"
+      nvidia_repo_url:
+        type: "str"
+        description: "Full repository URL. Empty is worked out from the download URL, distribution and architecture."
+        default: ""
+      nvidia_repo_key_url:
+        type: "str"
+        description: "Full signing key URL. Empty uses the repository's published keyring."
+        default: ""
+      nvidia_repo_key_fingerprints:
+        type: "list"
+        elements: "str"
+        description: "Fingerprints the signing key may carry; any other fingerprint fails the run before trust."
+        default: []
+      # -------------------------------------------------------------------------
+      # Kernel module options
+      # -------------------------------------------------------------------------
+      nvidia_preserve_video_memory:
+        type: "bool"
+        description: "Set NVreg_PreserveVideoMemoryAllocations=1 so video memory survives suspend and hibernate."
+        default: false
+      nvidia_temporary_file_path:
+        type: "str"
+        description: "Directory on disk (not tmpfs) where video memory is saved during suspend."
+        default: "/var/tmp"
+      nvidia_drm_modeset:
+        type: "bool"
+        description: "Set nvidia-drm modeset=1 so the kernel handles display mode setting."
+        default: false
+      nvidia_module_options:
+        type: "dict"
+        description: "Further options for the nvidia kernel module, merged over the role's own."
+        default: {}
+      # -------------------------------------------------------------------------
+      # Suspend and resume services
+      # -------------------------------------------------------------------------
+      nvidia_manage_suspend_services:
+        type: "bool"
+        description: "Enable the installed nvidia-suspend, nvidia-resume and nvidia-hibernate services."
+        default: false
