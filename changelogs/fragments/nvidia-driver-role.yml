@@ -1,0 +1,15 @@
+---
+major_changes:
+  - >-
+    nvidia - install the driver from NVIDIA's CUDA repository (added and removed with cookscodeinc.utils.repo_add,
+    with an optional signing key fingerprint check) or from the distribution, choose the proprietary or open kernel
+    modules, and
+    hold the host on a driver branch (nvidia_driver_branch, NVIDIA's pinning packages on Debian and Ubuntu, the
+    nvidia-driver module stream on EL 8/9). nvidia_pkg_names is no longer required; when set it still replaces the
+    package list. absent and teardown now also remove the repository, key and module options file.
+minor_changes:
+  - >-
+    nvidia - optional suspend and resume settings, all off by default: nvidia_preserve_video_memory
+    (NVreg_PreserveVideoMemoryAllocations with an on-disk NVreg_TemporaryFilePath), nvidia_drm_modeset,
+    nvidia_module_options and nvidia_manage_suspend_services. Changed options rebuild the initramfs and report the
+    reboot they need; the role never reboots. nvidia_manage_packages false manages only these settings.

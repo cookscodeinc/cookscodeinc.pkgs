@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Install the NVIDIA driver from the mock repository
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+  vars_files:
+    - "vars/mock.yml"
+  tasks:
+    - name: Apply the role with state present
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.nvidia"
+      vars:
+        nvidia_state: "present"

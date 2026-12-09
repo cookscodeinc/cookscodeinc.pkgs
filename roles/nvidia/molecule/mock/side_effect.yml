@@ -1,0 +1,115 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Remove, refuse bad settings, configuration-only mode and teardown
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+  vars_files:
+    - "vars/mock.yml"
+  tasks:
+    - name: Apply the role with state absent
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.nvidia"
+      vars:
+        nvidia_state: "absent"
+
+    - name: Flush the initramfs handler before checking
+      ansible.builtin.meta: flush_handlers
+
+    - name: Require that absent removed everything present created
+      ansible.builtin.include_tasks: "tasks/removed.yml"
+
+    - name: Refuse a key whose fingerprint differs
+      block:
+        - name: Apply the role with an unexpected fingerprint
+          ansible.builtin.include_role:
+            name: "cookscodeinc.pkgs.nvidia"
+          vars:
+            nvidia_state: "present"
+            nvidia_repo_key_fingerprints: ["0000000000000000000000000000000000000000"]
+
+        - name: The run must not get here
+          ansible.builtin.fail:
+            msg: "The role trusted a key with an unexpected fingerprint."
+      rescue:
+        - name: Require that the failure was the key check
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result.msg is search('Nothing was trusted')
+
+    - name: Require that nothing was trusted or installed
+      ansible.builtin.include_tasks: "tasks/removed.yml"
+
+    - name: Refuse a temporary file path in memory
+      block:
+        - name: Apply the role configuration-only with the path on tmpfs
+          ansible.builtin.include_role:
+            name: "cookscodeinc.pkgs.nvidia"
+          vars:
+            nvidia_state: "present"
+            nvidia_manage_packages: false
+            nvidia_temporary_file_path: "/dev/shm"
+
+        - name: The run must not get here
+          ansible.builtin.fail:
+            msg: "The role accepted a temporary file path on tmpfs."
+      rescue:
+        - name: Require that the failure was the file system check
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result.msg is search('must be an existing directory on disk')
+
+    - name: Require that the refused run wrote nothing
+      ansible.builtin.include_tasks: "tasks/removed.yml"
+
+    - name: Install the open flavor with packages
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.nvidia"
+      vars:
+        nvidia_state: "present"
+        nvidia_driver_flavor: "open"
+
+    - name: Remove only the configuration, keeping the packages
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.nvidia"
+      vars:
+        nvidia_state: "absent"
+        nvidia_manage_packages: false
+
+    - name: Flush the initramfs handler before checking
+      ansible.builtin.meta: flush_handlers
+
+    - name: Read what configuration-only removal left
+      ansible.builtin.command:
+        argv:
+          - "sh"
+          - "-c"
+          - "dpkg-query -W -f='${Package} ${Status}\\n' nvidia-open nvidia-driver-pinning-580;
+            test ! -e /etc/modprobe.d/nvidia-role-options.conf && echo options-file-removed"
+      changed_when: false
+      register: nvidia_mock_config_only
+
+    - name: Require that only the options file went
+      ansible.builtin.assert:
+        that:
+          - "'nvidia-open install ok installed' in nvidia_mock_config_only.stdout"
+          - "'nvidia-driver-pinning-580 install ok installed' in nvidia_mock_config_only.stdout"
+          - "'options-file-removed' in nvidia_mock_config_only.stdout"
+
+    - name: Apply the role with state teardown
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.nvidia"
+      vars:
+        nvidia_state: "teardown"
+        nvidia_driver_flavor: "open"
+
+    - name: Flush the initramfs handler before checking
+      ansible.builtin.meta: flush_handlers
+
+    - name: Require that teardown removed everything present created
+      ansible.builtin.include_tasks: "tasks/removed.yml"

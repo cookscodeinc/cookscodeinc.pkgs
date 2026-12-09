@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The nvidia modules are loaded from the initramfs on many hosts, so module options only take effect
+# after it is rebuilt and the host reboots. The role never reboots the host itself.
+- name: Rebuild the initramfs for the NVIDIA module options
+  ansible.builtin.command:
+    argv: "{{ nvidia_initramfs_command }}"
+  changed_when: true
+  become: true
+
+- name: Report that the NVIDIA module options need a reboot
+  ansible.builtin.debug:
+    msg: >-
+      {{ nvidia_modprobe_file }} changed and the initramfs was rebuilt. The new NVIDIA module options take
+      effect at the next reboot; this role does not reboot the host.

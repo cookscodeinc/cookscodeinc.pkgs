@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Controller file written by prepare.yml: the throwaway key's fingerprint.
+nvidia_mock_state_file: >-
+  {{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/nvidia_mock.json
+# Target path used only by this scenario.
+nvidia_mock_dir: "/opt/nvidia-mock"
+nvidia_mock_packages: ["cuda-drivers", "nvidia-open", "nvidia-driver-pinning-580"]
+
+# Role settings for the mock repository (play vars, above the role defaults). The key URL is left to the
+# role, which looks for cuda-archive-keyring.gpg next to the index as in NVIDIA's repositories.
+nvidia_repo_url: "file://{{ nvidia_mock_dir }}/repo"
+nvidia_repo_key_fingerprints:
+  - "{{ (lookup('ansible.builtin.file', nvidia_mock_state_file) | from_json).fingerprint }}"
+nvidia_driver_branch: "580"
+# The target has no route to the distribution mirrors; header package names are covered by unit tests.
+nvidia_install_kernel_headers: false
+nvidia_preserve_video_memory: true
+nvidia_drm_modeset: true
+nvidia_manage_suspend_services: true
