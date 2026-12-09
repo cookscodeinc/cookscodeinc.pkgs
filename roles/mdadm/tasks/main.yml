@@ -21,6 +21,4 @@
 
 - name: Uninstall mdadm
   ansible.builtin.include_tasks: uninstall.yml
-  when:
-    - mdadm_state | default('present') == 'absent'
-    - mdadm_pkg_names[0] in ansible_facts.packages
+  when: mdadm_state | default('present') in ['absent', 'teardown']

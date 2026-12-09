@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Resolve the configured i3 accounts from the system account database.
+# Present requires every non-root account to exist; removal skips accounts that
+# are already gone.
+- name: Resolve i3 account details
+  ansible.builtin.getent:
+    database: passwd
+  become: true
+  when: i3_users | default([]) | length > 0
+
+- name: Validate configured i3 accounts
+  ansible.builtin.assert:
+    that:
+      - i3_user.name is defined
+      - i3_user.name | length > 0
+      - >-
+        i3_state | default('present') != 'present'
+        or i3_user.name == 'root'
+        or i3_user.name in ansible_facts.getent_passwd
+    fail_msg: "Each i3_users entry needs a 'name' that is an existing local account."
+    quiet: true
+  loop: "{{ i3_users | default([]) }}"
+  loop_control:
+    loop_var: i3_user
+    label: "{{ i3_user.name | default('undefined') }}"
+
+- name: Select the i3 accounts to manage
+  ansible.builtin.set_fact:
+    i3_accounts: >-
+      {{ i3_users | default([])
+         | rejectattr('name', 'equalto', 'root')
+         | selectattr('name', 'in', ansible_facts.getent_passwd | default({}))
+         | list }}

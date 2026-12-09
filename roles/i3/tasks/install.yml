@@ -5,15 +5,31 @@
   ansible.builtin.package:
     name: "{{ i3_pkg_names }}"
     state: present
+  become: true
 
-- name: Generate i3 configuration files
+- name: Create each account's i3 configuration directories
+  ansible.builtin.file:
+    path: "{{ ansible_facts.getent_passwd[i3_dir.0.name][4] }}/{{ i3_dir.1 }}"
+    state: directory
+    owner: "{{ i3_dir.0.name }}"
+    group: "{{ ansible_facts.getent_passwd[i3_dir.0.name][2] }}"
+    mode: "0755"
+  become: true
+  loop: "{{ i3_accounts | product(['.config', '.config/i3']) | list }}"
+  loop_control:
+    loop_var: i3_dir
+    label: "{{ i3_dir.0.name }}: ~/{{ i3_dir.1 }}"
+
+- name: Generate each account's i3 configuration
   ansible.builtin.template:
-    src: "conf.j2"
-    dest: "/home/{{ user }}/.config/i3/config"
-    group: "{{ user }}"
-    owner: "{{ user }}"
+    src: "config.j2"
+    dest: "{{ ansible_facts.getent_passwd[i3_account.name][4] }}/.config/i3/config"
+    owner: "{{ i3_account.name }}"
+    group: "{{ ansible_facts.getent_passwd[i3_account.name][2] }}"
     mode: "0644"
     backup: true
-  loop: "{{ i3_users }}"
+  become: true
+  loop: "{{ i3_accounts }}"
   loop_control:
-    loop_var: user
+    loop_var: i3_account
+    label: "{{ i3_account.name }}"

@@ -13,7 +13,7 @@ $ ansible-playbook cookscodeinc.pkgs.mixxx.yml -K
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
 | `mixxx_conf` | dict | Application configuration mapping. | `{"gpg": "0x4716DAB5"}` |
-| `mixxx_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `mixxx_state` | str | `present` adds the repository, installs and configures; `absent` uninstalls and removes the library path file; `teardown` also removes the repository. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `mixxx_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
 
 ## Author Information

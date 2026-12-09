@@ -21,6 +21,4 @@
 
 - name: Uninstall OpenVPN
   ansible.builtin.include_tasks: uninstall.yml
-  when:
-    - openvpn_state | default('present') == 'absent'
-    - openvpn_pkg_names[0] in ansible_facts.packages
+  when: openvpn_state | default('present') in ['absent', 'teardown']

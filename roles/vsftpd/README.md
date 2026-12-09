@@ -10,7 +10,7 @@
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `vsftpd_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `vsftpd_state` | str | `present` installs; `absent` and `teardown` stop the service, remove the configuration file and uninstall. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `vsftpd_port` | str | Service port; retains the existing default value type. | `"21"` |
 | `vsftpd_data_port` | str | FTP data port. | `"20"` |
 | `vsftpd_anonymous_enable` | str | Existing vsftpd anonymous enable configuration setting. | `"NO"` |

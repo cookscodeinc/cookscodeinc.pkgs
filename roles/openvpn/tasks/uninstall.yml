@@ -5,3 +5,4 @@
   ansible.builtin.package:
     name: "{{ openvpn_pkg_names }}"
     state: absent
+  when: openvpn_pkg_names | default([]) | length > 0

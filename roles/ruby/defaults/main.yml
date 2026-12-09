@@ -2,4 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 ruby_state: present
+
+# Existing local accounts whose home directories this role manages.
+ruby_users:
+  - name: "{{ ansible_user | default(ansible_user_id) }}"
 ruby_debug: false

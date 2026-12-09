@@ -7,12 +7,23 @@ argument_specs:
     options:
       i3_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
         default: "present"
+        choices:
+          - "present"
+          - "absent"
+          - "teardown"
+        description: "`present` installs and writes each account's `~/.config/i3/config`; `absent` uninstalls;
+          `teardown` also deletes the generated config."
       i3_users:
         type: "list"
-        description: "Accounts for which to configure the desktop."
-        elements: "str"
+        elements: "dict"
+        description: "Existing local accounts that get a generated `~/.config/i3/config`. Each entry needs `name`; root
+          is skipped."
+        options:
+          name:
+            type: "str"
+            required: true
+            description: "Local account name."
       i3_video_ports:
         type: "list"
         description: "Display output names."
