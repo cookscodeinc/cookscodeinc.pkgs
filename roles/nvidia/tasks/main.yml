@@ -1,26 +1,38 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Validate NVIDIA driver package selection
-  ansible.builtin.assert:
-    that:
-      - nvidia_pkg_names | length > 0
-      - nvidia_pkg_names | reject('equalto', '') | list | length == nvidia_pkg_names | length
-    fail_msg: "Set explicit package names available from the configured operating-system repositories."
+- name: Load NVIDIA driver OS-specific variables
+  ansible.builtin.include_vars: "{{ nvidia_vars }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: nvidia_vars
+    label: "Loading variables file: {{ nvidia_vars }}"
+
+- name: Validate NVIDIA driver settings
+  ansible.builtin.include_tasks: "validate.yml"
 
 - name: Display NVIDIA driver configuration
   ansible.builtin.debug:
-    msg: "{{ nvidia_state }}"
+    msg:
+      - "nvidia_state: {{ nvidia_state }}"
+      - "nvidia_manage_packages: {{ nvidia_manage_packages }}"
+      - "nvidia_install_source: {{ nvidia_install_source }}"
+      - "nvidia_driver_pkg_names: {{ nvidia_driver_pkg_names }}"
+      - "nvidia_pinning_pkg_names: {{ nvidia_pinning_pkg_names }}"
+      - "nvidia_repo_url: {{ nvidia_repo_url_effective }}"
+      - "nvidia_module_options: {{ nvidia_effective_module_options }}"
+      - "nvidia_drm_modeset: {{ nvidia_drm_modeset }}"
   when: nvidia_debug | bool
 
-- name: Install NVIDIA driver
+- name: Install and configure the NVIDIA driver
   ansible.builtin.include_tasks: "state/install.yml"
   when: nvidia_state == 'present'
 
-- name: Remove NVIDIA driver
+- name: Remove the NVIDIA driver
   ansible.builtin.include_tasks: "state/uninstall.yml"
   when: nvidia_state == 'absent'
 
-- name: Teardown NVIDIA driver
+- name: Teardown the NVIDIA driver, its repository and configuration
   ansible.builtin.include_tasks: "state/teardown.yml"
   when: nvidia_state == 'teardown'

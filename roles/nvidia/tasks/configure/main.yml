@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Manage the NVIDIA kernel module options
+  ansible.builtin.include_tasks: "01_modprobe.yml"
+
+- name: Manage the NVIDIA suspend and resume services
+  ansible.builtin.include_tasks: "02_suspend_services.yml"
+  when: nvidia_manage_suspend_services | bool

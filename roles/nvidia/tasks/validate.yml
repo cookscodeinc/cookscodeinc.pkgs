@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require a supported platform and settings
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] in ['Debian', 'RedHat']
+      - nvidia_install_source in ['nvidia', 'distribution']
+      - nvidia_driver_flavor in ['proprietary', 'open']
+      - nvidia_driver_branch | string is match('^([0-9]+([.][0-9]+)*)?$')
+      - nvidia_pkg_names | reject('equalto', '') | list | length == nvidia_pkg_names | length
+      - nvidia_repo_key_fingerprints | map('upper') | reject('match', '^[0-9A-F]{40}$') | list | length == 0
+    fail_msg: >-
+      Unsupported settings: os_family {{ ansible_facts['os_family'] }}, source {{ nvidia_install_source }},
+      flavor {{ nvidia_driver_flavor }}, branch '{{ nvidia_driver_branch }}'. Package names must not be empty
+      and key fingerprints must be 40 hex digits.
+    quiet: true
+
+- name: Require packages the chosen source provides
+  ansible.builtin.assert:
+    that:
+      - nvidia_driver_pkg_names | length > 0
+      - >-
+        nvidia_pkg_names | length > 0 or nvidia_install_source != 'distribution'
+        or ansible_facts['distribution'] != 'Ubuntu' or nvidia_driver_branch | length > 0
+      - >-
+        nvidia_pkg_names | length > 0 or nvidia_install_source != 'distribution'
+        or ansible_facts['distribution'] != 'Debian' or nvidia_driver_branch | length == 0
+    fail_msg: >-
+      No driver packages for source '{{ nvidia_install_source }}' on {{ ansible_facts['distribution'] }}:
+      Red Hat family hosts install only from NVIDIA's repository, Ubuntu's own packages need
+      nvidia_driver_branch, and Debian ships one driver version (leave nvidia_driver_branch empty).
+    quiet: true
+  when:
+    - nvidia_manage_packages | bool
+    - nvidia_state == 'present'
+
+- name: Require an absolute temporary file path when video memory is preserved
+  ansible.builtin.assert:
+    that:
+      - nvidia_temporary_file_path is match('^/')
+      - "' ' not in nvidia_temporary_file_path"
+    fail_msg: "nvidia_temporary_file_path must be an absolute path without spaces."
+    quiet: true
+  when:
+    - nvidia_preserve_video_memory | bool
+    - nvidia_state == 'present'
