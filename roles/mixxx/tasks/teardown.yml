@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Remove the Mixxx repository files
+  become: true
+  ansible.builtin.file:
+    path: "{{ mixxx_repo_path }}"
+    state: absent
+  loop:
+    - "{{ mixxx_file.list }}"
+    - "{{ mixxx_file.gpg }}"
+  loop_control:
+    loop_var: mixxx_repo_path

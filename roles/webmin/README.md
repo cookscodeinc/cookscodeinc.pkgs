@@ -6,7 +6,7 @@
 
 | Variable | Default Value | Type | Description |
 | :--- | :--- | :--- | :--- |
-| `webmin_state` | `present` | String | Controls the lifecycle execution state for Webmin. Valid choices are `present` or `absent`. |
+| `webmin_state` | `present` | String | `present` installs; `absent` and `teardown` stop the service and uninstall the packages. |
 | `webmin_repo_url` | `https://raw.githubusercontent.com/webmin/webmin/master/webmin-setup-repos.sh` | String | The remote endpoint used to download the official Webmin repository configuration script. |
 
 ## Author Information

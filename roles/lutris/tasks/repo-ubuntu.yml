@@ -1,9 +1,17 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Check the enabled foreign architectures
+  ansible.builtin.command:
+    cmd: dpkg --print-foreign-architectures
+  register: lutris_foreign_architectures
+  changed_when: false
+
 - name: Add i386 architecture
   ansible.builtin.command:
     cmd: dpkg --add-architecture i386
+  when: "'i386' not in lutris_foreign_architectures.stdout_lines"
+  changed_when: true
 
 - name: Install lutris dependencies
   ansible.builtin.apt:
@@ -12,9 +20,5 @@
 
 - name: Manage the lutris PPA repository
   ansible.builtin.apt_repository:
-    repo: ppa:lutris-team/lutris
-    state: "{{ lutris_state }}"
-
-- name: Run apt-get update
-  ansible.builtin.apt:
-    update_cache: true
+    repo: "{{ lutris_ppa }}"
+    state: present

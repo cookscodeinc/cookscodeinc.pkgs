@@ -1,7 +1,20 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# teardown also removes each account's .muttrc, which holds its mail password.
+- name: Remove each account's .muttrc
+  ansible.builtin.file:
+    path: "{{ ansible_facts.getent_passwd[mutt_account.name][4] }}/.muttrc"
+    state: absent
+  become: true
+  loop: "{{ mutt_accounts }}"
+  loop_control:
+    loop_var: mutt_account
+    label: "{{ mutt_account.name }}"
+  when: mutt_state | default('present') == 'teardown'
+
 - name: Uninstall Mutt package and dependencies.
-  ansible.builtin.apt:
+  ansible.builtin.package:
     name: "{{ mutt_pkg_names }}"
     state: absent
+  become: true

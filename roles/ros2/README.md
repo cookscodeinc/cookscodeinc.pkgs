@@ -9,7 +9,7 @@
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
 | `ros2_flavor` | str | ROS package flavor. | `"desktop"` |
-| `ros2_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `ros2_state` | str | `present` adds the repository and installs; `absent` uninstalls the ROS 2 packages (shared dependencies stay); `teardown` also removes the repository. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `ros2_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
 
 ## Author Information

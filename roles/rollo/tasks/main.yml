@@ -6,12 +6,6 @@
     msg: "{{ rollo_state }}"
   when: rollo_debug | bool
 
-- name: Collect running user facts
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.general
-    tasks_from: sudo_user_facts.yml
-  when: sudo_user is not defined
-
 - name: Load Rollo OS-specific variables
   ansible.builtin.include_vars: "{{ rollo_vars_file }}"
   with_first_found:
@@ -21,12 +15,13 @@
     label: "{{ rollo_vars_file }}"
 
 
+- name: Resolve Rollo printer accounts
+  ansible.builtin.include_tasks: users.yml
+
 - name: Install Rollo
   ansible.builtin.include_tasks: install.yml
   when: rollo_state | default('present') == 'present'
 
 - name: Uninstall Rollo
   ansible.builtin.include_tasks: uninstall.yml
-  when:
-    - rollo_state | default('present') == 'absent'
-    - rollo_pkg_names[0] in ansible_facts.packages
+  when: rollo_state | default('present') in ['absent', 'teardown']

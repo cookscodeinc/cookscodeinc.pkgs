@@ -1,17 +1,26 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Uninstall Rollo generically across distributions
-  ansible.builtin.package:
-    name: "{{ rollo_pkg_names }}"
-    state: absent
+# Accounts stay in the lp group: other printers may rely on it.
+- name: Check whether the Rollo printer queue exists
+  ansible.builtin.command: >-
+    lpstat -v "{{ rollo_printer_name }}"
+  register: rollo_existing_device_map
+  failed_when: false
+  changed_when: false
 
 - name: Remove the Rollo printer configuration mapping from CUPS backend
   ansible.builtin.command: >-
     lpadmin -x "{{ rollo_printer_name }}"
-  failed_when: false
+  when: rollo_existing_device_map.rc == 0
   changed_when: true
   notify: "Restart CUPS"
+
+- name: Uninstall Rollo generically across distributions
+  ansible.builtin.package:
+    name: "{{ rollo_pkg_names }}"
+    state: absent
+  become: true
 
 - name: Force system changes to apply
   ansible.builtin.meta: flush_handlers

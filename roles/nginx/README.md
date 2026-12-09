@@ -12,7 +12,7 @@ $ ansible-playbook cookscodeinc.pkgs.nginx.yml -K
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `nginx_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `nginx_state` | str | `present` installs; `absent` and `teardown` uninstall the packages. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `nginx_top_level_domain` | str | Top-level domain component. | `"com"` |
 | `nginx_second_level_domain` | str | Second-level domain component. | `"example"` |
 | `nginx_domain_name` | str | DNS domain used by the service. | `"{{ nginx_second_level_domain }}.{{ nginx_top_level_domain }}"` |

@@ -22,20 +22,36 @@
     that:
       - ansible_distribution_release in ros2_distro_map.keys()
     fail_msg: "Ubuntu {{ ansible_distribution_release }} is not in the supported ROS 2 LTS map!"
-  when: ansible_os_family == 'Debian'
+  when:
+    - ros2_state | default('present') == 'present'
+    - ansible_os_family == 'Debian'
 
 - name: Prepare ros2 repositories for {{ ansible_distribution }}
-  ansible.builtin.include_tasks: "{{ ros2_vars_file }}"
+  ansible.builtin.include_tasks: "{{ ros2_repo_file }}"
   with_first_found:
     - "repo-{{ ansible_distribution | lower }}.yml"
     - "repo-{{ ansible_os_family | lower }}.yml"
     - "repo-default.yml"
   loop_control:
-    loop_var: ros2_vars_file
-    label: "{{ ros2_vars_file }}"
+    loop_var: ros2_repo_file
+    label: "{{ ros2_repo_file }}"
   # Arch doesn't need repo prep, so we skip it
-  when: ansible_distribution in ['Ubuntu', 'Debian', 'RedHat']
-
+  when:
+    - ros2_state | default('present') == 'present'
+    - ansible_distribution in ['Ubuntu', 'Debian', 'RedHat']
 
 - name: Install ros2
   ansible.builtin.include_tasks: pkg-manager.yml
+  when: ros2_state | default('present') == 'present'
+
+# Removal touches only the ROS 2 packages. The shared build and repository
+# dependencies (curl, gnupg, build-essential, dpkg, ...) stay installed.
+- name: Uninstall ros2
+  ansible.builtin.include_tasks: uninstall.yml
+  when: ros2_state | default('present') in ['absent', 'teardown']
+
+- name: Remove the ros2 repository
+  ansible.builtin.include_tasks: teardown.yml
+  when:
+    - ros2_state | default('present') == 'teardown'
+    - ros2_file is defined

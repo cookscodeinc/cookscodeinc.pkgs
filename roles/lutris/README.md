@@ -11,7 +11,7 @@
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `lutris_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `lutris_state` | str | `present` adds the repository and installs; `absent` uninstalls; `teardown` also removes the repository. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `lutris_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
 
 ## Author Information

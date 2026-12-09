@@ -1,17 +1,30 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-  # TODO: Actually remove ruby and directories related.
-
-- name: Update .bashrc for ruby removal
+- name: Remove the Ruby environment from each account's .bashrc
   ansible.builtin.blockinfile:
-    dest: "{{ sudo_user_home }}/.bashrc"
+    path: "{{ ansible_facts.getent_passwd[ruby_account.name][4] }}/.bashrc"
     marker: "{{ ruby_marker }}"
-    block: "{{ ruby_bashrc }}"
     state: absent
-  when: sudo_user != "root" and ruby_bashrc is defined
+  become: true
+  loop: "{{ ruby_accounts }}"
+  loop_control:
+    loop_var: ruby_account
+    label: "{{ ruby_account.name }}"
+
+- name: Remove each account's GEM_HOME directory and installed gems
+  ansible.builtin.file:
+    path: "{{ ansible_facts.getent_passwd[ruby_account.name][4] }}/.ruby"
+    state: absent
+  become: true
+  loop: "{{ ruby_accounts }}"
+  loop_control:
+    loop_var: ruby_account
+    label: "{{ ruby_account.name }}"
+  when: ruby_state | default('present') == 'teardown'
 
 - name: Uninstall Ruby
   ansible.builtin.package:
     name: "{{ ruby_pkg_names }}"
     state: absent
+  become: true

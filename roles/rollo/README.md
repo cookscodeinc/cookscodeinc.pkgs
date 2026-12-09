@@ -19,10 +19,21 @@ $ ansible-playbook cookscodeinc.pkgs.rollo.yml -K -e "rollo_state=absent"
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
 | `rollo_driver_version` | str | Printer driver version. | `"1.8.4-1"` |
-| `rollo_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `rollo_state` | str | `present` installs the driver, adds the printer queue and adds `rollo_users` to `lp`; `absent` and `teardown` remove the queue and driver. Choices: `present`, `absent`, `teardown`. | `"present"` |
+| `rollo_users` | list of dicts | Existing local accounts added to the `lp` printing group. Each entry needs `name`; root is skipped. | `[{"name": "{{ ansible_user \| default(ansible_user_id) }}"}]` |
 | `rollo_printer_name` | str | Printer queue name. | `"Rollo_Printer"` |
 | `rollo_printer_location` | str | Printer location label. | `"Local USB"` |
 | `rollo_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
+
+## Accounts
+
+The role manages files and groups for the accounts in `rollo_users`, not only the user running Ansible. Accounts must already exist; root is skipped. The role does not use `cookscodeinc.utils` `sudo_user` facts. Each account is added to the `lp` group so it can print to the Rollo queue. Removal leaves group membership alone.
+
+```yaml
+rollo_users:
+  - name: alice
+  - name: shipping
+```
 
 ## Author Information
 

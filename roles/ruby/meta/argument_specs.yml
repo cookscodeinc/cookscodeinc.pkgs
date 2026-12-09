@@ -7,8 +7,23 @@ argument_specs:
     options:
       ruby_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
         default: "present"
+        choices:
+          - "present"
+          - "absent"
+          - "teardown"
+        description: "`present` installs and sets up each account in `ruby_users`; `absent` uninstalls and removes the
+          `.bashrc` block; `teardown` also deletes each account's `~/.ruby` gems."
+      ruby_users:
+        type: "list"
+        elements: "dict"
+        description: "Existing local accounts that get a `~/.ruby` GEM_HOME and the Ruby `.bashrc` block. Each entry
+          needs `name`; root is skipped."
+        options:
+          name:
+            type: "str"
+            required: true
+            description: "Local account name."
       ruby_debug:
         type: "bool"
         description: "Display the requested role state without exposing configuration secrets."

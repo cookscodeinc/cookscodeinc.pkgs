@@ -15,6 +15,4 @@
 
 - name: Webmin Uninstall
   ansible.builtin.include_tasks: state/uninstall.yml
-  when:
-    - webmin_state | default('present') in ['absent', 'teardown']
-    - webmin_pkg_names[0] in ansible_facts.packages
+  when: webmin_state | default('present') in ['absent', 'teardown']

@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Remove the ros2 repository files
+  ansible.builtin.file:
+    path: "{{ ros2_repo_path }}"
+    state: absent
+  loop:
+    - "{{ ros2_file.list }}"
+    - "{{ ros2_file.gpg }}"
+  loop_control:
+    loop_var: ros2_repo_path
+  notify: Run apt-get update
