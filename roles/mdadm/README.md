@@ -6,7 +6,7 @@ Manager of Linux Software RAID implemented through Multiple Devices driver.
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `mdadm_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `mdadm_state` | str | `present` installs; `absent` and `teardown` uninstall the packages. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `mdadm_mount_directory` | str | RAID mount directory. | `"/media/raid"` |
 | `mdadm_configuration_directory` | str | RAID configuration directory. | `"/etc/mdadm"` |
 | `mdadm_fstab_configuration_directory` | str | Directory containing fstab. | `"/etc"` |

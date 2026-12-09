@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Resolve the configured Ruby accounts from the system account database.
+# Present requires every non-root account to exist; removal skips accounts that
+# are already gone.
+- name: Resolve Ruby account details
+  ansible.builtin.getent:
+    database: passwd
+  become: true
+  when: ruby_users | default([]) | length > 0
+
+- name: Validate configured Ruby accounts
+  ansible.builtin.assert:
+    that:
+      - ruby_user.name is defined
+      - ruby_user.name | length > 0
+      - >-
+        ruby_state | default('present') != 'present'
+        or ruby_user.name == 'root'
+        or ruby_user.name in ansible_facts.getent_passwd
+    fail_msg: "Each ruby_users entry needs a 'name' that is an existing local account."
+    quiet: true
+  loop: "{{ ruby_users | default([]) }}"
+  loop_control:
+    loop_var: ruby_user
+    label: "{{ ruby_user.name | default('undefined') }}"
+
+- name: Select the Ruby accounts to manage
+  ansible.builtin.set_fact:
+    ruby_accounts: >-
+      {{ ruby_users | default([])
+         | rejectattr('name', 'equalto', 'root')
+         | selectattr('name', 'in', ansible_facts.getent_passwd | default({}))
+         | list }}

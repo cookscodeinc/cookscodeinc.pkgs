@@ -1,7 +1,20 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Uninstall rust packages
+# ~/.cargo is left in place: it holds crates the account installed itself.
+- name: Remove Cargo's bin directory from each account's .bashrc
+  ansible.builtin.blockinfile:
+    path: "{{ ansible_facts.getent_passwd[rust_account.name][4] }}/.bashrc"
+    marker: "{{ rust_marker }}"
+    state: absent
+  become: true
+  loop: "{{ rust_accounts }}"
+  loop_control:
+    loop_var: rust_account
+    label: "{{ rust_account.name }}"
+
+- name: Uninstall Rust packages
   ansible.builtin.package:
     name: "{{ rust_pkg_names }}"
     state: absent
+  become: true

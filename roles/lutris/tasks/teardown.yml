@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Remove the lutris PPA repository
+  ansible.builtin.apt_repository:
+    repo: "{{ lutris_ppa }}"
+    state: absent
+  when: ansible_distribution == 'Ubuntu'
+
+- name: Remove the lutris repository files
+  ansible.builtin.file:
+    path: "{{ lutris_repo_path }}"
+    state: absent
+  loop:
+    - "{{ lutris_file.list }}"
+    - "{{ lutris_file.gpg }}"
+  loop_control:
+    loop_var: lutris_repo_path
+  when: ansible_distribution == 'Debian'

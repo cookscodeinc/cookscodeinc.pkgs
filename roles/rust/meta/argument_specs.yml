@@ -7,8 +7,23 @@ argument_specs:
     options:
       rust_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
         default: "present"
+        choices:
+          - "present"
+          - "absent"
+          - "teardown"
+        description: "`present` installs and adds Cargo's bin directory to each account's `.bashrc`; `absent` and
+          `teardown` uninstall and remove that block (`~/.cargo` is kept)."
+      rust_users:
+        type: "list"
+        elements: "dict"
+        description: "Existing local accounts that get Cargo's bin directory on `PATH` in `.bashrc`. Each entry needs
+          `name`; root is skipped."
+        options:
+          name:
+            type: "str"
+            required: true
+            description: "Local account name."
       rust_debug:
         type: "bool"
         description: "Display the requested role state without exposing configuration secrets."

@@ -4,6 +4,10 @@
 rollo_driver_version: "1.8.4-1"
 rollo_state: present
 
+# Existing local accounts whose home directories this role manages.
+rollo_users:
+  - name: "{{ ansible_user | default(ansible_user_id) }}"
+
 # Target configuration names
 rollo_printer_name: "Rollo_Printer"
 rollo_printer_location: "Local USB"

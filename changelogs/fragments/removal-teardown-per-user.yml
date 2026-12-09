@@ -1,0 +1,34 @@
+---
+breaking_changes:
+  - >-
+    i3 - i3_users is now a list of dictionaries with a required name (like docker_ce_users and nvm_users) instead of a
+    list of user name strings, and defaults to the Ansible connection account.
+  - >-
+    ruby, rust, rollo, mutt - the per-account steps no longer use the cookscodeinc.utils sudo_user facts. They manage
+    the accounts in the new ruby_users, rust_users and rollo_users lists (default: the Ansible connection account) and
+    mutt_users (default: none). Accounts must already exist; root is skipped.
+  - >-
+    mutt - mutt_users entries carry each account's mail settings (address, password, realname, smtp_host, optional
+    smtp_port); the old mutt_user, mutt_password, mutt_realname and smtp_host variables are no longer read.
+bugfixes:
+  - >-
+    i3, lutris, mdadm, mutt, nano, nginx, openvpn, postgres, rollo, ruby, rust, tftpd_hpa, vsftpd, webmin - absent no
+    longer depends on package facts that nothing gathered, so removal now runs instead of failing or being skipped.
+    teardown is accepted and uninstalls like absent, plus the role-specific cleanup documented in each README.
+  - >-
+    lutris, mixxx, ros2 - teardown no longer fails by passing the state to the package modules. Repository setup now
+    runs only for present, absent uninstalls, and teardown also removes the role's repository.
+  - >-
+    ros2 - absent no longer tries to uninstall the shared dependencies (dpkg, curl, gnupg, build-essential and
+    others); only the ROS 2 packages are removed.
+  - >-
+    lutris - the Debian repository step used undefined variable names (lutris_files, lutris_repo_gpg_url), and
+    adding the i386 architecture reported a change on every run.
+  - >-
+    i3 - the configuration template is config.j2 (the role referenced a missing conf.j2), and the target directories
+    are created for each account in the account's real home directory.
+  - >-
+    rollo - removal deletes the printer queue only when it exists, before the driver package, and no longer reports a
+    change and restarts CUPS on every run.
+  - >-
+    ruby, rust - removed the shell reload step, which ran in a throwaway shell and reported a change on every run.

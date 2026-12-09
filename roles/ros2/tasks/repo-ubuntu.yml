@@ -6,7 +6,7 @@
   ansible.builtin.apt:
     name: "{{ ros2_pkg_deps }}"
     update_cache: true
-    state: "{{ ros2_state }}"
+    state: present
 
 - name: Ensure {{ ros2_directory.keyrings }} directory exists
   ansible.builtin.file:

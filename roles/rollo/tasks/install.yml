@@ -14,11 +14,16 @@
 - name: Force system changes to apply immediately before registration step
   ansible.builtin.meta: flush_handlers
 
-- name: Ensure user {{ sudo_user }} belongs to the lp printing group
+- name: Add each printer account to the lp printing group
   ansible.builtin.user:
-    name: "{{ sudo_user }}"
+    name: "{{ rollo_account.name }}"
     groups: lp
     append: true
+  become: true
+  loop: "{{ rollo_accounts }}"
+  loop_control:
+    loop_var: rollo_account
+    label: "{{ rollo_account.name }}"
 
 - name: Query current device path mapping status
   ansible.builtin.command: >-
