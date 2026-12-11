@@ -1,0 +1,5 @@
+---
+bugfixes:
+  - >-
+    tailscale - a machine set to another control server is moved to ``tailscale_login_server`` with
+    ``--force-reauth`` (``tailscale up`` refused with "can't change --login-server without --force-reauth").

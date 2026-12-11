@@ -56,6 +56,7 @@
         __tailscale_up_argv: >-
           {{ ['tailscale', 'up', '--reset', '--auth-key=file:' ~ __tailscale_key_file.path]
              + (['--login-server=' ~ tailscale_login_server] if tailscale_login_server | length > 0 else [])
+             + (['--force-reauth'] if __tailscale_signed_in_elsewhere | bool else [])
              + __tailscale_settings_argv
              + (tailscale_up_extra_flags | split if tailscale_up_extra_flags | length > 0 else []) }}
       register: tailscale_auth_result
