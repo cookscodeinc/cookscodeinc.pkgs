@@ -59,8 +59,21 @@ argument_specs:
         type: "str"
         required: false
         default: null
-        description: "An optional, secure Tailnet onboarding secret token
-          (tskey-auth-...) to bypass interactive browser logins."
+        no_log: true
+        description: "A pre-auth key, used only when the machine is not on the tailnet yet. Passed to tailscale
+          through a root-only file. For Headscale, a single-use key from cookscodeinc.docker.headscale
+          client_join_key."
+      tailscale_login_server:
+        type: "str"
+        required: false
+        default: ""
+        description: "The control server to sign in to. Empty: Tailscale's own. For the company tailnet, the Headscale
+          URL (headscale_server_url)."
+      tailscale_accept_routes:
+        type: "bool"
+        required: false
+        default: false
+        description: "Use subnet routes that other machines advertise."
       tailscale_up_extra_flags:
         type: "str"
         required: false
@@ -70,10 +83,22 @@ argument_specs:
         type: "bool"
         required: false
         default: false
-        description: "Appends security flags to drop local logging telemetry data collections entirely."
+        description: "Starts the daemon with --no-logs-no-support (no logs or metrics sent to Tailscale)."
       tailscale_enable_ssh:
         type: "bool"
         required: false
         default: false
         description: "Enables secure, policy-controlled SSH connectivity directly
           through the encrypted wire mesh layer."
+  status:
+    short_description: "Whether this machine is on the tailnet; changes nothing."
+    description: "Reads tailscale status and settings and sets tailscale_joined (running and signed in to
+      tailscale_login_server), tailscale_backend_state and tailscale_prefs. A caller uses it to make a join key only
+      for a machine that needs one."
+    author: "Jared W. Cook"
+    options:
+      tailscale_login_server:
+        type: "str"
+        required: false
+        default: ""
+        description: "The control server the machine should be signed in to. Empty: any."

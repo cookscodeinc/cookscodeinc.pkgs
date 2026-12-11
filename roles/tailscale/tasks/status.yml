@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Entry point status (also used by configure): is this machine on the tailnet, signed in to the right control server?
+# Sets tailscale_joined (bool) and tailscale_prefs (the daemon's current settings, {} when unknown). Changes nothing,
+# so a caller can ask before making a join key (cookscodeinc.docker.headscale client_join_key).
+- name: "Status: look for the tailscale command"
+  ansible.builtin.command:
+    argv: ["sh", "-c", "command -v tailscale"]
+  register: __tailscale_status_cli
+  changed_when: false
+  failed_when: false
+
+- name: "Status: read the daemon's state"
+  ansible.builtin.command:
+    argv: ["tailscale", "status", "--json", "--peers=false"]
+  register: __tailscale_status_json
+  changed_when: false
+  failed_when: false
+  when: __tailscale_status_cli.rc == 0
+  become: true
+
+- name: "Status: read the daemon's settings"
+  ansible.builtin.command:
+    argv: ["tailscale", "debug", "prefs"]
+  register: __tailscale_status_prefs
+  changed_when: false
+  failed_when: false
+  when: __tailscale_status_cli.rc == 0
+  become: true
+
+- name: "Status: settle whether this machine is on the tailnet"
+  ansible.builtin.set_fact:
+    tailscale_prefs: >-
+      {{ (__tailscale_status_prefs.stdout | from_json)
+         if (__tailscale_status_prefs.rc | default(1) == 0
+             and __tailscale_status_prefs.stdout | default('') is match('\s*{'))
+         else {} }}
+    tailscale_backend_state: >-
+      {{ ((__tailscale_status_json.stdout | from_json).BackendState | default(''))
+         if (__tailscale_status_json.stdout | default('') is match('\s*{')) else '' }}
+
+- name: "Status: settle tailscale_joined"
+  ansible.builtin.set_fact:
+    tailscale_joined: >-
+      {{ tailscale_backend_state == 'Running'
+         and (tailscale_login_server | length == 0
+              or (tailscale_prefs.ControlURL | default('') | regex_replace('/+$', ''))
+                 == (tailscale_login_server | regex_replace('/+$', ''))) }}
