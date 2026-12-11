@@ -14,11 +14,13 @@
     mode: "0755"
     owner: root
     group: root
+  become: true
 
 - name: Run Tailscale VPN install script
   ansible.builtin.command: "{{ tailscale_file.script }}"
   register: tailscale_install_result
-  changed_when: ('Installation complete' in tailscale_install_result.stdout | lower)
+  changed_when: ('installation complete' in tailscale_install_result.stdout | lower)
+  become: true
 
 - name: Clean up Tailscale VPN install script
   ansible.builtin.file:
