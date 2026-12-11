@@ -28,7 +28,9 @@
 2. Reads whether the machine is on the tailnet (entry point `status`): running, and signed in to
    `tailscale_login_server`.
 3. **Not on the tailnet:** joins with `tailscale up --login-server=... --auth-key=file:<root-only temp file>` and the
-   settings below, removes the key file whatever happens, and checks the daemon reports `Running`. Without a key it
+   settings below, removes the key file whatever happens, and checks the daemon reports `Running`. A machine set to
+   another control server (Tailscale's own, or an older address) is moved with `--force-reauth`; it leaves that
+   tailnet. Without a key it
    only says the machine was not joined.
 4. **Already on the tailnet:** no key is needed. Settings (accept DNS and routes, exit node, routes, SSH, hostname)
    are applied with `tailscale set` only when the daemon's current settings differ, so a second run changes nothing.

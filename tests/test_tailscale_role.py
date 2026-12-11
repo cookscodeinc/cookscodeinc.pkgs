@@ -187,3 +187,28 @@ def test_status_entry_point_is_documented() -> None:
     assert "status" in specs
     assert specs["main"]["options"]["tailscale_auth_key"]["no_log"] is True
     assert "tailscale_login_server" in specs["main"]["options"]
+
+
+def test_a_machine_set_to_another_control_server_is_moved() -> None:
+    """manual run 2026-12-11: server1 was set to another control server."""
+    up = next(t for t in configure() if t["name"].startswith("Authenticate"))
+    assert "'--force-reauth'" in up["vars"]["__tailscale_up_argv"]
+    login = "https://headscale.example.com"
+    elsewhere = evaluate(
+        "__tailscale_signed_in_elsewhere",
+        tailscale_login_server=login,
+        tailscale_prefs={"ControlURL": "https://controlplane.tailscale.com"},
+    )
+    assert elsewhere in (True, "True")
+    same = evaluate(
+        "__tailscale_signed_in_elsewhere",
+        tailscale_login_server=login,
+        tailscale_prefs={"ControlURL": login + "/"},
+    )
+    assert same in (False, "False")
+    fresh = evaluate(
+        "__tailscale_signed_in_elsewhere",
+        tailscale_login_server=login,
+        tailscale_prefs={},
+    )
+    assert fresh in (False, "False")
