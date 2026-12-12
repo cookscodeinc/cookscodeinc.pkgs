@@ -78,6 +78,10 @@ The [nfs-utils](https://www.kali.org/tools/nfs-utils/) package provides essentia
 ansible-playbook -i "localhost," -c local tests/test.yml --check
 ```
 
+## rpc.mountd group lookups
+
+`nfs_utils_mountd_manage_gids` (default `true`) writes `manage-gids = y` in `nfs.conf` `[mountd]`. `nfs_utils_mountd_options` is kept for compatibility only (nfs.conf has no `options` key there) and is written only when set.
+
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of the core infrastructure and container management ecosystem.

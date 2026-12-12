@@ -135,3 +135,10 @@ sssd_ssh_hash_known_hosts: "true"
 # STRUCTURAL AUTHORIZATION SECURITY SEARCH LIMITING FILTERS
 # ====================================================================
 sssd_ldap_access_filter: "(objectClass=posixAccount)"
+
+# Where SSSD stores a user's tickets at sign-in (krb5_ccname_template). "KCM:" lets sssd-kcm pick the
+# collection; the default keeps today's value.
+sssd_krb5_ccname_template: "KCM:%U:0"
+# How sssd-kcm keeps tickets: "memory" (default, lost when sssd-kcm idles or restarts) or "secdb"
+# (kept on disk, the RHEL and Fedora default).
+sssd_kcm_ccache_storage: "memory"

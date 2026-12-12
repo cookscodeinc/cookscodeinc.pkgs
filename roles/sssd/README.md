@@ -16,6 +16,8 @@ The [System Security Services Daemon (SSSD)](https://sssd.io/) is a Linux system
 | `sssd_enable_ssh` | Toggles centralized key authorization retrieval filters for secure SSH access control rules. | `true` |
 | `sssd_enable_sudo` | Toggles centralized directory-driven root authorization rule caching models. | `true` |
 | `sssd_enable_kdc` | Enables or disables SSSD locator plugin integration to help clients dynamically find Kerberos Key Distribution Centers (KDCs). | `true` |
+| `sssd_krb5_ccname_template` | Where SSSD stores a user's tickets at sign-in (`krb5_ccname_template`). | `"KCM:%U:0"` |
+| `sssd_kcm_ccache_storage` | sssd-kcm ticket storage: `memory` (lost when sssd-kcm stops) or `secdb` (kept on disk). | `"memory"` |
 | `sssd_enable_pac` | Controls whether SSSD processes and validates Active Directory Privilege Attribute Certificate (PAC) data for Kerberos tickets. | `true` |
 | `sssd_enable_ifp` | Enables the InfoPipe D-Bus interface responder to expose identities to external applications. | `true` |
 | `sssd_id_provider` | The primary identity provider backend used for pulling user and group metadata. | `"ldap"` |

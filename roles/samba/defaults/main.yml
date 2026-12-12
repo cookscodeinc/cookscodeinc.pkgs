@@ -134,3 +134,8 @@ samba_client_mounts: []
 #   password: "vaulted_secret_password"
 #   owner_uid: "mediauser"
 #   owner_gid: "mediagroup"
+
+# NT4 domain controller mode only: true writes realm, kerberos method and dedicated keytab file
+# (samba_file.keytab, /etc/samba.keytab, which the kerberos role fills with the cifs/ key) so smbd can
+# take Kerberos tickets from sec=krb5 mounts. false (default) keeps today's password-only setup.
+samba_nt4_kerberos: false

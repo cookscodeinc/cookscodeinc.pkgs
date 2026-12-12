@@ -74,10 +74,15 @@ argument_specs:
         default: 0
         description: "Runtime kernel scheduling priority for NFS server daemon worker pools."
 
+      nfs_utils_mountd_manage_gids:
+        type: "bool"
+        default: true
+        description: "Writes manage-gids = y in nfs.conf [mountd] (rpc.mountd looks up groups itself)."
+
       nfs_utils_mountd_options:
         type: "str"
-        default: "--manage-gids"
-        description: "Command line option flags passed directly to the rpc.mountd process."
+        default: ""
+        description: "Compatibility only; nfs.conf [mountd] has no options key. Empty writes nothing."
 
       nfs_utils_server_protocols:
         type: "dict"

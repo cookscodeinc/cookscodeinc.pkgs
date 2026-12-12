@@ -8,6 +8,17 @@ argument_specs:
       for linking OpenLDAP identity vectors with MIT Kerberos security realms across all clients."
     author: "Jared W. Cook"
     options:
+      sssd_krb5_ccname_template:
+        type: "str"
+        default: "KCM:%U:0"
+        description: "krb5_ccname_template: where SSSD stores a user's tickets at sign-in."
+
+      sssd_kcm_ccache_storage:
+        type: "str"
+        default: "memory"
+        choices: ["memory", "secdb"]
+        description: "sssd-kcm ccache_storage: memory (lost when sssd-kcm stops) or secdb (kept on disk)."
+
       sssd_state:
         type: str
         default: "present"

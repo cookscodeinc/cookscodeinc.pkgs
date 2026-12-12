@@ -6,6 +6,10 @@
 $ sudo apt install samba samba-common-bin
 ```
 
+## Kerberos in NT4 domain controller mode
+
+`samba_nt4_kerberos` (default `false`) adds `realm`, `kerberos method = dedicated keytab` and `dedicated keytab file` (`/etc/samba.keytab`, filled with the `cifs/` key by the kerberos role) to the NT4 settings, so smbd can take Kerberos tickets from `sec=krb5` mounts.
+
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of the core infrastructure and container management ecosystem.

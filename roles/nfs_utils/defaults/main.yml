@@ -41,7 +41,11 @@ nfs_utils_server_threads: 8
 nfs_utils_server_priority: 0
 
 # Command line option flags passed directly to the rpc.mountd process
-nfs_utils_mountd_options: "--manage-gids"
+# rpc.mountd --manage-gids, written as nfs.conf's own key (manage-gids = y).
+nfs_utils_mountd_manage_gids: true
+# Kept for compatibility only: nfs.conf [mountd] has no "options" key, so rpc.mountd ignores this line.
+# Empty (default) writes nothing.
+nfs_utils_mountd_options: ""
 
 # List of NFS protocol versions to explicitly enable or disable
 nfs_utils_server_protocols:

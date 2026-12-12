@@ -7,6 +7,13 @@ argument_specs:
     description: "Validates local filesystem mount parameters, daemon behavior properties, and database schema lookups."
     author: "Jared W. Cook"
     options:
+      autofs_manage_sss_db_dir:
+        type: "bool"
+        default: true
+        description: >-
+          true sets SSSD's cache folder (/var/lib/sss/db) to root:root 0755 as before; false leaves it to
+          the sssd package.
+
       # Control switches
       autofs_state:
         type: "str"

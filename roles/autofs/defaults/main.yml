@@ -33,3 +33,7 @@ autofs_value_attribute: "automountInformation"
 
 # Centralized On-Demand File System Mount Array
 autofs_bootstrap_mounts: []
+
+# true (default) keeps today's task that sets SSSD's cache folder (/var/lib/sss/db) to root:root 0755.
+# false leaves the folder to the sssd package, which owns it.
+autofs_manage_sss_db_dir: true

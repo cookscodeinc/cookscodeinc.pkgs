@@ -33,6 +33,15 @@ ldif schemas:
 
 2. l
 
+## Automount entry options
+
+| Variable | Description | Default |
+| --- | --- | --- |
+| `openldap_autofs_cifs_options` | Options after `-fstype=cifs,` in each SMB map entry. `{sec}` becomes the share's `auth_mode`. | `"sec={sec},multiuser,vers=3.11"` |
+| `openldap_autofs_nfs_options` | Options after `-fstype=nfs,` in each NFS map entry. | `"sync,sec={sec},noatime"` |
+
+A share in `openldap_autofs_mounts` can set its own `options`. An NFS share with `export` is written as `host:/export`. For user mounts on a multiuser SMB share, `sec={sec},multiuser,cruid=0,noperm,vers=3.11` lets the server decide permissions.
+
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of the core infrastructure and container management ecosystem.

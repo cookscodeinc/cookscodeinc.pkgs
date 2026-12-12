@@ -1,0 +1,23 @@
+---
+minor_changes:
+  - >-
+    kerberos - ``kerberos_default_ccache_name`` writes ``default_ccache_name`` in ``[libdefaults]`` (empty by default,
+    nothing written), so hosts where SSSD keeps tickets in sssd-kcm can point Kerberos programs there with ``KCM:``.
+  - >-
+    sssd - ``sssd_krb5_ccname_template`` and ``sssd_kcm_ccache_storage`` (``memory`` or ``secdb``) replace the
+    hard-coded ticket location and sssd-kcm storage; defaults keep today's values.
+  - >-
+    autofs - ``autofs_manage_sss_db_dir`` (default true, today's behaviour); false leaves SSSD's cache folder to the
+    sssd package.
+  - >-
+    openldap - ``openldap_autofs_cifs_options`` and ``openldap_autofs_nfs_options`` set the automount entry options
+    (``{sec}`` becomes the share's ``auth_mode``; a share's own ``options`` win); an NFS share with ``export`` is
+    written as ``host:/export``. Defaults keep today's entries.
+  - >-
+    samba - ``samba_nt4_kerberos`` (default false) adds realm, ``kerberos method = dedicated keytab`` and the dedicated
+    keytab file to the NT4 domain controller settings so smbd can take Kerberos tickets from ``sec=krb5`` mounts.
+bugfixes:
+  - >-
+    nfs_utils - ``nfs.conf`` ``[mountd]`` now writes ``manage-gids = y`` (``nfs_utils_mountd_manage_gids``, default
+    true). The old ``options = --manage-gids`` line is not an nfs.conf key and was ignored by rpc.mountd;
+    ``nfs_utils_mountd_options`` now defaults to empty and is written only when set.

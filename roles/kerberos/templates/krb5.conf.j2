@@ -27,6 +27,9 @@
     renew_lifetime = {{ kerberos_renew_lifetime }}
     forwardable = {{ kerberos_forwardable }}
     clockskew = {{ kerberos_max_clock_skew }}
+{% if kerberos_default_ccache_name | default('') | length > 0 %}
+    default_ccache_name = {{ kerberos_default_ccache_name }}
+{% endif %}
 {% if kerberos_node_type in ['master', 'replica'] %}
     dns_canonicalize_hostname = false
     rdns = false

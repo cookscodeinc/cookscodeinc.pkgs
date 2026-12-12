@@ -8,6 +8,13 @@ argument_specs:
       Deploys standalone, NT4 Classic PDC (OpenLDAP), Active Directory Domain Controllers, or storage mounting clients.
     author: "Jared W. Cook"
     options:
+      samba_nt4_kerberos:
+        type: "bool"
+        default: false
+        description: >-
+          NT4 domain controller mode: write realm, kerberos method = dedicated keytab and dedicated keytab
+          file so smbd takes Kerberos tickets.
+
       # Control switches
       samba_state:
         type: "str"

@@ -18,3 +18,4 @@
     group: "root"
     mode: "0755"
   become: true
+  when: autofs_manage_sss_db_dir | bool
