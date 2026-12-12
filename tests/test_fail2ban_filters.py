@@ -24,3 +24,10 @@ def test_filter_template_writes_a_definition_section() -> None:
     )
     assert "[Definition]" in text
     assert "failregex = ^<HOST> - x" in text
+
+
+def test_extra_jails_are_merged_over_the_shared_jails() -> None:
+    tasks = yaml.safe_load((ROLE / "tasks/configure/main.yml").read_text("utf-8"))
+    deploy = next(t for t in tasks if t["name"] == "Deploy Traffic Jail Configuration overrides")
+    assert deploy["loop"] == "{{ fail2ban_jail_conf | combine(fail2ban_extra_jails | default({})) | dict2items }}"
+    assert yaml.safe_load((ROLE / "defaults/main.yml").read_text("utf-8"))["fail2ban_extra_jails"] == {}

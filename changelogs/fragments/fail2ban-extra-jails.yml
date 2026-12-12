@@ -1,0 +1,6 @@
+---
+minor_changes:
+  - >-
+    fail2ban - ``fail2ban_extra_jails`` adds jails for one host or group on top of ``fail2ban_jail_conf``; the README
+    example for a container access log now uses the ``DOCKER-USER`` chain with the container port and a filter that
+    matches the line as fail2ban sees it.
