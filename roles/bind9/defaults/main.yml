@@ -4,6 +4,9 @@
 # Lifecycle Management
 bind9_state: present
 
+# Show the role's settings, zones and zone records, and BIND's own checks (named-checkconf, named-checkzone).
+bind9_debug_mode: false
+
 # Architecture & Cluster Topology
 bind9_is_primary: true
 bind9_primary_servers: []
