@@ -38,3 +38,33 @@ argument_specs:
         required: false
         default: "{{ systemd_resolved_second_level_domain }}.{{ systemd_resolved_top_level_domain }}"
         description: "The fully qualified domain name, dynamically constructed by default."
+
+      systemd_resolved_routing_domains:
+        type: "list"
+        elements: "str"
+        required: false
+        default: []
+        description: >-
+          Routing-only domains, written as ~name after the search domain. Lookups for them go only to
+          systemd_resolved_dns_servers, never to DNS servers a network link gets from DHCP. For example your domain
+          and its reverse zones (0.168.192.in-addr.arpa).
+
+      systemd_resolved_manage_host_entry:
+        type: "bool"
+        required: false
+        default: false
+        description: >-
+          Write the host's own name to /etc/hosts with its real address, replacing the Debian 127.0.1.1 line.
+
+      systemd_resolved_host_entry_address:
+        type: "str"
+        required: false
+        default: "{{ ansible_facts['default_ipv4']['address'] | default('') }}"
+        description: "The host's real address for its /etc/hosts line. Must not be a loopback address."
+
+      systemd_resolved_host_entry_names:
+        type: "list"
+        elements: "str"
+        required: false
+        default: "{{ [ansible_facts['fqdn'], ansible_facts['hostname']] | unique }}"
+        description: "Names on the host's /etc/hosts line, fully qualified name first."

@@ -55,3 +55,7 @@ bind9_prefix_length: "24"
 bind9_forwarders:
   - 1.1.1.1
   - 8.8.8.8
+
+# Opt-in: more reverse zones, one per /24 network, given as its first three octets (for example "192.0.2").
+# Each gets a <c>.<b>.<a>.in-addr.arpa zone with PTR records for the bind9_zone_records whose address is in it.
+bind9_extra_reverse_networks: []

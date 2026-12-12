@@ -16,3 +16,4 @@ systemd_resolved_file:
   stub_resolv: "{{ systemd_resolved_directory.runtime }}/stub-resolv.conf"
   static_resolv: "{{ systemd_resolved_directory.runtime }}/resolv.conf"
   system_resolv: "{{ systemd_resolved_os_file.system_resolv | default('/etc/resolv.conf') }}"
+  hosts: "{{ systemd_resolved_os_file.hosts | default('/etc/hosts') }}"

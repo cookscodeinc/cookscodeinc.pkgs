@@ -41,7 +41,8 @@ argument_specs:
         default: []
         required: false
         description: "Collection of individual DNS resource record objects (A, AAAA, CNAME,
-          MX, TXT) used to build zone contents."
+          MX, TXT) used to build zone contents. A record may set subdomain (for example agents) to be named
+          hostname.subdomain inside the zone, with its PTR record to match."
       bind9_top_level_domain:
         type: str
         default: "com"
@@ -134,6 +135,13 @@ argument_specs:
         required: false
         description: "The inverted 3-octet representation of your network subnet used
           to formulate standard in-addr.arpa lookup boundaries."
+      bind9_extra_reverse_networks:
+        type: list
+        elements: str
+        default: []
+        required: false
+        description: "More reverse zones, one per /24 network given as its first three octets (for example
+          192.0.2), each with PTR records for the zone records whose address is in it."
       bind9_prefix_length:
         type: str
         default: "24"

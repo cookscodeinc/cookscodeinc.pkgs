@@ -37,6 +37,15 @@
     loop_var: file
     label: "Removing file: {{ file }}"
 
+- name: Remove the extra reverse zone files
+  ansible.builtin.file:
+    path: "{{ zone.path }}/{{ zone.filename }}"
+    state: absent
+  loop: "{{ bind9_extra_reverse_zones }}"
+  loop_control:
+    loop_var: zone
+    label: "Removing file: {{ zone.path }}/{{ zone.filename }}"
+
 - name: Remove runtime status files
   ansible.builtin.file:
     path: "{{ file }}"

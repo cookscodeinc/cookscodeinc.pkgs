@@ -45,11 +45,12 @@ $TTL 86400
     {%- if zone_record.ip is defined and zone_record.hostname is defined %}
         {%- set ip_parts = zone_record.ip.split('.') %}
         {%- if ip_parts | length == 4 %}
+            {%- set suffix = ('.' ~ zone_record.subdomain) if zone_record.subdomain | default('') else '' %}
             {%- if zone_record.hostname not in [bind9_primary_hostname, bind9_secondary_hostname] %}
                 {#- Add main hostname address -#}
                 {%- set _ = ptr_records.append({
                     'octet': ip_parts[3] | int,
-                    'record': zone_record.hostname ~ '\t\t\tIN\tA\t' ~ zone_record.ip
+                    'record': zone_record.hostname ~ suffix ~ '\t\t\tIN\tA\t' ~ zone_record.ip
                 }) %}
             {% endif %}
 
@@ -57,7 +58,7 @@ $TTL 86400
             {%- for alias in zone_record.aliases | default([]) %}
                 {%- set _ = ptr_records.append({
                     'octet': ip_parts[3] | int,
-                    'record': alias ~ '\t\t\tIN\tA\t' ~ zone_record.ip
+                    'record': alias ~ suffix ~ '\t\t\tIN\tA\t' ~ zone_record.ip
                 }) %}
             {%- endfor %}
         {%- endif %}
