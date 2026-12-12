@@ -1,0 +1,6 @@
+---
+minor_changes:
+  - >-
+    bind9 - the role no longer keeps a dated backup copy each time it rewrites a configuration or zone file, and
+    removes the copies earlier versions left (``bind9_remove_old_backups``, default ``true``; only
+    ``<file>.<pid>.<date>@<time>~`` copies of the files it writes). The disabled "debug zone records" task is gone.

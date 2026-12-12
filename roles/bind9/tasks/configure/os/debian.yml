@@ -8,7 +8,6 @@
     group: "{{ bind9_user }}"
     owner: "{{ bind9_user }}"
     mode: "0644"
-    backup: true
   notify: Restart bind9 DNS
 
 - name: Generate named.conf.local configuration file
@@ -18,7 +17,6 @@
     group: "{{ bind9_user }}"
     owner: "{{ bind9_user }}"
     mode: "0644"
-    backup: true
   notify: Restart bind9 DNS
 
 - name: Generate named.conf.options configuration file
@@ -28,7 +26,6 @@
     group: "{{ bind9_user }}"
     owner: "{{ bind9_user }}"
     mode: "0644"
-    backup: true
   notify: Restart bind9 DNS
 
 - name: Generate named.conf.controls configuration file
@@ -38,7 +35,6 @@
     group: "{{ bind9_user }}"
     owner: "{{ bind9_user }}"
     mode: "0644"
-    backup: true
   notify: Restart bind9 DNS
 
 - name: Generate named.conf.log configuration file
@@ -48,13 +44,7 @@
     group: "{{ bind9_user }}"
     owner: "{{ bind9_user }}"
     mode: "0644"
-    backup: true
   notify: Restart bind9 DNS
-
-- name: debug zone records
-  ansible.builtin.debug:
-    msg: "{{ bind9_zone_records }}"
-  when: false
 
 - name: Generate forward zone configuration file
   ansible.builtin.template:
@@ -63,7 +53,6 @@
     group: "{{ bind9_user }}"
     owner: "{{ bind9_user }}"
     mode: "{{ (bind9_enable_dydns | bool) | ternary('0775', '0664') }}"
-    backup: true
   notify: RNDC Reload
   when: bind9_is_primary | bool
 
@@ -74,6 +63,5 @@
     group: "{{ bind9_user }}"
     owner: "{{ bind9_user }}"
     mode: "{{ (bind9_enable_dydns | bool) | ternary('0775', '0664') }}"
-    backup: true
   notify: RNDC Reload
   when: bind9_is_primary | bool

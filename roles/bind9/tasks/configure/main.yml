@@ -7,3 +7,7 @@
 - name: Generate Template files needed for Bind9 configuration
   ansible.builtin.include_tasks: "os/{{ ansible_facts['os_family'] | lower }}.yml"
   when: ansible_facts['os_family'] | lower in ['debian']
+
+- name: Remove the role's old backup copies
+  ansible.builtin.include_tasks: old_backups.yml
+  when: bind9_remove_old_backups | bool
