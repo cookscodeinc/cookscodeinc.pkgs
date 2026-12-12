@@ -155,3 +155,9 @@ argument_specs:
         required: false
         description: "Remove the dated backup copies (<file>.<pid>.<date>@<time>~) that earlier versions of this role
           left next to the files it writes. Only those copies are removed."
+      bind9_debug_mode:
+        type: bool
+        default: false
+        required: false
+        description: "Show the role's settings, zones and zone records, and the results of named-checkconf and
+          named-checkzone. Changes nothing."

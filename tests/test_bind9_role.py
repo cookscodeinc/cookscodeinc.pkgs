@@ -123,3 +123,20 @@ def test_pattern_matches_only_the_roles_backup_copies() -> None:
         "named.conf.1235480.2026-08-06@08:08:00~.extra",
     ):
         assert not rule.match(name), name
+
+
+def test_debug_mode_shows_records_and_checks_without_changing_anything() -> None:
+    include = next(
+        t for t in load("tasks/install.yml") if t["name"] == "Bind9 debug output"
+    )
+    assert include["when"] == "bind9_debug_mode | bool"
+    assert load("defaults/main.yml")["bind9_debug_mode"] is False
+    tasks = load("tasks/debug.yml")
+    names = [t["name"] for t in tasks]
+    assert "DEBUG: Bind9 zone records" in names
+    for task in tasks:
+        command = task.get("ansible.builtin.command")
+        if command:
+            assert command["argv"][0] in ("named-checkconf", "named-checkzone")
+            assert task["changed_when"] is False
+            assert task["failed_when"] is False

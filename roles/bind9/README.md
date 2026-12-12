@@ -11,6 +11,13 @@ versions left behind (`<file>.<pid>.<YYYY-MM-DD@HH:MM:SS>~`, only for the files 
 
 ## Debugging
 
+Set `bind9_debug_mode: true` (for example on the command line, `-e bind9_debug_mode=true`) to have the role show, after
+it writes the files: its settings (domain, primary and secondary, allowed clients, forwarders, DNSSEC, dynamic DNS),
+each zone and its file, the zone records it built (host, address, aliases; on the primary), and the results of
+`named-checkconf` and `named-checkzone`. It changes nothing.
+
+By hand:
+
 Test main bind9 configuration file with the following command.  
 
 ``` shell
