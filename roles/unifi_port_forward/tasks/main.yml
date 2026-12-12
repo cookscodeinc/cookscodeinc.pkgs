@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require usable settings
+  ansible.builtin.assert:
+    that:
+      - unifi_port_forward_controller is match('^https://[^/]+$')
+      - unifi_port_forward_username | length > 0
+      - unifi_port_forward_password | length > 0
+      - unifi_port_forward_rules | map(attribute='name') | unique | list | length == unifi_port_forward_rules | length
+      - >-
+        unifi_port_forward_rules | selectattr('src', 'defined') | rejectattr('src', 'equalto', 'any')
+        | map(attribute='src') | reject('match', '^[0-9./]+$') | list | length == 0
+    fail_msg: "Give the gateway as https://<address>, the admin account, and rules with unique names."
+    quiet: true
+  no_log: true
+
+- name: Sign in to the gateway
+  ansible.builtin.uri:
+    url: "{{ unifi_port_forward_controller }}/api/auth/login"
+    method: "POST"
+    body_format: "json"
+    body:
+      username: "{{ unifi_port_forward_username }}"
+      password: "{{ unifi_port_forward_password }}"
+      rememberMe: false
+    validate_certs: "{{ unifi_port_forward_validate_certs | bool }}"
+    status_code: [200]
+  register: __unifi_login
+  no_log: true
+
+- name: Keep the session cookie and CSRF token
+  ansible.builtin.set_fact:
+    __unifi_api: >-
+      {{ unifi_port_forward_controller }}/proxy/network/api/s/{{ unifi_port_forward_site }}/rest/portforward
+    __unifi_headers:
+      Cookie: "{{ __unifi_login.cookies_string }}"
+      X-CSRF-Token: "{{ __unifi_login['x_csrf_token'] | default(__unifi_login['x_updated_csrf_token'] | default('')) }}"
+  no_log: true
+
+- name: Change the rules, then always sign out
+  block:
+    - name: Read the current port forwards
+      ansible.builtin.uri:
+        url: "{{ __unifi_api }}"
+        headers: "{{ __unifi_headers }}"
+        validate_certs: "{{ unifi_port_forward_validate_certs | bool }}"
+      register: __unifi_current
+      no_log: true
+
+    - name: Apply each rule
+      ansible.builtin.include_tasks: rule.yml
+      loop: "{{ unifi_port_forward_rules }}"
+      loop_control:
+        loop_var: rule
+        label: "{{ rule.name }}"
+
+  always:
+    - name: Sign out of the gateway
+      ansible.builtin.uri:
+        url: "{{ unifi_port_forward_controller }}/api/auth/logout"
+        method: "POST"
+        headers: "{{ __unifi_headers }}"
+        validate_certs: "{{ unifi_port_forward_validate_certs | bool }}"
+        status_code: [200, 204, 401]
+      changed_when: false
+      failed_when: false
+      no_log: true
