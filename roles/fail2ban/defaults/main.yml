@@ -27,3 +27,9 @@ fail2ban_jail_conf:
   nginx-http-auth:
     enabled: "true"
     port: "http,https"
+
+# Extra filters written to filter.d/<name>.conf, e.g. for a jail that watches an nginx access log:
+#   headscale-public:
+#     failregex: '^<HOST> \S+ \S+ \[[^]]+\] "[^"]*" (400|401|403|404|429|444) '
+#     ignoreregex: ''
+fail2ban_filters: {}

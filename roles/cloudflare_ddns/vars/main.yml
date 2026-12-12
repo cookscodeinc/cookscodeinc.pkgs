@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+cloudflare_ddns_unit: "cookscodeinc-cloudflare-ddns"
+cloudflare_ddns_directory: "/etc/cookscodeinc/cloudflare-ddns"
+cloudflare_ddns_token_file: "{{ cloudflare_ddns_directory }}/api_token"
+cloudflare_ddns_program: "/usr/local/libexec/cookscodeinc/cloudflare-ddns"
