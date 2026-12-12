@@ -49,7 +49,7 @@
       {{ fail2ban_directory.jail }}/{{
         '00-' if jail.key == 'DEFAULT' else '10-'
       }}{{ jail.key }}.conf
-  loop: "{{ fail2ban_jail_conf | dict2items }}"
+  loop: "{{ fail2ban_jail_conf | combine(fail2ban_extra_jails | default({})) | dict2items }}"
   loop_control:
     loop_var: jail
     label: "Deployed jail: {{ output }}"
