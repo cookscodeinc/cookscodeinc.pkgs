@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Work out the change for {{ rule.name }}"
+  ansible.builtin.set_fact:
+    __unifi_existing: "{{ __unifi_current.json.data | selectattr('name', 'equalto', rule.name) | list }}"
+    __unifi_wanted:
+      name: "{{ rule.name }}"
+      enabled: "{{ rule.enabled | default(true) | bool }}"
+      src: "{{ rule.src | default('any') }}"
+      dst_port: "{{ rule.dst_port | string }}"
+      fwd: "{{ rule.fwd }}"
+      fwd_port: "{{ rule.fwd_port | default(rule.dst_port) | string }}"
+      proto: "{{ rule.proto | default('tcp') }}"
+      log: "{{ rule.log | default(false) | bool }}"
+      pfwd_interface: "{{ rule.interface | default('wan') }}"
+
+- name: "Require one rule named {{ rule.name }} at most"
+  ansible.builtin.assert:
+    that: __unifi_existing | length <= 1
+    fail_msg: "More than one port forward is named {{ rule.name }}; remove the extra in UniFi."
+    quiet: true
+
+- name: "Create {{ rule.name }}"
+  ansible.builtin.uri:
+    url: "{{ __unifi_api }}"
+    method: "POST"
+    headers: "{{ __unifi_headers }}"
+    body_format: "json"
+    body: "{{ __unifi_wanted }}"
+    validate_certs: "{{ unifi_port_forward_validate_certs | bool }}"
+  changed_when: true
+  no_log: true
+  when:
+    - unifi_port_forward_state == 'present'
+    - __unifi_existing | length == 0
+
+- name: "Update {{ rule.name }}"
+  ansible.builtin.uri:
+    url: "{{ __unifi_api }}/{{ __unifi_existing[0]._id }}"
+    method: "PUT"
+    headers: "{{ __unifi_headers }}"
+    body_format: "json"
+    body: "{{ __unifi_existing[0] | combine(__unifi_wanted) }}"
+    validate_certs: "{{ unifi_port_forward_validate_certs | bool }}"
+  changed_when: true
+  no_log: true
+  when:
+    - unifi_port_forward_state == 'present'
+    - __unifi_existing | length == 1
+    - >-
+      __unifi_existing[0] | dict2items | selectattr('key', 'in', __unifi_wanted.keys() | list) | items2dict
+      != __unifi_wanted
+
+- name: "Delete {{ rule.name }}"
+  ansible.builtin.uri:
+    url: "{{ __unifi_api }}/{{ __unifi_existing[0]._id }}"
+    method: "DELETE"
+    headers: "{{ __unifi_headers }}"
+    validate_certs: "{{ unifi_port_forward_validate_certs | bool }}"
+  changed_when: true
+  no_log: true
+  when:
+    - unifi_port_forward_state == 'absent'
+    - __unifi_existing | length == 1

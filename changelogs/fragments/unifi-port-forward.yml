@@ -1,0 +1,5 @@
+---
+minor_changes:
+  - >-
+    unifi_port_forward - new role: keeps named port-forward rules on a UniFi OS gateway through its local Network API,
+    from the control machine; credentials are never logged and the session is always signed out.

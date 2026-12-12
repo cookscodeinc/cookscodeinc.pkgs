@@ -6,7 +6,8 @@ differs. Used for `headscale.cookscodehq.com`: Headscale's control protocol does
 
 ## Security
 
-- The token should have only **Zone > DNS > Edit** on the one zone. Give it from encrypted inventory.
+- The token should have only **Zone > DNS > Edit** and **Zone > Zone > Read** on the one zone (Read lets the updater
+  look up the zone by name). Give it from encrypted inventory.
 - It is stored root-only (`/etc/cookscodeinc/cloudflare-ddns/api_token`, 0600) and reaches the updater only through
   systemd `LoadCredential`; the updater runs as a throwaway `DynamicUser` with a read-only system, no capabilities and
   only network sockets. It is never written to logs.
