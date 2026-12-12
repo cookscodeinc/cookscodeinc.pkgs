@@ -1,0 +1,15 @@
+---
+minor_changes:
+  - >-
+    systemd_resolved - ``systemd_resolved_routing_domains`` adds routing-only domains (``~name``), so lookups for your
+    domain and its reverse zones go only to ``systemd_resolved_dns_servers`` and never to DNS servers from DHCP.
+  - >-
+    systemd_resolved - opt-in ``systemd_resolved_manage_host_entry`` writes the host's own name with its real address
+    to ``/etc/hosts``, replacing the Debian ``127.0.1.1`` line that made the host's own name resolve to loopback.
+  - >-
+    bind9 - a zone record may set ``subdomain`` (named ``hostname.subdomain`` in the zone, with a matching PTR record),
+    and opt-in ``bind9_extra_reverse_networks`` adds one reverse zone per /24 network.
+bugfixes:
+  - >-
+    bind9 - the reverse zone only takes records whose address is in ``bind9_ip_address_space``; before, any record's
+    last octet was added, which gave wrong PTR records for addresses in other networks.

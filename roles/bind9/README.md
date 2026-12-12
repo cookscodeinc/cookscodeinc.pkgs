@@ -30,6 +30,14 @@ Testing **zone** files with the following:
 $ sudo named-checkzone example.com /etc/bind/zones/db.example.zone
 ```
 
+## Subdomains and more reverse zones
+
+A zone record can set `subdomain`: `{hostname: "agent-ci", ip: "192.0.2.66", subdomain: "agents"}` becomes
+`agent-ci.agents.example.com` in the forward zone, with a matching PTR record. The main reverse zone
+(`bind9_reverse_ip_address_space`) only takes records whose address is in `bind9_ip_address_space`. For other /24
+networks, list their first three octets in `bind9_extra_reverse_networks` (for example `["192.0.2"]`): each gets
+its own `<c>.<b>.<a>.in-addr.arpa` zone and file, signed like the main zones, and removed by teardown.
+
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of the core infrastructure and container management ecosystem.

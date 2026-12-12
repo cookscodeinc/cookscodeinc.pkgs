@@ -36,3 +36,25 @@
     name: "{{ systemd_resolved_service }}"
     state: started
     enabled: true
+
+- name: Check the host entry settings
+  ansible.builtin.assert:
+    that:
+      - systemd_resolved_host_entry_address | length > 0
+      - not (systemd_resolved_host_entry_address is match('^127\\.'))
+      - systemd_resolved_host_entry_names | length > 0
+    fail_msg: >-
+      systemd_resolved_manage_host_entry needs a real (non-loopback) systemd_resolved_host_entry_address and at least
+      one name in systemd_resolved_host_entry_names.
+    quiet: true
+  when: systemd_resolved_manage_host_entry | bool
+
+- name: Write the host's own name with its real address to /etc/hosts
+  ansible.builtin.lineinfile:
+    path: "{{ systemd_resolved_file.hosts }}"
+    regexp: "^(127\\.0\\.1\\.1|{{ systemd_resolved_host_entry_address | regex_escape }})\\s"
+    line: "{{ systemd_resolved_host_entry_address }}\t{{ systemd_resolved_host_entry_names | join(' ') }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: systemd_resolved_manage_host_entry | bool

@@ -98,7 +98,7 @@ bind9_options:
   session_keyfile: "{{ bind9_key.session_keyfile }}"
   bindkeys_file: "{{ bind9_key.root }}"
 
-bind9_zones:
+bind9_base_zones:
   - name: "{{ bind9_domain_name }}"
     type: "{{ 'master' if (bind9_is_primary | bool) else 'slave' }}"
     path: "{{ bind9_directory.zone }}"
@@ -121,6 +121,29 @@ bind9_zones:
     dnssec_policy: "default"
     inline_signing: "{{ 'yes' if (bind9_is_primary | bool) else 'no' }}"
     masters_list: "{{ bind9_primary_servers | default([]) }}"
+
+# One reverse zone per bind9_extra_reverse_networks entry, defined like the main reverse zone.
+bind9_extra_reverse_zones: >-
+  {%- set zones = [] -%}
+  {%- for network in bind9_extra_reverse_networks | default([]) -%}
+    {%- set reverse = network.split('.') | reverse | join('.') -%}
+    {%- set prefix = '' if (bind9_is_primary | bool) else 'bak.' -%}
+    {%- set _ = zones.append({
+      'name': reverse ~ '.in-addr.arpa',
+      'network': network,
+      'type': 'master' if (bind9_is_primary | bool) else 'slave',
+      'path': bind9_directory.zone,
+      'filename': prefix ~ 'db.reverse-' ~ reverse ~ '.zone',
+      'signed_filename': prefix ~ 'db.reverse-' ~ reverse ~ '.signed',
+      'allow_update': bind9_dydns_update_servers if (bind9_enable_dydns | bool) else 'none',
+      'key_directory': bind9_key_directory.dnssec ~ '/' ~ reverse ~ '.in-addr.arpa',
+      'dnssec_policy': 'default',
+      'inline_signing': 'yes' if (bind9_is_primary | bool) else 'no',
+      'masters_list': bind9_primary_servers | default([])
+    }) -%}
+  {%- endfor -%}
+  {{ zones }}
+bind9_zones: "{{ bind9_base_zones + bind9_extra_reverse_zones }}"
 
 bind9_controls:
   inet: "{{ bind9_ip_loopback_address }}"
