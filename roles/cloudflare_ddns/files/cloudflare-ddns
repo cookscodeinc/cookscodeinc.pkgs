@@ -1,0 +1,108 @@
+#!/usr/bin/python3 -I
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Keep DNS-only Cloudflare A records on this network's current public IPv4 address.
+
+Run by a sandboxed systemd service. The API token arrives through systemd's
+LoadCredential (file "api_token" in $CREDENTIALS_DIRECTORY) and is never printed.
+Records are always written with proxied=false: Headscale's control protocol does
+not work through Cloudflare's proxy.
+"""
+
+import argparse
+import ipaddress
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+API = "https://api.cloudflare.com/client/v4"
+# Cloudflare's own trace endpoint: the address check stays with the DNS provider already trusted.
+TRACE = "https://1.1.1.1/cdn-cgi/trace"
+TIMEOUT = 15
+
+
+def public_ipv4() -> str:
+    with urllib.request.urlopen(TRACE, timeout=TIMEOUT) as reply:
+        body = reply.read(4096).decode("ascii", "replace")
+    for line in body.splitlines():
+        if line.startswith("ip="):
+            address = ipaddress.ip_address(line[3:].strip())
+            if address.version != 4 or not address.is_global:
+                raise SystemExit(f"public address check returned an unusable address: {address}")
+            return str(address)
+    raise SystemExit("public address check returned no address")
+
+
+def read_token() -> str:
+    directory = os.environ.get("CREDENTIALS_DIRECTORY", "")
+    if not directory:
+        raise SystemExit("no CREDENTIALS_DIRECTORY: run through the systemd service")
+    with open(os.path.join(directory, "api_token"), encoding="utf-8") as handle:
+        token = handle.read().strip()
+    if len(token) < 20:
+        raise SystemExit("the API token is missing")
+    return token
+
+
+def call(token: str, method: str, path: str, query=None, body=None):
+    url = API + path + ("?" + urllib.parse.urlencode(query) if query else "")
+    data = json.dumps(body).encode() if body is not None else None
+    request = urllib.request.Request(url, data=data, method=method)
+    request.add_header("Authorization", "Bearer " + token)
+    request.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as reply:
+            result = json.load(reply)
+    except urllib.error.HTTPError as error:
+        # Report Cloudflare's error codes and messages only, never the request headers.
+        try:
+            errors = json.load(error).get("errors", [])
+        except ValueError:
+            errors = []
+        raise SystemExit(f"Cloudflare {method} {path}: HTTP {error.code} {errors}") from None
+    if not result.get("success"):
+        raise SystemExit(f"Cloudflare {method} {path}: {result.get('errors')}")
+    return result["result"]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--zone", required=True)
+    parser.add_argument("--record", action="append", required=True)
+    parser.add_argument("--ttl", type=int, default=300)
+    args = parser.parse_args()
+
+    for record in args.record:
+        if record != args.zone and not record.endswith("." + args.zone):
+            raise SystemExit(f"{record} is not inside {args.zone}")
+
+    token = read_token()
+    address = public_ipv4()
+    zones = call(token, "GET", "/zones", {"name": args.zone})
+    if len(zones) != 1:
+        raise SystemExit(f"zone {args.zone} not found for this token")
+    zone_id = zones[0]["id"]
+
+    for record in args.record:
+        wanted = {"type": "A", "name": record, "content": address, "ttl": args.ttl, "proxied": False}
+        found = call(token, "GET", f"/zones/{zone_id}/dns_records", {"type": "A", "name": record})
+        if len(found) > 1:
+            raise SystemExit(f"{record} has {len(found)} A records; expected one")
+        if not found:
+            call(token, "POST", f"/zones/{zone_id}/dns_records", body=wanted)
+            print(f"{record}: created A {address}")
+            continue
+        current = found[0]
+        if current["content"] == address and not current.get("proxied") and current.get("ttl") == args.ttl:
+            print(f"{record}: already A {address}")
+            continue
+        call(token, "PATCH", f"/zones/{zone_id}/dns_records/{current['id']}", body=wanted)
+        print(f"{record}: updated A {current['content']} -> {address}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

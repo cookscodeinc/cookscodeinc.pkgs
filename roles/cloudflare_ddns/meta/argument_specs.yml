@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Keeps DNS-only Cloudflare A records on this network's current public IPv4 address."
+    author:
+      - "Jared W. Cook"
+    options:
+      cloudflare_ddns_state:
+        type: "str"
+        default: "present"
+        choices: ["present", "absent", "teardown"]
+        description: "present installs the timer; absent stops and removes it; teardown also removes the stored token."
+      cloudflare_ddns_zone:
+        type: "str"
+        default: ""
+        description: "The Cloudflare zone, e.g. cookscodehq.com."
+      cloudflare_ddns_records:
+        type: "list"
+        elements: "str"
+        default: []
+        description: "Full record names inside the zone to keep on the public address."
+      cloudflare_ddns_api_token:
+        type: "str"
+        default: ""
+        no_log: true
+        description: "API token with only Zone DNS Edit on the zone. Stored root-only, never logged."
+      cloudflare_ddns_interval:
+        type: "str"
+        default: "5min"
+        description: "How often the public address is checked."
+      cloudflare_ddns_ttl:
+        type: "int"
+        default: 300
+        description: "TTL of the records in seconds."

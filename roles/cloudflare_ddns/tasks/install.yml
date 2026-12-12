@@ -1,0 +1,76 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The token reaches only the sandboxed updater, through systemd's LoadCredential.
+- name: Keep the token directory root-only
+  ansible.builtin.file:
+    path: "{{ cloudflare_ddns_directory }}"
+    state: "directory"
+    owner: "root"
+    group: "root"
+    mode: "0700"
+  become: true
+
+- name: Store the API token root-only
+  ansible.builtin.copy:
+    content: "{{ cloudflare_ddns_api_token }}"
+    dest: "{{ cloudflare_ddns_token_file }}"
+    owner: "root"
+    group: "root"
+    mode: "0600"
+  no_log: true
+  become: true
+
+- name: Make the program directory
+  ansible.builtin.file:
+    path: "{{ cloudflare_ddns_program | dirname }}"
+    state: "directory"
+    owner: "root"
+    group: "root"
+    mode: "0755"
+  become: true
+
+- name: Install the updater
+  ansible.builtin.copy:
+    src: "cloudflare-ddns"
+    dest: "{{ cloudflare_ddns_program }}"
+    owner: "root"
+    group: "root"
+    mode: "0755"
+  become: true
+
+- name: Install the service and timer
+  ansible.builtin.template:
+    src: "cloudflare-ddns.{{ unit }}.j2"
+    dest: "/etc/systemd/system/{{ cloudflare_ddns_unit }}.{{ unit }}"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  loop: ["service", "timer"]
+  loop_control:
+    loop_var: unit
+  register: __cloudflare_ddns_units
+  become: true
+
+- name: Run the timer now and at boot
+  ansible.builtin.systemd_service:
+    name: "{{ cloudflare_ddns_unit }}.timer"
+    daemon_reload: "{{ __cloudflare_ddns_units is changed }}"
+    enabled: true
+    state: "started"
+  become: true
+
+- name: Update the records once now
+  ansible.builtin.systemd_service:
+    name: "{{ cloudflare_ddns_unit }}.service"
+    state: "started"
+  changed_when: false
+  become: true
+
+- name: "Accept: the update succeeded"
+  ansible.builtin.command:
+    argv: ["systemctl", "show", "{{ cloudflare_ddns_unit }}.service", "--property=Result", "--value"]
+  register: __cloudflare_ddns_result
+  changed_when: false
+  failed_when: __cloudflare_ddns_result.stdout | trim != 'success'
+  become: true
