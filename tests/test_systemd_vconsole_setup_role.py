@@ -74,7 +74,14 @@ def run(fixture: dict[str, Path], state: str) -> dict[str, int]:
         "HOME": str(fixture["root"]),
     }
     result = subprocess.run(
-        [str(fixture["cli"]), "-i", "localhost,", "-e", '{"ansible_become": false}', str(play)],
+        [
+            str(fixture["cli"]),
+            "-i",
+            "localhost,",
+            "-e",
+            '{"ansible_become": false}',
+            str(play),
+        ],
         cwd=fixture["root"],
         env=env,
         capture_output=True,
@@ -87,13 +94,17 @@ def run(fixture: dict[str, Path], state: str) -> dict[str, int]:
 
 
 @pytest.mark.parametrize("state", ["absent", "teardown"])
-def test_removal_succeeds_without_the_file(fixture: dict[str, Path], state: str) -> None:
+def test_removal_succeeds_without_the_file(
+    fixture: dict[str, Path], state: str
+) -> None:
     stats = run(fixture, state)
     assert stats["changed"] == 0
     assert not fixture["conf"].exists()
 
 
-def test_created_file_is_marked_repeatable_and_removed_by_teardown(fixture: dict[str, Path]) -> None:
+def test_created_file_is_marked_repeatable_and_removed_by_teardown(
+    fixture: dict[str, Path],
+) -> None:
     conf = fixture["conf"]
     assert run(fixture, "present")["changed"] > 0
     assert conf.read_text() == MARKER + "\n" + BLOCK

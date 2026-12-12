@@ -1,13 +1,34 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Install dhcpd package and dependencies.
+- name: Remove the older ISC DHCP server
   ansible.builtin.package:
-    name: "{{ dhcpd_pkg_names }}"
-    state: present
+    name: "{{ dhcpd_legacy_pkg_names }}"
+    state: absent
+  become: true
 
-- name: Ensure DHCPD service is started and enabled
-  ansible.builtin.systemd:
-    name: "{{ dhcpd_service }}"
-    state: started
-    enabled: true
+- name: Install Kea
+  ansible.builtin.package:
+    name: >-
+      {{ ([dhcpd_kea_pkg_names.dhcp4]
+          + ([dhcpd_kea_pkg_names.ddns] if dhcpd_enable_dydns | bool else [])
+          + ([dhcpd_kea_pkg_names.ctrl_agent] if __dhcpd_ha | bool else [])) | unique }}
+    state: present
+  become: true
+
+- name: Require the high-availability hooks
+  ansible.builtin.stat:
+    path: "{{ dhcpd_kea_hooks_dir }}/{{ hook }}"
+  loop: ["libdhcp_lease_cmds.so", "libdhcp_ha.so"]
+  loop_control:
+    loop_var: hook
+  register: __dhcpd_hooks_present
+  failed_when: not __dhcpd_hooks_present.stat.exists
+  when: __dhcpd_ha | bool
+
+- name: Write and check the Kea configuration
+  ansible.builtin.include_tasks: configure.yml
+
+- name: Show the generated configuration
+  ansible.builtin.include_tasks: debug.yml
+  when: dhcpd_debug | bool

@@ -36,7 +36,8 @@ zone "{{ zone.name }}" IN {
     allow-update {
         {% if bind9_enable_dydns | bool -%}
             {%- for server in bind9_dydns_update_servers | default([]) -%}
-                {%- set keyname = server + '-tsig.key' -%}
+                {#- tsig-keygen names the key after the client (keys/tsig.yml); <client>-tsig.key is only its file. -#}
+                {%- set keyname = server -%}
 	            key "{{ keyname }}";
             {% endfor -%}
             {# This might require another if statement to handle tsig between primary/secondary without dydns #}

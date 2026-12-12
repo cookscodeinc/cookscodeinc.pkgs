@@ -1,0 +1,24 @@
+{#- SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook -#}
+{#- SPDX-License-Identifier: AGPL-3.0-or-later -#}
+{#- Kea DHCP-DDNS: signed updates (TSIG) to the BIND primary for the forward and reverse zones. -#}
+{%- set forward = [] -%}
+{%- set reverse = [] -%}
+{%- for zone in __dhcpd_zones -%}
+{%-   set domain = {'name': zone | regex_replace('\\.?$', '.'), 'key-name': dhcpd_tsig_key_name,
+                    'dns-servers': [{'ip-address': dhcpd_dydns_server_ip}]} -%}
+{%-   if zone is search('in-addr\\.arpa\\.?$') -%}
+{%-     set _ = reverse.append(domain) -%}
+{%-   else -%}
+{%-     set _ = forward.append(domain) -%}
+{%-   endif -%}
+{%- endfor -%}
+{%- set config = {'DhcpDdns': {
+      'ip-address': '127.0.0.1',
+      'port': dhcpd_ddns_port | int,
+      'control-socket': {'socket-type': 'unix', 'socket-name': dhcpd_file.ddns_socket},
+      'tsig-keys': [{'name': dhcpd_tsig_key_name, 'algorithm': dhcpd_tsig_algorithm | upper,
+                     'secret': dhcpd_tsig_secret}],
+      'forward-ddns': {'ddns-domains': forward},
+      'reverse-ddns': {'ddns-domains': reverse},
+      'loggers': [{'name': 'kea-dhcp-ddns', 'output_options': [{'output': 'syslog'}], 'severity': 'INFO'}]}} -%}
+{{ config | to_nice_json(indent=2) }}

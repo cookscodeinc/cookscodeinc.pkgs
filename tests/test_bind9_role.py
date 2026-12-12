@@ -140,3 +140,15 @@ def test_debug_mode_shows_records_and_checks_without_changing_anything() -> None
             assert command["argv"][0] in ("named-checkconf", "named-checkzone")
             assert task["changed_when"] is False
             assert task["failed_when"] is False
+
+
+def test_dynamic_updates_name_the_key_tsig_keygen_made() -> None:
+    """tsig-keygen -a ALG CLIENT makes key "CLIENT"; allow-update must name that key, not its file."""
+    template = (ROLE / "templates" / "debian" / "named.conf.local.j2").read_text(
+        "utf-8"
+    )
+    assert "{%- set keyname = server -%}" in template
+    assert "-tsig.key' -%}" not in template
+    tsig = load("tasks/keys/tsig.yml")
+    keygen = next(t for t in tsig if t["name"].startswith("Generate TSIG key"))
+    assert keygen["ansible.builtin.command"].rstrip().endswith("{{ client_fqdn }}")

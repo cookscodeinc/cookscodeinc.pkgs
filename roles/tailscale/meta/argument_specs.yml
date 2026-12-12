@@ -74,6 +74,11 @@ argument_specs:
         required: false
         default: false
         description: "Use subnet routes that other machines advertise."
+      tailscale_up_timeout:
+        type: "str"
+        required: false
+        default: "60s"
+        description: "How long tailscale up waits for the machine to come up on the tailnet before failing."
       tailscale_up_extra_flags:
         type: "str"
         required: false

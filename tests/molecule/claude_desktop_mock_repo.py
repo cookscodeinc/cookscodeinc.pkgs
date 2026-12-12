@@ -40,7 +40,9 @@ def build_deb(pool: Path, scratch: Path, name: str, fields: dict[str, str]) -> N
     (root / "DEBIAN").mkdir(parents=True)
     doc = root / "usr/share/doc" / name
     doc.mkdir(parents=True)
-    (doc / "README").write_text("Mock package for cookscodeinc.pkgs.claude_desktop tests.\n", encoding="utf-8")
+    (doc / "README").write_text(
+        "Mock package for cookscodeinc.pkgs.claude_desktop tests.\n", encoding="utf-8"
+    )
     control = [
         f"Package: {name}",
         f"Version: {VERSION}",
@@ -54,12 +56,24 @@ def build_deb(pool: Path, scratch: Path, name: str, fields: dict[str, str]) -> N
     # dpkg-deb refuses a 0700 DEBIAN directory and records the modes it finds: set them under any umask.
     for path in (root, *root.rglob("*")):
         path.chmod(0o755 if path.is_dir() else 0o644)
-    run(["dpkg-deb", "--root-owner-group", "--build", str(root), str(pool / f"{name}_{VERSION}_all.deb")])
+    run(
+        [
+            "dpkg-deb",
+            "--root-owner-group",
+            "--build",
+            str(root),
+            str(pool / f"{name}_{VERSION}_all.deb"),
+        ]
+    )
 
 
 def release(repo: Path) -> str:
     dist = repo / "dists" / SUITE
-    files = sorted(p for p in dist.rglob("*") if p.is_file() and p.name not in ("Release", "InRelease"))
+    files = sorted(
+        p
+        for p in dist.rglob("*")
+        if p.is_file() and p.name not in ("Release", "InRelease")
+    )
     lines = [
         "Origin: MockClaudeDesktop",
         "Label: MockClaudeDesktop",
@@ -72,7 +86,9 @@ def release(repo: Path) -> str:
     ]
     for path in files:
         data = path.read_bytes()
-        lines.append(f" {hashlib.sha256(data).hexdigest()} {len(data)} {path.relative_to(dist).as_posix()}")
+        lines.append(
+            f" {hashlib.sha256(data).hexdigest()} {len(data)} {path.relative_to(dist).as_posix()}"
+        )
     return "\n".join(lines) + "\n"
 
 
@@ -109,7 +125,11 @@ def build(out: Path) -> dict[str, str]:
             env=env,
         )
         colons = run(["gpg", "--batch", "--with-colons", "--list-keys"], env=env).stdout
-        fingerprint = next(line.split(":")[9] for line in colons.splitlines() if line.startswith("fpr:"))
+        fingerprint = next(
+            line.split(":")[9]
+            for line in colons.splitlines()
+            if line.startswith("fpr:")
+        )
         run(
             [
                 "gpg",
@@ -123,15 +143,20 @@ def build(out: Path) -> dict[str, str]:
             env=env,
         )
         (out / "key.asc").write_text(
-            run(["gpg", "--batch", "--armor", "--export", fingerprint], env=env).stdout, encoding="utf-8"
+            run(["gpg", "--batch", "--armor", "--export", fingerprint], env=env).stdout,
+            encoding="utf-8",
         )
-        run(["gpgconf", "--kill", "all"], env=env)  # stop the agent before its home is deleted
+        run(
+            ["gpgconf", "--kill", "all"], env=env
+        )  # stop the agent before its home is deleted
     return {"fingerprint": fingerprint, "repo": str(repo), "key": str(out / "key.asc")}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", required=True, type=Path, help="new directory to create")
+    parser.add_argument(
+        "--out", required=True, type=Path, help="new directory to create"
+    )
     args = parser.parse_args()
     print(json.dumps(build(args.out.resolve())))
     return 0

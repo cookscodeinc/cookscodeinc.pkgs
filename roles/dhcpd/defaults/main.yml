@@ -1,47 +1,62 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Lifecycle Management
+# DHCP for the home network with ISC Kea (ISC DHCP is end of life; owner decision 2026-12-11). See README.md.
 dhcpd_state: present
 
-# Architecture & Cluster Topology (Failover Peer Setup)
-dhcpd_is_primary: true
-dhcpd_peer_server_ip: "192.168.0.3"  # Points to secondary DHCP server for HA replication
-
-# Domain Configurations (Direct Match to BIND9)
-dhcpd_domain_name: "example.com"
-dhcpd_dns_servers:
-  - "192.168.0.2"                    # Points to your BIND9 Primary Server
-  - "192.168.0.4"                    # Points to your BIND9 Secondary Server
-
-# Feature Switches
-dhcpd_enable_dydns: false            # Master toggle for sending dynamic dynamic DNS updates
-
-# Dynamic DNS (DyDNS) Configuration Options
-dhcpd_dydns_update_style: "interim"  # Standard method for concurrent BIND9 dynamic updates
-dhcpd_dydns_zones:
-  - name: "example.com"
-    primary_dns_ip: "192.168.0.2"
-    tsig_key_name: "dhcpd-update-key"
-  - name: "0.168.192.in-addr.arpa"
-    primary_dns_ip: "192.168.0.2"
-    tsig_key_name: "dhcpd-update-key"
-
-# Transaction Signatures (TSIG) Settings (Matches BIND9 Key Specs)
-dhcpd_tsig_algorithm: "hmac-sha256"
-dhcpd_tsig_secret: "GENERATED_BASE64_SECRET_STRING_GOES_HERE"
-
-# Network IP Layout & Subnet Declaration Pools
+# --- Network and address pool --------------------------------------------------------------------------------------
+# The interfaces Kea serves. Empty: the host's default interface.
+dhcpd_interfaces: []
 dhcpd_ip_address_space: "192.168.0"
 dhcpd_prefix_length: 24
-dhcpd_netmask: "255.255.255.0"       # Matches prefix_length 24
+# The subnet Kea serves (CIDR). Empty: <dhcpd_ip_address_space>.0/<dhcpd_prefix_length>.
+dhcpd_subnet: ""
 dhcpd_router_ip_address: "192.168.0.1"
-
-# DHCP Allocations Range
 dhcpd_pool_start: "192.168.0.100"
 dhcpd_pool_end: "192.168.0.200"
-
-# Lease time Bounds (in seconds)
 dhcpd_default_lease_time: 600        # 10 minutes
 dhcpd_max_lease_time: 7200           # 2 hours
+
+# --- Options handed to clients ---------------------------------------------------------------------------------------
+dhcpd_domain_name: "example.com"
+# Search domains. Empty: just dhcpd_domain_name.
+dhcpd_domain_search: []
+dhcpd_dns_servers:
+  - "192.168.0.2"                    # BIND primary
+  - "192.168.0.4"                    # BIND secondary
+dhcpd_ntp_servers: []
+# Anything else, in Kea's option-data form: {name, data} or {code, data}, optional space and always-send.
+# For example a boot server: {name: "tftp-server-name", data: "192.0.2.25"}.
+dhcpd_extra_options: []
+
+# --- Fixed addresses -------------------------------------------------------------------------------------------------
+# One entry per machine that always gets the same address: {hostname, mac, ip}.
+dhcpd_reservations: []
+
+# --- Dynamic DNS (signed updates to BIND) ----------------------------------------------------------------------------
+dhcpd_enable_dydns: false
+# The BIND primary that takes the updates.
+dhcpd_dydns_server_ip: "{{ dhcpd_dns_servers[0] | default('127.0.0.1') }}"
+# The TSIG key BIND accepts for this DHCP server (BIND names it after the client; see the bind9 role).
+dhcpd_tsig_key_name: "dhcpd-update-key"
+dhcpd_tsig_algorithm: "hmac-sha256"
+# The key's base64 secret; supply it through encrypted inventory. Required when dynamic DNS is on.
+dhcpd_tsig_secret: ""
+# Zones Kea updates. Empty: the forward zone (dhcpd_domain_name) and the reverse zone of the subnet.
+dhcpd_dydns_zones: []
+
+# --- Two servers (Kea high availability, hot standby) ----------------------------------------------------------------
+dhcpd_is_primary: true
+# The other DHCP server's address. Empty: a single server, no high availability.
+dhcpd_peer_server_ip: ""
+dhcpd_ha_this_name: "{{ inventory_hostname_short | default(inventory_hostname) }}"
+dhcpd_ha_peer_name: "peer"
+# Address this server's control agent listens on for its peer (and the port both use).
+dhcpd_ha_listen_ip: "{{ ansible_facts['default_ipv4']['address'] | default('127.0.0.1') }}"
+dhcpd_ha_port: 8000
+# Optional HTTP basic authentication between the two control agents (supply through encrypted inventory).
+dhcpd_ha_auth_user: "kea-ha"
+dhcpd_ha_auth_password: ""
+
+# Show the generated configuration (secrets hidden) after writing it.
 dhcpd_debug: false
