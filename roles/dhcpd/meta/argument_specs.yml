@@ -3,81 +3,148 @@
 ---
 argument_specs:
   main:
-    short_description: "Configure dhcpd role inputs."
+    short_description: "DHCP for the network with ISC Kea: pool, options, fixed addresses, dynamic DNS and a two-server\
+      \ pair."
+    author:
+    - "Jared W. Cook"
     options:
       dhcpd_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
         default: "present"
-      dhcpd_is_primary:
-        type: "bool"
-        description: "Select the primary server configuration."
-        default: true
-      dhcpd_peer_server_ip:
-        type: "str"
-        description: "Peer DHCP server address."
-        default: "192.168.0.3"
-      dhcpd_domain_name:
-        type: "str"
-        description: "DNS domain used by the service."
-        default: "example.com"
-      dhcpd_dns_servers:
+        description: "present installs Kea and its configuration; absent removes the packages; teardown also the\
+          \ configuration and leases."
+        choices:
+        - "present"
+        - "absent"
+        - "teardown"
+      dhcpd_interfaces:
         type: "list"
-        description: "DNS server addresses advertised to clients."
+        default: []
+        description: "Interfaces Kea serves. Empty: the host's default interface."
         elements: "str"
-      dhcpd_enable_dydns:
-        type: "bool"
-        description: "Enable dynamic DNS updates."
-        default: false
-      dhcpd_dydns_update_style:
-        type: "str"
-        description: "Dynamic DNS update style."
-        default: "interim"
-      dhcpd_dydns_zones:
-        type: "list"
-        description: "Dynamic DNS zone configuration mappings."
-        elements: "dict"
-      dhcpd_tsig_algorithm:
-        type: "str"
-        description: "TSIG signing algorithm."
-        default: "hmac-sha256"
-      dhcpd_tsig_secret:
-        type: "str"
-        description: "TSIG shared secret; supply through encrypted inventory."
-        no_log: true
       dhcpd_ip_address_space:
         type: "str"
-        description: "DHCP subnet address prefix."
         default: "192.168.0"
+        description: "First three octets of the network, e.g. 10.0.0."
       dhcpd_prefix_length:
         type: "int"
-        description: "Network prefix length used by the existing netmask translation (8, 16, or 24)."
         default: 24
-      dhcpd_netmask:
+        description: "Prefix length of the network."
+      dhcpd_subnet:
         type: "str"
-        description: "DHCP subnet mask."
-        default: "255.255.255.0"
+        default: ""
+        description: "Subnet in CIDR form. Empty: <ip_address_space>.0/<prefix_length>."
       dhcpd_router_ip_address:
         type: "str"
-        description: "Default router address advertised to clients."
         default: "192.168.0.1"
+        description: "Default gateway handed to clients."
       dhcpd_pool_start:
         type: "str"
-        description: "First address in the DHCP lease pool."
         default: "192.168.0.100"
+        description: "First address of the pool for machines without a fixed address."
       dhcpd_pool_end:
         type: "str"
-        description: "Last address in the DHCP lease pool."
         default: "192.168.0.200"
+        description: "Last address of the pool."
       dhcpd_default_lease_time:
         type: "int"
-        description: "Default DHCP lease duration in seconds."
         default: 600
+        description: "Lease length in seconds."
       dhcpd_max_lease_time:
         type: "int"
-        description: "Maximum DHCP lease duration in seconds."
         default: 7200
+        description: "Longest lease in seconds."
+      dhcpd_domain_name:
+        type: "str"
+        default: "example.com"
+        description: "Domain name handed to clients and used for dynamic DNS names."
+      dhcpd_domain_search:
+        type: "list"
+        default: []
+        description: "Search domains. Empty: dhcpd_domain_name."
+        elements: "str"
+      dhcpd_dns_servers:
+        type: "list"
+        default:
+        - "192.168.0.2"
+        - "192.168.0.4"
+        description: "DNS servers handed to clients."
+        elements: "str"
+      dhcpd_ntp_servers:
+        type: "list"
+        default: []
+        description: "NTP servers handed to clients. Empty: none."
+        elements: "str"
+      dhcpd_extra_options:
+        type: "list"
+        default: []
+        description: "More options in Kea option-data form ({name or code, data}, optional space, always-send)."
+        elements: "dict"
+      dhcpd_reservations:
+        type: "list"
+        default: []
+        description: "Fixed addresses: {hostname, mac, ip} per machine."
+        elements: "dict"
+      dhcpd_enable_dydns:
+        type: "bool"
+        default: false
+        description: "Send signed (TSIG) DNS updates for leases to the BIND primary through kea-dhcp-ddns."
+      dhcpd_dydns_server_ip:
+        type: "str"
+        default: "{{ dhcpd_dns_servers[0] | default('127.0.0.1') }}"
+        description: "BIND primary that takes the updates."
+      dhcpd_tsig_key_name:
+        type: "str"
+        default: "dhcpd-update-key"
+        description: "TSIG key name BIND accepts for this DHCP server."
+      dhcpd_tsig_algorithm:
+        type: "str"
+        default: "hmac-sha256"
+        description: "TSIG algorithm."
+      dhcpd_tsig_secret:
+        type: "str"
+        default: ""
+        description: "TSIG secret (base64). Required with dynamic DNS. Never logged."
+        no_log: true
+      dhcpd_dydns_zones:
+        type: "list"
+        default: []
+        description: "Zones to update. Empty: the forward zone and the subnet's reverse zone."
+        elements: "str"
+      dhcpd_is_primary:
+        type: "bool"
+        default: true
+        description: "This server is the primary of the pair (otherwise the standby)."
+      dhcpd_peer_server_ip:
+        type: "str"
+        default: ""
+        description: "The other DHCP server's address. Empty: a single server."
+      dhcpd_ha_this_name:
+        type: "str"
+        default: "{{ inventory_hostname_short | default(inventory_hostname) }}"
+        description: "This server's name in the pair."
+      dhcpd_ha_peer_name:
+        type: "str"
+        default: "peer"
+        description: "The other server's name in the pair."
+      dhcpd_ha_listen_ip:
+        type: "str"
+        default: "{{ ansible_facts['default_ipv4']['address'] | default('127.0.0.1') }}"
+        description: "Address this server's control agent listens on."
+      dhcpd_ha_port:
+        type: "int"
+        default: 8000
+        description: "Control agent port on both servers."
+      dhcpd_ha_auth_user:
+        type: "str"
+        default: "kea-ha"
+        description: "User for basic authentication between the control agents."
+      dhcpd_ha_auth_password:
+        type: "str"
+        default: ""
+        description: "Password for basic authentication between the control agents. Empty: none. Never logged."
+        no_log: true
       dhcpd_debug:
         type: "bool"
-        description: "Display the requested role state without exposing configuration secrets."
         default: false
+        description: "Show the settings and fixed addresses after writing the configuration (secrets hidden)."

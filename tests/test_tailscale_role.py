@@ -212,3 +212,10 @@ def test_a_machine_set_to_another_control_server_is_moved() -> None:
         tailscale_prefs={},
     )
     assert fresh in (False, "False")
+
+
+def test_up_gives_up_instead_of_hanging() -> None:
+    """manual run 2026-12-11: tailscale up waited forever when Headscale could not be reached."""
+    up = next(t for t in configure() if t["name"].startswith("Authenticate"))
+    assert "'--timeout=' ~ tailscale_up_timeout" in up["vars"]["__tailscale_up_argv"]
+    assert load("defaults/main.yml")["tailscale_up_timeout"] == "60s"

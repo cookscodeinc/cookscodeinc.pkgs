@@ -1,28 +1,32 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Dynamic Netmask Translation Matrix
-dhcpd_netmask: >-
-  {{
-    '255.0.0.0' if dhcpd_prefix_length | string == '8' else
-    '255.255.0.0' if dhcpd_prefix_length | string == '16' else
-    '255.255.255.0'
-  }}
+dhcpd_directory:
+  conf: "/etc/kea"
+  leases: "/var/lib/kea"
+  run: "/run/kea"
 
-# Calculated base network ID string
-dhcpd_subnet_network: "{{ dhcpd_ip_address_space }}.0"
-
-# Structural dynamic zone tracking database
-dhcpd_dydns_zones:
-  - name: "{{ dhcpd_domain_name }}"
-    primary_dns_ip: "{{ dhcpd_dns_servers[0] | default('127.0.0.1') }}"
-    tsig_key_name: "dhcpd-update-key"
-
-  - name: "{{ '0.168.192.in-addr.arpa' if dhcpd_ip_address_space == '192.168.0' else '0.0.10.in-addr.arpa' }}"
-    primary_dns_ip: "{{ dhcpd_dns_servers[0] | default('127.0.0.1') }}"
-    tsig_key_name: "dhcpd-update-key"
-
-# Global pipeline file pointers linked to your OS-specific files
 dhcpd_file:
-  dhcpd_conf: "{{ dhcpd_os_file.dhcpd_conf }}"
-  dhcpd_keys: "{{ dhcpd_os_file.dhcpd_keys }}"
+  dhcp4: "{{ dhcpd_directory.conf }}/kea-dhcp4.conf"
+  ddns: "{{ dhcpd_directory.conf }}/kea-dhcp-ddns.conf"
+  ctrl_agent: "{{ dhcpd_directory.conf }}/kea-ctrl-agent.conf"
+  leases: "{{ dhcpd_directory.leases }}/kea-leases4.csv"
+  dhcp4_socket: "{{ dhcpd_directory.run }}/kea4-ctrl-socket"
+  ddns_socket: "{{ dhcpd_directory.run }}/kea-ddns-ctrl-socket"
+
+# Port the DHCP server sends DNS update requests to (kea-dhcp-ddns on the loopback address).
+dhcpd_ddns_port: 53001
+
+__dhcpd_subnet: >-
+  {{ dhcpd_subnet if dhcpd_subnet | length > 0
+     else dhcpd_ip_address_space ~ '.0/' ~ (dhcpd_prefix_length | string) }}
+__dhcpd_interfaces: >-
+  {{ dhcpd_interfaces if dhcpd_interfaces | length > 0
+     else [ansible_facts['default_ipv4']['interface'] | default('eth0')] }}
+# Two servers when a peer is set (Kea high availability, hot standby, through kea-ctrl-agent).
+__dhcpd_ha: "{{ dhcpd_peer_server_ip | length > 0 }}"
+__dhcpd_search: "{{ dhcpd_domain_search if dhcpd_domain_search | length > 0 else [dhcpd_domain_name] }}"
+# Reverse zone of the address space, e.g. 10.0.0 -> 0.0.10.in-addr.arpa.
+__dhcpd_reverse_zone: "{{ (dhcpd_ip_address_space.split('.') | reverse | join('.')) ~ '.in-addr.arpa' }}"
+__dhcpd_zones: >-
+  {{ dhcpd_dydns_zones if dhcpd_dydns_zones | length > 0 else [dhcpd_domain_name, __dhcpd_reverse_zone] }}

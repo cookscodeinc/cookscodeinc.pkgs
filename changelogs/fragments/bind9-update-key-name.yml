@@ -1,0 +1,5 @@
+---
+bugfixes:
+  - >-
+    bind9 - with dynamic DNS, ``allow-update`` names the key ``tsig-keygen`` made (the client's name); it named the
+    key file (``<client>-tsig.key``), so BIND refused every update.

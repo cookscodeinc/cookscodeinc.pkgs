@@ -1,11 +1,15 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-dhcpd_service: "isc-dhcp-server"
-
-dhcpd_pkg_names:
-  - "isc-dhcp-server"
-
-dhcpd_os_file:
-  dhcpd_conf: "/etc/dhcp/dhcpd.conf"
-  dhcpd_keys: "/etc/dhcp/dhcpd.keys"
+dhcpd_kea_user: "_kea"
+dhcpd_kea_pkg_names:
+  dhcp4: "kea-dhcp4-server"
+  ddns: "kea-dhcp-ddns-server"
+  ctrl_agent: "kea-ctrl-agent"
+dhcpd_kea_services:
+  dhcp4: "kea-dhcp4-server"
+  ddns: "kea-dhcp-ddns-server"
+  ctrl_agent: "kea-ctrl-agent"
+dhcpd_kea_hooks_dir: "/usr/lib/{{ ansible_facts['architecture'] }}-linux-gnu/kea/hooks"
+# The older ISC DHCP server this role used to install; removed when present.
+dhcpd_legacy_pkg_names: ["isc-dhcp-server"]

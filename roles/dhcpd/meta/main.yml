@@ -4,8 +4,8 @@
 galaxy_info:
   author: "Jared W. Cook"
   description: >-
-    Installs, sets up, or removes DHCPD,
-    ensuring all dependencies and configurations are managed.
+    DHCP with ISC Kea: address pool, options, fixed addresses, dynamic DNS updates to BIND and a
+    hot-standby pair.
   company: "Cook's Code, Inc."
   license: "AGPL-3.0-or-later"
   min_ansible_version: ">=2.10"

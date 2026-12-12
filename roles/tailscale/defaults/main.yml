@@ -36,6 +36,10 @@ tailscale_login_server: ""
 # Use subnet routes other machines advertise (clients of a subnet router).
 tailscale_accept_routes: false
 
+# How long tailscale up waits for the machine to come up on the tailnet before failing (it otherwise waits forever,
+# for example when the control server cannot be reached).
+tailscale_up_timeout: "60s"
+
 # Custom arbitrary flags passed specifically to the runtime 'tailscale up' execution
 tailscale_up_extra_flags: ""
 

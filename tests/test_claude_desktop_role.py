@@ -31,7 +31,11 @@ def test_every_input_has_a_default_and_a_specification() -> None:
     assert set(defaults) == set(options)
     for name, spec in options.items():
         assert spec.get("description"), name
-    assert options["claude_desktop_state"]["choices"] == ["present", "absent", "teardown"]
+    assert options["claude_desktop_state"]["choices"] == [
+        "present",
+        "absent",
+        "teardown",
+    ]
     assert defaults["claude_desktop_install_recommends"] is True
     assert defaults["claude_desktop_cowork_users"] == []
     assert defaults["claude_desktop_load_vhost_vsock"] is False
@@ -42,19 +46,30 @@ def test_defaults_follow_the_upstream_instructions() -> None:
     defaults = load("defaults/main.yml")
     base = defaults["claude_desktop_download_url"]
     assert base == "https://downloads.claude.ai/claude-desktop"
-    assert defaults["claude_desktop_key_url"].replace("{{ claude_desktop_download_url }}", base) == (
-        "https://downloads.claude.ai/claude-desktop/key.asc"
-    )
-    assert defaults["claude_desktop_repo_url"].replace("{{ claude_desktop_download_url }}", base) == (
-        "https://downloads.claude.ai/claude-desktop/apt/stable"
-    )
-    assert (defaults["claude_desktop_repo_suite"], defaults["claude_desktop_repo_component"]) == ("stable", "main")
+    assert defaults["claude_desktop_key_url"].replace(
+        "{{ claude_desktop_download_url }}", base
+    ) == ("https://downloads.claude.ai/claude-desktop/key.asc")
+    assert defaults["claude_desktop_repo_url"].replace(
+        "{{ claude_desktop_download_url }}", base
+    ) == ("https://downloads.claude.ai/claude-desktop/apt/stable")
+    assert (
+        defaults["claude_desktop_repo_suite"],
+        defaults["claude_desktop_repo_component"],
+    ) == ("stable", "main")
 
 
 def test_state_dispatch() -> None:
     main = load("tasks/main.yml")
-    includes = {t["ansible.builtin.include_tasks"]: t.get("when") for t in main if "ansible.builtin.include_tasks" in t}
-    for state, path in (("present", "install"), ("absent", "uninstall"), ("teardown", "teardown")):
+    includes = {
+        t["ansible.builtin.include_tasks"]: t.get("when")
+        for t in main
+        if "ansible.builtin.include_tasks" in t
+    }
+    for state, path in (
+        ("present", "install"),
+        ("absent", "uninstall"),
+        ("teardown", "teardown"),
+    ):
         assert f"state/{path}.yml" in includes
         assert f"== '{state}'" in includes[f"state/{path}.yml"]
     teardown = load("tasks/state/teardown.yml")
@@ -75,14 +90,18 @@ def test_key_is_verified_before_repo_add_trusts_it() -> None:
     check = key[-1]["ansible.builtin.assert"]
     assert "regex_findall('(?m)^fpr:+([0-9A-F]{40}):')" in check["that"][0]
     assert "== [claude_desktop_key_fingerprint" in check["that"][0]
-    assert "--homedir" in key[2]["ansible.builtin.command"]["argv"]  # no keyring in root's home
+    assert (
+        "--homedir" in key[2]["ansible.builtin.command"]["argv"]
+    )  # no keyring in root's home
 
 
 def test_install_proves_its_result() -> None:
     install = load("tasks/state/install.yml")
     assert install[-1]["ansible.builtin.include_tasks"] == "verify.yml"
     verify = load("tasks/verify.yml")
-    that = next(t for t in verify if "ansible.builtin.assert" in t)["ansible.builtin.assert"]["that"]
+    that = next(t for t in verify if "ansible.builtin.assert" in t)[
+        "ansible.builtin.assert"
+    ]["that"]
     assert any("claude_desktop_key_fingerprint" in check for check in that)
     assert any("install ok installed" in check for check in that)
     assert any("claude_desktop_apt_policy" in check for check in that)
@@ -90,10 +109,16 @@ def test_install_proves_its_result() -> None:
 
 def test_removal_reuses_the_utils_roles_and_takes_back_only_what_was_added() -> None:
     uninstall = load("tasks/state/uninstall.yml")
-    roles = [t["ansible.builtin.include_role"] for t in uninstall if "ansible.builtin.include_role" in t]
+    roles = [
+        t["ansible.builtin.include_role"]
+        for t in uninstall
+        if "ansible.builtin.include_role" in t
+    ]
     assert roles[0]["name"] == "cookscodeinc.utils.pkg_manager"
     roles_vars = [t["vars"] for t in uninstall if "ansible.builtin.include_role" in t]
-    assert roles_vars[0]["pkg_manager_remove_level"] == "purge"  # never a blanket autoremove
+    assert (
+        roles_vars[0]["pkg_manager_remove_level"] == "purge"
+    )  # never a blanket autoremove
     assert roles[1]["name"] == "cookscodeinc.utils.repo_add"
     assert roles_vars[1]["repo_add_state"] == "absent"
     text = (ROLE / "tasks/state/uninstall.yml").read_text(encoding="utf-8")
@@ -148,7 +173,9 @@ def test_apt_policy_proof(policy: str, repo: str, expected: bool) -> None:
     loader = pytest.importorskip("ansible.parsing.dataloader").DataLoader
     trust = getattr(template, "trust_as_template", lambda value: value)
     verify = load("tasks/verify.yml")
-    check = next(t for t in verify if "ansible.builtin.assert" in t)["ansible.builtin.assert"]["that"][2]
+    check = next(t for t in verify if "ansible.builtin.assert" in t)[
+        "ansible.builtin.assert"
+    ]["that"][2]
     match = load("vars/main.yml")["claude_desktop_repo_match"]
     variables = {
         "claude_desktop_repo_url": repo,
@@ -163,12 +190,20 @@ def test_apt_policy_proof(policy: str, repo: str, expected: bool) -> None:
 
 
 @pytest.mark.skipif(
-    not all(shutil.which(tool) for tool in ("gpg", "gpgv", "dpkg-deb", "dpkg-scanpackages")),
+    not all(
+        shutil.which(tool) for tool in ("gpg", "gpgv", "dpkg-deb", "dpkg-scanpackages")
+    ),
     reason="needs gpg, gpgv, dpkg-deb and dpkg-scanpackages",
 )
 def test_mock_repository_is_signed_and_complete(tmp_path: Path) -> None:
     result = subprocess.run(
-        [sys.executable, "-I", str(ROOT / "tests/molecule/claude_desktop_mock_repo.py"), "--out", str(tmp_path / "m")],
+        [
+            sys.executable,
+            "-I",
+            str(ROOT / "tests/molecule/claude_desktop_mock_repo.py"),
+            "--out",
+            str(tmp_path / "m"),
+        ],
         check=True,
         capture_output=True,
         text=True,
@@ -176,13 +211,29 @@ def test_mock_repository_is_signed_and_complete(tmp_path: Path) -> None:
     built = json.loads(result.stdout)
     repo = Path(built["repo"])
     assert len(built["fingerprint"]) == 40
-    packages = (repo / "dists/stable/main/binary-amd64/Packages").read_text(encoding="utf-8")
-    assert "Package: claude-desktop\n" in packages and "Recommends: claude-desktop-mock-recommended" in packages
+    packages = (repo / "dists/stable/main/binary-amd64/Packages").read_text(
+        encoding="utf-8"
+    )
+    assert (
+        "Package: claude-desktop\n" in packages
+        and "Recommends: claude-desktop-mock-recommended" in packages
+    )
     keyring = tmp_path / "key.gpg"
     home = tmp_path / "gnupg"
     home.mkdir(mode=0o700)
     gpg = ["--homedir", str(home), "--batch"]
-    subprocess.run(["gpg", *gpg, "--yes", "--dearmor", "--output", str(keyring), built["key"]], check=True)
     subprocess.run(
-        ["gpgv", "--homedir", str(home), "--keyring", str(keyring), str(repo / "dists/stable/InRelease")], check=True
+        ["gpg", *gpg, "--yes", "--dearmor", "--output", str(keyring), built["key"]],
+        check=True,
+    )
+    subprocess.run(
+        [
+            "gpgv",
+            "--homedir",
+            str(home),
+            "--keyring",
+            str(keyring),
+            str(repo / "dists/stable/InRelease"),
+        ],
+        check=True,
     )

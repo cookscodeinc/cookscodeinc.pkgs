@@ -1,12 +1,7 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Display dhcpd role state
-  ansible.builtin.debug:
-    msg: "{{ dhcpd_state }}"
-  when: dhcpd_debug | bool
-
-- name: Load DHCPD OS-specific variables
+- name: Load DHCP OS-specific variables
   ansible.builtin.include_vars: "{{ dhcpd_vars_file }}"
   with_first_found:
     - "{{ ansible_facts['os_family'] | lower }}.yml"
@@ -14,11 +9,30 @@
     loop_var: dhcpd_vars_file
     label: "{{ dhcpd_vars_file }}"
 
+- name: Require usable settings
+  ansible.builtin.assert:
+    that:
+      - dhcpd_state in ['present', 'absent', 'teardown']
+      - dhcpd_pool_start is match('^[0-9]{1,3}(\\.[0-9]{1,3}){3}$')
+      - dhcpd_pool_end is match('^[0-9]{1,3}(\\.[0-9]{1,3}){3}$')
+      - dhcpd_reservations | rejectattr('mac', 'defined') | list | length == 0
+      - dhcpd_reservations | rejectattr('ip', 'defined') | list | length == 0
+      - dhcpd_reservations | rejectattr('hostname', 'defined') | list | length == 0
+      - not (dhcpd_enable_dydns | bool) or dhcpd_tsig_secret | length > 0
+    fail_msg: >-
+      dhcpd_state must be present, absent or teardown; the pool two IPv4 addresses; every reservation needs hostname,
+      mac and ip; dynamic DNS needs dhcpd_tsig_secret.
+    quiet: true
+  when: dhcpd_state == 'present'
 
-- name: DHCPD Install
+- name: DHCP install
   ansible.builtin.include_tasks: install.yml
-  when: dhcpd_state | default('present') == 'present'
+  when: dhcpd_state == 'present'
 
-- name: DHCPD Uninstall
+- name: DHCP uninstall
   ansible.builtin.include_tasks: uninstall.yml
-  when: dhcpd_state | default('present') == 'absent'
+  when: dhcpd_state in ['absent', 'teardown']
+
+- name: DHCP teardown
+  ansible.builtin.include_tasks: teardown.yml
+  when: dhcpd_state == 'teardown'

@@ -1,0 +1,5 @@
+---
+bugfixes:
+  - >-
+    tailscale - ``tailscale up`` gives up after ``tailscale_up_timeout`` (default 60s) instead of waiting forever when
+    the control server cannot be reached.

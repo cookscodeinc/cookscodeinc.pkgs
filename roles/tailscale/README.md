@@ -17,6 +17,7 @@
 | `tailscale_auth_key` | `null` | String | *Auth Token* | Pre-auth key, used only when the machine is not on the tailnet yet; passed through a root-only file, never on the command line. |
 | `tailscale_login_server` | `""` | String | *URL* | Control server to sign in to. Empty: Tailscale's own. For the company tailnet: the Headscale URL. |
 | `tailscale_accept_routes` | `false` | Boolean | `true`, `false` | Use subnet routes other machines advertise. |
+| `tailscale_up_timeout` | `60s` | String | *Duration* | How long `tailscale up` waits to come up on the tailnet before failing (it otherwise waits forever when the control server is unreachable). |
 | `tailscale_up_extra_flags` | `""` | String | *Custom Arguments* | Additional runtime flags appended directly onto `tailscale up`. |
 | `tailscale_no_logs` | `false` | Boolean | `true`, `false` | Starts the daemon with `--no-logs-no-support`: no logs or metrics go to Tailscale. |
 | `tailscale_enable_ssh` | `false` | Boolean | `true`, `false` | Runs a production-hardened Tailscale SSH service controlled by your main Tailnet ACL. |
