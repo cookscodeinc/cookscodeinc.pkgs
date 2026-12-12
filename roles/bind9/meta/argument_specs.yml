@@ -149,3 +149,9 @@ argument_specs:
         required: false
         description: "Upstream public recursive nameservers targeted for handling
           out-of-zone translation routing loops."
+      bind9_remove_old_backups:
+        type: bool
+        default: true
+        required: false
+        description: "Remove the dated backup copies (<file>.<pid>.<date>@<time>~) that earlier versions of this role
+          left next to the files it writes. Only those copies are removed."
