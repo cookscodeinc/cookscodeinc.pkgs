@@ -1,0 +1,5 @@
+---
+bugfixes:
+  - >-
+    fail2ban - the default sshd jail allows 5 failures in 10 minutes instead of 2. sshd counts refused keys as
+    failures, so one mistyped password could block an address.
