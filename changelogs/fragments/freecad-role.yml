@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+minor_changes:
+  - >-
+    freecad - Add FreeCAD (default 26.3) from the official release AppImage, checksum-checked and unpacked
+    under /opt, with freecad and headless freecadcmd commands ahead of the distribution's on PATH, a menu
+    entry, an opt-in purge of the distribution package, a built-in headless proof and exact removal.

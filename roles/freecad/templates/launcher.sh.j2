@@ -1,0 +1,9 @@
+{#
+# launcher.sh.j2 for cookscodeinc.pkgs
+#
+# SPDX-FileCopyrightText: Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#}
+#!/bin/sh
+# {{ freecad_marker }}: FreeCAD {{ freecad_version }}, runs {{ freecad_launcher.program }} from the unpacked AppImage.
+exec "{{ freecad_apprun }}" {{ freecad_launcher.program }} "$@"

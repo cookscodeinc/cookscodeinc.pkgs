@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Install the FreeCAD commands
+  ansible.builtin.template:
+    src: "launcher.sh.j2"
+    dest: "{{ freecad_bin_dir }}/{{ freecad_launcher.name }}"
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  loop: "{{ freecad_launchers }}"
+  loop_control:
+    loop_var: freecad_launcher
+    label: "{{ freecad_bin_dir }}/{{ freecad_launcher.name }} -> {{ freecad_launcher.program }}"
+
+- name: Install the FreeCAD menu entry
+  ansible.builtin.template:
+    src: "freecad.desktop.j2"
+    dest: "{{ freecad_desktop_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  when: freecad_desktop_entry | bool
+
+- name: Remove the role's menu entry when it is turned off
+  ansible.builtin.file:
+    path: "{{ freecad_desktop_file }}"
+    state: absent
+  become: true
+  when:
+    - not freecad_desktop_entry | bool
+    - freecad_desktop_file in freecad_owned_paths

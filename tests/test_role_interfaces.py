@@ -19,6 +19,7 @@ ROLES = (
     "cups",
     "dhcpd",
     "dovecot",
+    "freecad",
     "grafana",
     "handbrake",
     "i3",
