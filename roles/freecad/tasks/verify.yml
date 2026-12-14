@@ -1,0 +1,91 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Acceptance checks: the run fails unless freecadcmd, found on the standard PATH, is the role's command, runs
+# the installed version headless, and makes and saves a Part model. FreeCAD writes its per-user settings to
+# HOME, so the proof runs with a scratch HOME that is removed afterwards.
+- name: Create a private scratch directory for the proof
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: ".freecad_verify"
+  changed_when: false
+  become: true
+  register: freecad_verify_dir
+
+- name: Prove the installation
+  become: true
+  block:
+    - name: Write the proof script
+      ansible.builtin.copy:
+        content: |
+          import sys
+          import FreeCAD
+          import Part
+          doc = FreeCAD.newDocument("Proof")
+          box = doc.addObject("Part::Box", "Box")
+          box.Length, box.Width, box.Height = 10, 20, 30
+          doc.recompute()
+          doc.saveAs(sys.argv[-1])
+          print("FREECAD_PROOF volume=%.1f version=%s" % (box.Shape.Volume, ".".join(FreeCAD.Version()[:2])))
+        dest: "{{ freecad_verify_dir.path }}/proof.py"
+        mode: "0600"
+      changed_when: false
+
+    - name: Find freecadcmd on the standard PATH
+      ansible.builtin.command:
+        argv: ["sh", "-c", "command -v freecadcmd"]
+      environment:
+        PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      changed_when: false
+      failed_when: false
+      register: freecad_verify_which
+
+    - name: Run the proof script with freecadcmd
+      ansible.builtin.command:
+        argv:
+          - "{{ freecad_bin_dir }}/freecadcmd"
+          - "{{ freecad_verify_dir.path }}/proof.py"
+          - "--pass"
+          - "{{ freecad_verify_dir.path }}/proof.FCStd"
+      environment:
+        HOME: "{{ freecad_verify_dir.path }}"
+        XDG_CONFIG_HOME: "{{ freecad_verify_dir.path }}/.config"
+        XDG_DATA_HOME: "{{ freecad_verify_dir.path }}/.local/share"
+        XDG_CACHE_HOME: "{{ freecad_verify_dir.path }}/.cache"
+      changed_when: false
+      failed_when: false
+      register: freecad_verify_run
+
+    - name: Check the saved model
+      ansible.builtin.stat:
+        path: "{{ freecad_verify_dir.path }}/proof.FCStd"
+      register: freecad_verify_model
+
+    - name: Require a working headless FreeCAD
+      ansible.builtin.assert:
+        that:
+          - freecad_verify_run.rc == 0
+          - >-
+            freecad_verify_run.stdout is search('FREECAD_PROOF volume=6000.0 version='
+            ~ ((freecad_version | string).split('.')[:2] | join('.') | regex_escape) ~ '$', multiline=true)
+          - freecad_verify_model.stat.exists and freecad_verify_model.stat.size > 0
+          # A command in a directory on the standard PATH must be the one that PATH finds first.
+          - >-
+            freecad_bin_dir not in freecad_standard_path_dirs
+            or freecad_verify_which.stdout == freecad_bin_dir ~ '/freecadcmd'
+        fail_msg: >-
+          FreeCAD acceptance failed. freecadcmd on the standard PATH: '{{ freecad_verify_which.stdout }}'
+          (expected {{ freecad_bin_dir }}/freecadcmd); rc={{ freecad_verify_run.rc }};
+          output: {{ freecad_verify_run.stdout | default('') }} {{ freecad_verify_run.stderr | default('') }}
+        success_msg: >-
+          freecadcmd ({{ freecad_verify_which.stdout }}) ran FreeCAD {{ freecad_version }} headless and saved a
+          Part box model.
+      vars:
+        freecad_standard_path_dirs: ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]
+
+  always:
+    - name: Remove the scratch directory
+      ansible.builtin.file:
+        path: "{{ freecad_verify_dir.path }}"
+        state: absent
+      changed_when: false

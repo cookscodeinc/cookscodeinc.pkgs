@@ -1,0 +1,102 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The AppImage is downloaded with its checksum checked, unpacked with its own --appimage-extract (no FUSE
+# needed at run time) into a staging directory, then moved into place as <install dir>/<version>. A stamp file
+# with the checksum marks a finished installation; the AppImage file itself is not kept.
+- name: Check for a finished installation of this version
+  ansible.builtin.stat:
+    path: "{{ freecad_stamp_file }}"
+  register: freecad_stamp_stat
+
+- name: Read the installation stamp
+  ansible.builtin.slurp:
+    src: "{{ freecad_stamp_file }}"
+  register: freecad_stamp_raw
+  when: freecad_stamp_stat.stat.exists
+
+- name: Decide whether this version must be installed
+  ansible.builtin.set_fact:
+    freecad_needs_install: >-
+      {{ not freecad_stamp_stat.stat.exists
+         or (freecad_stamp_raw.content | b64decode | from_json).checksum | default('') != freecad_checksum }}
+
+- name: Download, check and unpack the FreeCAD AppImage
+  when: freecad_needs_install | bool
+  become: true
+  block:
+    - name: Create an empty staging directory
+      ansible.builtin.file:
+        path: "{{ freecad_staging_dir }}"
+        state: "{{ freecad_staging_state }}"
+        owner: root
+        group: root
+        mode: "0700"
+      loop: ["absent", "directory"]
+      loop_control:
+        loop_var: freecad_staging_state
+        label: "{{ freecad_staging_dir }} {{ freecad_staging_state }}"
+
+    - name: Download the FreeCAD AppImage and check its checksum
+      ansible.builtin.get_url:
+        url: "{{ freecad_appimage_url }}"
+        dest: "{{ freecad_staging_dir }}/{{ freecad_appimage_name }}"
+        checksum: "{{ freecad_checksum }}"
+        owner: root
+        group: root
+        mode: "0700"
+        timeout: 60
+
+    - name: Unpack the AppImage
+      ansible.builtin.command:
+        argv: ["{{ freecad_staging_dir }}/{{ freecad_appimage_name }}", "--appimage-extract"]
+        chdir: "{{ freecad_staging_dir }}"
+        creates: "{{ freecad_staging_dir }}/squashfs-root/AppRun"
+
+    - name: Make the unpacked files readable by every user
+      ansible.builtin.command:
+        argv: ["chmod", "-R", "u=rwX,go=rX", "{{ freecad_staging_dir }}/squashfs-root"]
+      changed_when: true
+
+    - name: Write the installation stamp
+      ansible.builtin.copy:
+        content: >-
+          {{ {'version': freecad_version | string, 'checksum': freecad_checksum, 'url': freecad_appimage_url}
+             | to_nice_json(sort_keys=true) }}
+        dest: "{{ freecad_staging_dir }}/squashfs-root/.installed.json"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Remove an unfinished copy of this version
+      ansible.builtin.file:
+        path: "{{ freecad_version_dir }}"
+        state: absent
+
+    - name: Move the unpacked FreeCAD into place
+      ansible.builtin.command:
+        argv: ["mv", "--no-target-directory", "{{ freecad_staging_dir }}/squashfs-root", "{{ freecad_version_dir }}"]
+      changed_when: true
+
+  always:
+    - name: Remove the staging directory and the downloaded AppImage
+      ansible.builtin.file:
+        path: "{{ freecad_staging_dir }}"
+        state: absent
+
+- name: Find other FreeCAD versions in the install directory
+  ansible.builtin.find:
+    paths: "{{ freecad_install_dir }}"
+    file_type: directory
+    excludes: ["{{ freecad_version | string }}"]
+  register: freecad_other_versions
+
+- name: Remove the other FreeCAD versions
+  ansible.builtin.file:
+    path: "{{ freecad_other_version.path }}"
+    state: absent
+  become: true
+  loop: "{{ freecad_other_versions.files }}"
+  loop_control:
+    loop_var: freecad_other_version
+    label: "{{ freecad_other_version.path }}"

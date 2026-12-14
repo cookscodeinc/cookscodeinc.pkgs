@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Load FreeCAD OS-specific variables
+  ansible.builtin.include_vars: "{{ freecad_vars }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: freecad_vars
+    label: "Loading variables file: {{ freecad_vars }}"
+
+- name: Read what earlier runs of this role added
+  ansible.builtin.include_tasks: record/read.yml
+
+- name: Ensure FreeCAD is installed and configured
+  ansible.builtin.include_tasks: state/install.yml
+  when: freecad_state | default('present') == 'present'
+
+- name: Ensure FreeCAD is uninstalled
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: freecad_state | default('present') == 'absent'
+
+- name: Teardown FreeCAD, its commands and menu entry
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: freecad_state | default('present') == 'teardown'
