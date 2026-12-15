@@ -7,3 +7,7 @@
 - name: Download the guests
   ansible.builtin.include_tasks: "configure/02_guests.yml"
   when: quickemu_guests | length > 0
+
+- name: Build and run the virtual machines
+  ansible.builtin.include_tasks: "configure/02_vms.yml"
+  when: quickemu_vms | length > 0

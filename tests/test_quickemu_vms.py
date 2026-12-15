@@ -65,13 +65,13 @@ def test_defaults_and_specification_agree() -> None:
     assert guest_options["state"]["choices"] == ["present", "absent"]
 
 
-def test_the_role_runs_no_virtual_machine() -> None:
-    """Owner decision 2026-12-14 (B1): quickget only acquires the OS; libvirt runs every VM."""
-    assert not (ROLE / "templates").exists()
-    text = " ".join(
-        p.read_text(encoding="utf-8") for p in (ROLE / "tasks").rglob("*.yml")
-    )
-    assert "systemd_service" not in text and "quickemu --vm" not in text
+def test_guest_downloads_start_no_virtual_machine() -> None:
+    """Owner decision 2026-12-14 (B1): for agent VMs quickget only acquires the OS and libvirt runs the VM, so the
+    guest download starts nothing (running VMs is the separate, optional quickemu_vms feature).
+    """
+    for name in ("tasks/configure/02_guests.yml", "tasks/configure/guest.yml"):
+        text = (ROLE / name).read_text(encoding="utf-8")
+        assert "systemd_service" not in text and "quickemu --vm" not in text
 
 
 @pytest.mark.parametrize(
@@ -105,7 +105,6 @@ def test_absent_and_teardown_delete_the_downloads() -> None:
     )
     assert delete["ansible.builtin.file"]["path"] == "{{ quickemu_guest_path }}"
     teardown = load("tasks/state/teardown.yml")
-    assert teardown[0]["ansible.builtin.file"] == {
-        "path": "{{ quickemu_guest_dir }}",
-        "state": "absent",
-    }
+    assert {"path": "{{ quickemu_guest_dir }}", "state": "absent"} in [
+        t.get("ansible.builtin.file") for t in teardown
+    ]

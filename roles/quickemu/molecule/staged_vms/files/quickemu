@@ -1,0 +1,28 @@
+#!/bin/sh
+# Stand-in for quickemu (staged scenario only): reads the .conf like quickemu, refuses a bridge that is missing
+# or not allowed for QEMU's bridge helper, records what it was given and starts a long-running process with its
+# pid file where quickemu writes it; --monitor-cmd system_powerdown ends it.
+set -eu
+conf=""
+cmd=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --vm) conf="$2"; shift 2 ;;
+    --monitor-cmd) cmd="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+name="${conf%.conf}"
+. "./$conf"
+if [ -n "$cmd" ]; then
+  [ "$cmd" = "system_powerdown" ] && kill "$(cat "$name/$name.pid")"
+  exit 0
+fi
+if [ -n "${network:-}" ]; then
+  ip link show "$network" >/dev/null
+  grep -qx "allow $network" /etc/qemu/bridge.conf
+fi
+printf '%s\n' "cpu_cores=${cpu_cores:-} ram=${ram:-} disk_size=${disk_size:-} network=${network:-} macaddr=${macaddr:-}" \
+  > "$name/started.txt"
+setsid sleep infinity > /dev/null 2>&1 < /dev/null &
+echo $! > "$name/$name.pid"
