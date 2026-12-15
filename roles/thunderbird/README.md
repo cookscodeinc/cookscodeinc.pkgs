@@ -1,0 +1,131 @@
+# [Thunderbird](https://www.thunderbird.net/) (`thunderbird`)
+
+Thunderbird is Mozilla's open-source email, calendar and contacts client. This role installs it from
+**Mozilla's own APT repository**, so it never needs snapd.
+
+## Where Thunderbird comes from, and why
+
+Checked on 2026-12-14:
+
+* **Ubuntu 24.04 (noble) and newer:** the apt `thunderbird` package (`2:1snap1-0ubuntuN`) is only a transitional
+  package. It pre-depends on snapd and installs the Thunderbird snap.
+* **Ubuntu 22.04 (jammy):** `jammy-updates` still has a real `.deb` (`1:140.7.1+build1-0ubuntu0.22.04.1`), which
+  lags behind Mozilla's releases.
+* **Debian:** a real `.deb`, also behind Mozilla's releases.
+
+| Source | Chosen? | Why |
+| :--- | :--- | :--- |
+| **Mozilla's APT repository** (`https://packages.mozilla.org/apt`, suite `thunderbird-deb`) | **Yes** | Built and signed by Mozilla, documented by Mozilla for Debian and Ubuntu, updated as soon as Mozilla releases, normal apt updates, every channel and language pack. |
+| Mozilla Team PPA (`ppa:mozillateam/ppa`) | No | Ubuntu only (not Debian), maintained by a community team rather than Mozilla. |
+| Mozilla's `.tar.xz` download | No | No apt updates; its own updater needs an install directory that ordinary users can write. |
+| Flathub (`org.mozilla.Thunderbird`) | No | A Flatpak app belongs in `cookscodeinc.flatpak`. |
+| The distribution's package | No | A snap on Ubuntu 24.04+, and behind Mozilla elsewhere. |
+
+Mozilla's repository has `.deb` packages for amd64 only, so the role supports the Debian family on x86_64.
+
+## Features
+
+* **Checked signing key:** the role downloads Mozilla's key, refuses it unless its fingerprint is
+  `thunderbird_apt_key_fingerprint` (`35BA A0B3 3E9E B396 F59C A838 C0BA 5CE6 DC63 15A3`, the one Mozilla
+  publishes), and only then writes anything to APT. apt checks Mozilla's signature on every update.
+* **Repository through `cookscodeinc.utils.repo_add`:** `/etc/apt/sources.list.d/mozilla-thunderbird.sources`
+  and `/etc/apt/keyrings/mozilla-thunderbird.asc`, as for every other repository in these collections.
+* **Pinned to Mozilla:** `/etc/apt/preferences.d/mozilla-thunderbird` gives `thunderbird*` from Mozilla's
+  repository priority 1001 and from the `Ubuntu` and `Debian` origins priority -1. Above 1000 is needed because
+  Ubuntu's transitional package is numbered higher (`2:1snap1`) than Mozilla's (`1:162.0~build1`); the -1 pin
+  keeps apt from bringing the snap back while the role is in place. The pin goes in before the repository.
+* **Channels and language packs:** `thunderbird_channel` picks `thunderbird`, `thunderbird-esr`,
+  `thunderbird-beta` or `thunderbird-nightly` (each its own package, command and `/usr/lib/<package>`, so they can
+  sit side by side); `thunderbird_language_packs` adds `thunderbird-l10n-<code>` (or
+  `thunderbird-<channel>-l10n-<code>`).
+* **Replaces a distribution build:** if the wanted package is already installed from the distribution (Ubuntu's
+  transitional package, or Debian's or Ubuntu 22.04's real build), the role installs Mozilla's candidate over it.
+  Mozilla's packages that are already installed are left alone: updates come through apt, or unattended-upgrades
+  with `thunderbird_unattended_upgrades: true` (it only takes the distribution's own origins otherwise).
+* **The snap:** left alone by default. `thunderbird_remove_snap: true` removes it, without `--purge`, so snapd
+  keeps its automatic snapshot of the snap's data. A profile under `~/snap/thunderbird/common/.thunderbird` is not
+  moved to `~/.thunderbird`; copy it before removing the snap if it is still needed.
+* **Built-in proof:** after installing, the run fails unless the channel's command, as found on the standard PATH
+  (with `/snap/bin` last), belongs to Mozilla's package and prints the installed version
+  (`thunderbird_verify`). The check runs with a scratch `HOME` that is removed afterwards.
+* **Nothing overwritten, exact removal:** the pin and the unattended-upgrades file carry the line
+  `Managed by cookscodeinc.pkgs.thunderbird`; the role refuses to replace either file without it. Packages are
+  told apart by their maintainer: Mozilla's say `tb-builds@thunderbird.net`. `absent` and `teardown` purge
+  Mozilla's Thunderbird packages (every channel and language pack), remove the repository and its key through
+  `repo_add`, and remove the role's own files. The distribution's Thunderbird packages, the snap, per-user
+  profiles (`~/.thunderbird`) and the libraries Thunderbird pulled in (`apt autoremove` lists them) stay, and
+  nothing is reinstalled.
+
+## Role Variables
+
+| Variable | Description | Default |
+| :--- | :--- | :--- |
+| **`thunderbird_state`** | `present` installs; `absent` and `teardown` remove everything the role added. | `"present"` |
+| **`thunderbird_channel`** | `release`, `esr`, `beta` or `nightly`. | `"release"` |
+| **`thunderbird_language_packs`** | Language codes as Mozilla names them, for example `["de", "fr", "en-gb"]`. | `[]` |
+| **`thunderbird_apt_url`** | Mozilla's APT repository or a mirror of it (`file://` works). | `"https://packages.mozilla.org/apt"` |
+| **`thunderbird_apt_key_url`** | Where the signing key comes from: an http(s) URL or a file on the host. | `"https://packages.mozilla.org/apt/repo-signing-key.gpg"` |
+| **`thunderbird_apt_key_fingerprint`** | Fingerprint the signing key must have. | `"35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3"` |
+| **`thunderbird_remove_snap`** | Remove the thunderbird snap. | `false` |
+| **`thunderbird_unattended_upgrades`** | Let unattended-upgrades install Thunderbird updates from Mozilla's repository. | `false` |
+| **`thunderbird_verify`** | Prove after installing that the command is Mozilla's and runs. | `true` |
+
+## Example Playbooks
+
+### 1. Standard Installation
+
+```yaml
+- name: Install Thunderbird
+  hosts: workstations
+  become: true
+  roles:
+    - role: cookscodeinc.pkgs.thunderbird
+```
+
+### 2. ESR with language packs, replacing the snap on Ubuntu 24.04
+
+```yaml
+- name: Install Thunderbird ESR
+  hosts: workstations
+  become: true
+  roles:
+    - role: cookscodeinc.pkgs.thunderbird
+      vars:
+        thunderbird_channel: "esr"
+        thunderbird_language_packs: ["de", "fr"]
+        thunderbird_remove_snap: true
+        thunderbird_unattended_upgrades: true
+```
+
+### 3. Removal
+
+```yaml
+- name: Remove Thunderbird
+  hosts: workstations
+  become: true
+  roles:
+    - role: cookscodeinc.pkgs.thunderbird
+      vars:
+        thunderbird_state: "absent"
+```
+
+## Testing
+
+* `tests/test_thunderbird_role.py` checks the interface, the channel and language pack names, the fingerprint
+  check, the pin, the sorting of installed packages by maintainer, the replacement versions and the removal paths.
+* `molecule/staged` runs on a disposable Debian-family target without internet access, with a copy of Mozilla's
+  real signed repository (`THUNDERBIRD_STAGED_DIR`): a stand-in Ubuntu 24.04 state (the snap transitional package
+  and a thunderbird snap) is replaced by Mozilla's package; repeat runs change nothing; a language pack,
+  unattended-upgrades on and off, the snap removal, `absent`, a wrong key fingerprint, a distribution build that
+  `absent` must leave alone, a foreign pin file and `teardown` are checked. `molecule/runtime` runs the role
+  against Mozilla's real repository.
+
+## Author Information
+
+Maintained by **Jared W. Cook** as part of the desktop package roles.
+
+<!--
+helpful links:
+[Mozilla: Install Thunderbird on Linux](https://support.mozilla.org/kb/installing-thunderbird-ubuntu-linux)
+[Ubuntu thunderbird package](https://packages.ubuntu.com/search?keywords=thunderbird)
+-->

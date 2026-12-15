@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Debian and Ubuntu: Mozilla's repository is the only source the role uses. The distribution's own
+# thunderbird package (a real build on Debian and Ubuntu 22.04, the snap transitional package on Ubuntu
+# 24.04 and newer) is replaced by Mozilla's package of the same name when it is installed.
+thunderbird_os_family_supported: true

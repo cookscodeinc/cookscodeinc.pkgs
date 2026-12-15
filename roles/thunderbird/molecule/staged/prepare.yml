@@ -1,0 +1,174 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Require the staged copy on the controller
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Check the controller copy
+      ansible.builtin.stat:
+        path: "{{ thunderbird_staged_source }}/{{ thunderbird_staged_path }}"
+        get_checksum: false
+      register: thunderbird_staged_files
+      loop:
+        - "mozilla/dists/thunderbird-deb/InRelease"
+        - "mozilla/dists/thunderbird-deb/main/binary-amd64/Packages"
+        - "mozilla/dists/thunderbird-deb/main/binary-all/Packages"
+        - "mozilla/pool/thunderbird-deb"
+        - "mozilla-key.asc"
+        - "deps"
+      loop_control:
+        loop_var: thunderbird_staged_path
+        label: "{{ thunderbird_staged_path }}"
+
+    - name: Require it
+      ansible.builtin.assert:
+        that:
+          - thunderbird_staged_source | length > 0
+          - thunderbird_staged_files.results | rejectattr('stat.exists') | list | length == 0
+        fail_msg: "Set THUNDERBIRD_STAGED_DIR to the staged copy described in vars/staged.yml."
+
+- name: Stage the repository, a stand-in distribution and a stand-in snap on the target
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Require a Debian-family target (the stand-in packages are .deb files)
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['os_family'] == 'Debian'
+
+    - name: Create the scenario's state directory
+      ansible.builtin.file:
+        path: "{{ thunderbird_staged_state }}"
+        state: directory
+        mode: "0700"
+
+    - name: Note the target as it was before the test
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          cd {{ thunderbird_staged_state }}
+          if [ ! -e before.done ]; then
+            dpkg-query --show --showformat='${db:Status-Abbrev} ${Package}\n' \
+              | awk '$1 ~ /^.i/ {print $2}' | sort > packages.before
+            for p in /etc/apt/keyrings /etc/apt/preferences.d/mozilla-thunderbird \
+                     /etc/apt/sources.list.d/mozilla-thunderbird.sources /etc/apt/keyrings/mozilla-thunderbird.asc \
+                     /etc/apt/apt.conf.d/51mozilla-thunderbird-unattended-upgrades; do
+              if [ -e "$p" ]; then echo "$p yes"; else echo "$p no"; fi
+            done > paths.before
+            # The target's own APT sources and lists are set aside for the test and restored by cleanup.
+            mkdir -p sources.list.d
+            if [ -e /etc/apt/sources.list ]; then mv /etc/apt/sources.list sources.list; fi
+            find /etc/apt/sources.list.d -maxdepth 1 -type f \( -name '*.list' -o -name '*.sources' \) \
+              -exec mv -t sources.list.d {} +
+            cp -a /var/lib/apt/lists lists
+            touch before.done
+            echo noted
+          fi
+        executable: /bin/bash
+      register: thunderbird_staged_noted
+      changed_when: "'noted' in thunderbird_staged_noted.stdout"
+
+    - name: Require that none of the role's files are there yet
+      ansible.builtin.command:
+        argv: ["grep", "-c", " yes$", "{{ thunderbird_staged_state }}/paths.before"]
+      register: thunderbird_staged_role_paths
+      changed_when: false
+      failed_when: thunderbird_staged_role_paths.stdout | int > 1
+
+    - name: Copy the staged repository, key and libraries
+      ansible.builtin.copy:
+        src: "{{ thunderbird_staged_source }}/{{ thunderbird_staged_item.src }}"
+        dest: "{{ thunderbird_staged_dir }}/{{ thunderbird_staged_item.dest }}"
+        mode: "0644"
+        directory_mode: "0755"
+      loop:
+        - {src: "mozilla/", dest: "mozilla/"}
+        - {src: "mozilla-key.asc", dest: "mozilla-key.asc"}
+        - {src: "deps/", dest: "ubuntu/"}
+      loop_control:
+        loop_var: thunderbird_staged_item
+        label: "{{ thunderbird_staged_item.dest }}"
+
+    - name: Build the stand-in Ubuntu repository with a snap transitional thunderbird package
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          root={{ thunderbird_staged_dir }}/build/thunderbird
+          rm -rf "$root"
+          mkdir -p "$root/DEBIAN" "$root/usr/share/doc/thunderbird"
+          cat > "$root/DEBIAN/control" <<'CONTROL'
+          Package: thunderbird
+          Version: {{ thunderbird_staged_transitional_version }}
+          Architecture: amd64
+          Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+          Pre-Depends: snapd
+          Description: Transitional package - thunderbird -> thunderbird snap (role test stand-in)
+          CONTROL
+          echo "stand-in" > "$root/usr/share/doc/thunderbird/README.standin"
+          chmod -R u=rwX,go=rX "$root"
+          cd {{ thunderbird_staged_dir }}/ubuntu
+          dpkg-deb --root-owner-group --build "$root" thunderbird_standin_amd64.deb >/dev/null
+          apt-ftparchive packages . > Packages
+          apt-ftparchive -o APT::FTPArchive::Release::Origin=Ubuntu -o APT::FTPArchive::Release::Label=Ubuntu \
+            -o APT::FTPArchive::Release::Suite=staged release . > Release
+        executable: /bin/bash
+      changed_when: true
+
+    - name: Use only the stand-in Ubuntu repository
+      ansible.builtin.copy:
+        content: "deb [trusted=yes] file:{{ thunderbird_staged_dir }}/ubuntu ./\n"
+        dest: "/etc/apt/sources.list.d/thunderbird-staged-ubuntu.list"
+        mode: "0644"
+
+    - name: Refresh the package lists
+      ansible.builtin.apt:
+        update_cache: true
+
+    - name: Install the stand-in snap transitional package (what Ubuntu 24.04 has)
+      ansible.builtin.apt:
+        name: "thunderbird={{ thunderbird_staged_transitional_version }}"
+
+    - name: Build and install a stand-in thunderbird snap
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          if snap list thunderbird >/dev/null 2>&1; then exit 0; fi
+          root={{ thunderbird_staged_dir }}/build/snap
+          rm -rf "$root"
+          mkdir -p "$root/meta" "$root/bin"
+          cat > "$root/meta/snap.yaml" <<'SNAP'
+          name: thunderbird
+          version: '1snap-standin'
+          summary: Stand-in Thunderbird snap (role test)
+          description: Stand-in for the thunderbird snap installed by Ubuntu's transitional package.
+          base: core22
+          confinement: strict
+          apps:
+            thunderbird:
+              command: bin/thunderbird
+          SNAP
+          printf '#!/bin/sh\necho "Thunderbird snap stand-in"\n' > "$root/bin/thunderbird"
+          chmod 0755 "$root/bin/thunderbird"
+          snap pack "$root" {{ thunderbird_staged_dir }}/build >/dev/null
+          snap install --dangerous {{ thunderbird_staged_dir }}/build/thunderbird_1snap-standin_all.snap
+          echo installed
+        executable: /bin/bash
+      register: thunderbird_staged_snap
+      changed_when: "'installed' in thunderbird_staged_snap.stdout"
+
+    - name: Create the test account
+      ansible.builtin.user:
+        name: "{{ thunderbird_staged_user }}"
+        create_home: false
+        shell: /usr/sbin/nologin

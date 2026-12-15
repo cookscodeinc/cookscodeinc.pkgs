@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Lists the installed Thunderbird packages with the version and the maintainer dpkg recorded for them.
+# Mozilla's packages name thunderbird_mozilla_maintainer; anything else (Debian's or Ubuntu's build, Ubuntu's
+# snap transitional package) is the distribution's. dpkg-query exits 1 when no package name matches.
+- name: List the installed Thunderbird packages
+  ansible.builtin.command:
+    argv:
+      - "dpkg-query"
+      - "--show"
+      - "--showformat=${db:Status-Abbrev}|${Package}|${Version}|${Maintainer}\n"
+      - "thunderbird*"
+  changed_when: false
+  failed_when: thunderbird_dpkg_query.rc not in [0, 1]
+  register: thunderbird_dpkg_query
+
+- name: Sort the installed Thunderbird packages by who built them
+  ansible.builtin.set_fact:
+    thunderbird_installed: "{{ thunderbird_installed_rows }}"
+    thunderbird_mozilla_installed: >-
+      {{ thunderbird_installed_rows | selectattr('mozilla') | map(attribute='name') | list }}
+    thunderbird_foreign_installed: >-
+      {{ thunderbird_installed_rows | rejectattr('mozilla') | map(attribute='name') | list }}
+  vars:
+    thunderbird_installed_rows: >-
+      {%- set rows = [] -%}
+      {%- for line in thunderbird_dpkg_query.stdout_lines -%}
+        {%- set cols = line.split('|') -%}
+        {%- if cols | length == 4 and cols[0] is match('^.i') and cols[1] is match(thunderbird_package_pattern) -%}
+          {%- set _ = rows.append({'name': cols[1], 'version': cols[2],
+                                   'mozilla': thunderbird_mozilla_maintainer in cols[3]}) -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ rows }}

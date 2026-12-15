@@ -1,0 +1,76 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Acceptance checks: the run fails unless the channel's command, found on the standard PATH, belongs to
+# Mozilla's package and prints that package's version. Thunderbird may write to HOME, so the check runs with a
+# scratch HOME that is removed afterwards.
+- name: Create a private scratch directory for the proof
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: ".thunderbird_verify"
+  changed_when: false
+  become: true
+  register: thunderbird_verify_dir
+
+- name: Prove the installation
+  become: true
+  block:
+    - name: Find the Thunderbird command on the standard PATH
+      ansible.builtin.command:
+        argv: ["sh", "-c", "command -v {{ thunderbird_command | basename }}"]
+      environment:
+        PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
+      changed_when: false
+      failed_when: false
+      register: thunderbird_verify_which
+
+    - name: Find the package that owns the command
+      ansible.builtin.command:
+        argv: ["dpkg-query", "--search", "{{ thunderbird_command }}"]
+      changed_when: false
+      failed_when: false
+      register: thunderbird_verify_owner
+
+    - name: Ask Thunderbird for its version
+      ansible.builtin.command:
+        argv: ["{{ thunderbird_command }}", "--version"]
+      environment:
+        HOME: "{{ thunderbird_verify_dir.path }}"
+        XDG_CONFIG_HOME: "{{ thunderbird_verify_dir.path }}/.config"
+        XDG_CACHE_HOME: "{{ thunderbird_verify_dir.path }}/.cache"
+      changed_when: false
+      failed_when: false
+      register: thunderbird_verify_run
+
+    - name: Require Mozilla's Thunderbird
+      ansible.builtin.assert:
+        that:
+          - thunderbird_verify_which.stdout == thunderbird_command
+          - >-
+            thunderbird_verify_owner.stdout is match('^' ~ (thunderbird_package | regex_escape) ~ ': ')
+          - thunderbird_package in thunderbird_mozilla_installed
+          - thunderbird_verify_run.rc == 0
+          - >-
+            thunderbird_verify_run.stdout is search('Thunderbird ' ~ (thunderbird_upstream_version | regex_escape))
+        fail_msg: >-
+          Thunderbird acceptance failed. {{ thunderbird_command | basename }} on the standard PATH:
+          '{{ thunderbird_verify_which.stdout }}' (expected {{ thunderbird_command }}); owner:
+          '{{ thunderbird_verify_owner.stdout }}'; installed: {{ thunderbird_installed }};
+          --version rc={{ thunderbird_verify_run.rc }}: {{ thunderbird_verify_run.stdout | default('') }}
+          {{ thunderbird_verify_run.stderr | default('') }}
+        success_msg: >-
+          {{ thunderbird_verify_which.stdout }} is Mozilla's {{ thunderbird_package }} and reports
+          '{{ thunderbird_verify_run.stdout | trim }}'.
+      vars:
+        thunderbird_installed_version: >-
+          {{ (thunderbird_installed | selectattr('name', 'equalto', thunderbird_package) | first).version }}
+        # 1:162.0~build1 -> 162.0; 1:153.9.0esr~build1 -> 153.9.0esr
+        thunderbird_upstream_version: >-
+          {{ thunderbird_installed_version | regex_replace('^[0-9]+:', '') | regex_replace('[~+].*$', '') }}
+
+  always:
+    - name: Remove the scratch directory
+      ansible.builtin.file:
+        path: "{{ thunderbird_verify_dir.path }}"
+        state: absent
+      changed_when: false

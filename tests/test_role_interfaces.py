@@ -53,6 +53,7 @@ ROLES = (
     "selinux",
     "systemd_vconsole_setup",
     "tftpd_hpa",
+    "thunderbird",
     "uxplay",
     "vagrant",
     "vault",

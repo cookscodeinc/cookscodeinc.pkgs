@@ -1,0 +1,56 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Installs the wanted packages that are missing (the pin makes Mozilla's version the candidate), then replaces
+# any wanted package that is still the distribution's build. Mozilla's packages that are already installed are
+# left as they are: updates come through apt (and unattended-upgrades when thunderbird_unattended_upgrades).
+- name: Find out which Thunderbird packages are installed
+  ansible.builtin.include_tasks: configure/installed.yml
+
+- name: Install Thunderbird from Mozilla's repository
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ thunderbird_packages | difference(thunderbird_installed | map(attribute='name')) }}"
+    pkg_manager_state: present
+    pkg_manager_update_cache: true
+  when: thunderbird_packages | difference(thunderbird_installed | map(attribute='name')) | length > 0
+
+- name: Replace the distribution's Thunderbird packages with Mozilla's
+  when: thunderbird_replace | length > 0
+  vars:
+    thunderbird_replace: "{{ thunderbird_packages | intersect(thunderbird_foreign_installed) }}"
+  block:
+    - name: Read Mozilla's candidate versions
+      ansible.builtin.command:
+        argv: "{{ ['apt-cache', 'policy', '--'] + thunderbird_replace }}"
+      changed_when: false
+      register: thunderbird_policy
+
+    - name: Install Mozilla's versions over the distribution's
+      ansible.builtin.apt:
+        name: >-
+          {{ thunderbird_replace
+             | zip(thunderbird_replace | map('extract', thunderbird_candidates))
+             | map('join', '=') | list }}
+        state: present
+        allow_downgrade: true
+        update_cache: false
+      become: true
+      vars:
+        thunderbird_candidates: >-
+          {{ dict(thunderbird_policy.stdout
+                  | regex_findall('(?m)^(\S+):\n\s+Installed: .*\n\s+Candidate: (\S+)')) }}
+
+- name: Find out which Thunderbird packages are installed now
+  ansible.builtin.include_tasks: configure/installed.yml
+
+- name: Require Mozilla's build of every wanted package
+  ansible.builtin.assert:
+    that:
+      - thunderbird_packages | difference(thunderbird_mozilla_installed) | length == 0
+    fail_msg: >-
+      {{ thunderbird_packages | difference(thunderbird_mozilla_installed) }} are not installed from Mozilla's
+      repository ({{ thunderbird_apt_url }}). Installed: {{ thunderbird_installed }}. Check that the
+      repository has them (language codes as Mozilla names them) and `apt-cache policy` on the host.
+    quiet: true

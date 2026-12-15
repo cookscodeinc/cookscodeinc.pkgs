@@ -1,0 +1,10 @@
+{#
+# unattended-upgrades.j2 for cookscodeinc.pkgs
+#
+# SPDX-FileCopyrightText: Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#}
+// {{ thunderbird_marker }}: unattended-upgrades also installs Thunderbird updates from Mozilla's repository.
+Unattended-Upgrade::Origins-Pattern {
+        "origin={{ thunderbird_repo_origin }}";
+};

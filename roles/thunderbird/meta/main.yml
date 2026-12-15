@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+galaxy_info:
+  author: "Jared W. Cook"
+  description: >-
+    Installs or removes Thunderbird from Mozilla's own APT repository (key fingerprint checked, pinned above
+    the distribution's packages), without snapd, with channels, language packs and exact removal.
+  company: "Cook's Code, Inc."
+  license: "AGPL-3.0-or-later"
+  min_ansible_version: ">=2.15"
+  role_name: thunderbird
+
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+
+  galaxy_tags:
+    - packages
+    - desktop
+    - apps
+    - email
+    - thunderbird
+
+dependencies: []
