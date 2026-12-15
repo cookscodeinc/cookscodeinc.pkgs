@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+minor_changes:
+  - >-
+    thunderbird - Add Thunderbird from Mozilla's own APT repository (packages.mozilla.org, signing key
+    fingerprint checked), pinned above the distribution's packages so it installs without snapd on Ubuntu
+    24.04 and newer, with release/esr/beta/nightly channels, language packs, replacement of an installed
+    distribution build, opt-in snap removal and unattended-upgrades, a built-in check and exact removal.

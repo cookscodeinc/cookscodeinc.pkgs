@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Read which paths existed before the test
+  ansible.builtin.slurp:
+    src: "{{ thunderbird_staged_state }}/paths.before"
+  register: thunderbird_staged_before_raw
+
+- name: Inspect the paths the role manages
+  ansible.builtin.stat:
+    path: "{{ thunderbird_staged_path }}"
+    get_checksum: false
+  register: thunderbird_staged_removed
+  loop:
+    - /etc/apt/preferences.d/mozilla-thunderbird
+    - /etc/apt/sources.list.d/mozilla-thunderbird.sources
+    - /etc/apt/keyrings/mozilla-thunderbird.asc
+    - /etc/apt/apt.conf.d/51mozilla-thunderbird-unattended-upgrades
+    - /etc/apt/keyrings
+  loop_control:
+    loop_var: thunderbird_staged_path
+    label: "{{ thunderbird_staged_path }}"
+
+- name: List Mozilla's Thunderbird packages that are still installed
+  ansible.builtin.shell:
+    cmd: |
+      set -uo pipefail
+      # dpkg-query exits 1 when no package name matches; that is the expected answer here.
+      dpkg-query -W -f='${db:Status-Abbrev} ${Package} ${Maintainer}\n' 'thunderbird*' 2>/dev/null \
+        | awk '$1 ~ /^.i/ && /tb-builds@thunderbird\.net/ {print $2}' || true
+    executable: /bin/bash
+  changed_when: false
+  register: thunderbird_staged_left_pkgs
+
+- name: Require that nothing the role adds is left and nothing else went
+  ansible.builtin.assert:
+    that:
+      - thunderbird_staged_left | length == 0
+      - thunderbird_staged_left_pkgs.stdout_lines | length == 0
+      - thunderbird_staged_removed.results[-1].stat.exists == ('/etc/apt/keyrings yes' in thunderbird_staged_before)
+    fail_msg: >-
+      Left behind: {{ thunderbird_staged_left }} and packages {{ thunderbird_staged_left_pkgs.stdout_lines }};
+      before: {{ thunderbird_staged_before }}
+  vars:
+    thunderbird_staged_before: "{{ thunderbird_staged_before_raw.content | b64decode }}"
+    thunderbird_staged_left: >-
+      {{ thunderbird_staged_removed.results[:-1] | selectattr('stat.exists')
+         | map(attribute='thunderbird_staged_path') | list }}

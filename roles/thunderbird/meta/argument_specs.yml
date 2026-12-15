@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Installs or removes Thunderbird from Mozilla's own APT repository, without snapd."
+    description: >-
+      Checks the fingerprint of Mozilla's repository signing key, adds Mozilla's APT repository
+      (packages.mozilla.org, suite thunderbird-deb) with cookscodeinc.utils.repo_add, pins Thunderbird to it
+      above the distribution's packages (Ubuntu 24.04 and newer only have a snap transitional package),
+      installs the chosen channel and language packs, replaces a distribution build that is already installed,
+      and proves that the command is Mozilla's and runs. absent and teardown remove Mozilla's packages, the
+      repository, its key and the role's APT files, and nothing else.
+    author: "Jared W. Cook"
+    options:
+      # -------------------------------------------------------------------------
+      # Lifecycle
+      # -------------------------------------------------------------------------
+      thunderbird_state:
+        type: "str"
+        default: "present"
+        choices: ["present", "absent", "teardown"]
+        description: "present installs; absent and teardown purge Mozilla's Thunderbird packages and remove
+          Mozilla's repository, its key and the pin and unattended-upgrades files the role wrote."
+
+      # -------------------------------------------------------------------------
+      # What to install
+      # -------------------------------------------------------------------------
+      thunderbird_channel:
+        type: "str"
+        default: "release"
+        choices: ["release", "esr", "beta", "nightly"]
+        description: "Mozilla release channel: thunderbird, thunderbird-esr, thunderbird-beta or
+          thunderbird-nightly (each its own package and command)."
+
+      thunderbird_language_packs:
+        type: "list"
+        elements: "str"
+        default: []
+        description: "Language codes as Mozilla names them (for example de, fr, en-gb); installs
+          thunderbird-l10n-<code> (thunderbird-<channel>-l10n-<code> for the other channels)."
+
+      # -------------------------------------------------------------------------
+      # Mozilla's repository
+      # -------------------------------------------------------------------------
+      thunderbird_apt_url:
+        type: "str"
+        default: "https://packages.mozilla.org/apt"
+        description: "Mozilla's APT repository, or a mirror with the same layout (a file:// path on the
+          host works). Its InRelease must be signed by the key below."
+
+      thunderbird_apt_key_url:
+        type: "str"
+        default: "https://packages.mozilla.org/apt/repo-signing-key.gpg"
+        description: "Where the repository's signing key is fetched from: an http(s) URL, or a file on the
+          host."
+
+      thunderbird_apt_key_fingerprint:
+        type: "str"
+        default: "35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3"
+        description: "Fingerprint the signing key must have (spaces allowed). The role refuses any other key
+          and adds nothing to APT."
+
+      # -------------------------------------------------------------------------
+      # Options
+      # -------------------------------------------------------------------------
+      thunderbird_remove_snap:
+        type: "bool"
+        default: false
+        description: "Remove the thunderbird snap (installed by Ubuntu 24.04 and newer). snapd keeps its
+          automatic snapshot; profiles under ~/snap/thunderbird are not moved. Never reinstalled."
+
+      thunderbird_unattended_upgrades:
+        type: "bool"
+        default: false
+        description: "Let unattended-upgrades install Thunderbird updates from Mozilla's repository; false
+          removes the role's file."
+
+      thunderbird_verify:
+        type: "bool"
+        default: true
+        description: "After installing, check that the channel's command on PATH is Mozilla's package and
+          prints its version."

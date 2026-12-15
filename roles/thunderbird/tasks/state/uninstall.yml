@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Removes everything state present added: Mozilla's Thunderbird packages (every channel and language pack
+# whose maintainer is Mozilla's build team), Mozilla's repository and its key, and the pin and
+# unattended-upgrades files that carry the role's marker. The distribution's own Thunderbird packages, files
+# someone else put at the same paths and per-user profiles (~/.thunderbird) stay. Nothing is reinstalled:
+# not the distribution's package and not the snap.
+- name: Find out which APT files are the role's own
+  ansible.builtin.include_tasks: configure/owned.yml
+
+- name: Find out which Thunderbird packages are installed
+  ansible.builtin.include_tasks: configure/installed.yml
+
+- name: Purge Mozilla's Thunderbird packages
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ thunderbird_mozilla_installed }}"
+    pkg_manager_state: absent
+    pkg_manager_remove_level: purge
+    pkg_manager_update_cache: false
+  when: thunderbird_mozilla_installed | length > 0
+
+- name: Decommission Mozilla's Thunderbird Package Repository via repo_add
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.repo_add
+  vars:
+    repo_add_id: "{{ thunderbird_repo_id }}"
+    repo_add_name: "{{ thunderbird_repo_name }}"
+    repo_add_state: "absent"
+
+- name: Remove the role's pin and unattended-upgrades files
+  ansible.builtin.file:
+    path: "{{ thunderbird_owned_path }}"
+    state: absent
+  become: true
+  loop: "{{ thunderbird_owned_paths }}"
+  loop_control:
+    loop_var: thunderbird_owned_path
+    label: "{{ thunderbird_owned_path }}"

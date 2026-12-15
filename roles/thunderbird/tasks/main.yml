@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require a platform Mozilla publishes Thunderbird packages for
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] in thunderbird_supported_os_families
+      - ansible_facts['architecture'] in thunderbird_supported_architectures
+      - thunderbird_channel in thunderbird_channels
+    fail_msg: >-
+      Mozilla's APT repository has Thunderbird for the {{ thunderbird_supported_os_families | join(', ') }}
+      family on {{ thunderbird_supported_architectures | join(', ') }}; this host is
+      {{ ansible_facts['os_family'] }} {{ ansible_facts['architecture'] }}. thunderbird_channel is
+      '{{ thunderbird_channel }}' (choices: {{ thunderbird_channels.keys() | list | join(', ') }}).
+    quiet: true
+
+- name: Load Thunderbird OS-specific variables
+  ansible.builtin.include_vars: "{{ thunderbird_vars }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: thunderbird_vars
+    label: "Loading variables file: {{ thunderbird_vars }}"
+
+- name: Ensure Thunderbird is installed from Mozilla's repository
+  ansible.builtin.include_tasks: state/install.yml
+  when: thunderbird_state | default('present') == 'present'
+
+- name: Ensure Thunderbird is uninstalled
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: thunderbird_state | default('present') == 'absent'
+
+- name: Teardown Thunderbird, Mozilla's repository and its key
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: thunderbird_state | default('present') == 'teardown'
