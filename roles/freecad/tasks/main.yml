@@ -1,13 +1,29 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# An OS family the role does not cover has no vars file; the role then says so and ends for that host (the
+# host is skipped, not failed, and later roles in the play still run).
 - name: Load FreeCAD OS-specific variables
   ansible.builtin.include_vars: "{{ freecad_vars }}"
   with_first_found:
-    - "{{ ansible_facts['os_family'] | lower }}.yml"
+    - files:
+        - "{{ ansible_facts['os_family'] | lower }}.yml"
+      skip: true
   loop_control:
     loop_var: freecad_vars
     label: "Loading variables file: {{ freecad_vars }}"
+
+- name: Skip this host when the role has no vars for its OS family
+  when: freecad_os_distro_pkg_patterns is not defined
+  block:
+    - name: Say why the role is skipped
+      ansible.builtin.debug:
+        msg: >-
+          freecad has no vars for {{ ansible_facts['os_family'] }}; it covers Debian, RedHat and Archlinux.
+          Skipped on this host.
+
+    - name: End the role for this host
+      ansible.builtin.meta: end_role
 
 - name: Read what earlier runs of this role added
   ansible.builtin.include_tasks: record/read.yml

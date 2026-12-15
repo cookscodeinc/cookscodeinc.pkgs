@@ -92,6 +92,19 @@ so and ends for that host, without failing the play.
         kicad_state: "absent"
 ```
 
+## Requirements
+
+* **ansible-core 2.18 or newer** (`meta: end_role` for the skip above); tested with 2.19.
+* **`cookscodeinc.utils`** for `repo_add` (KiCad's PPA and COPR) and `pkg_manager` (every package step), with
+  `pkg_manager_install_recommends` (cookscodeinc.utils PR #14, merged 2026-12-14).
+* **Systems:** Ubuntu (KiCad's PPA for the release; check that the PPA has your release), Fedora (KiCad's COPR,
+  Fedora 43 and newer), Debian and Arch Linux (distribution packages). `meta/main.yml` lists these; Ubuntu 22.04
+  is tested on the test VM, the others by unit tests. RHEL and its rebuilds are skipped.
+* **Disk:** the 3D models (`kicad_packages3d`) need about 3.3 GB.
+* **Network:** `ppa.launchpadcontent.net` and `keyserver.ubuntu.com` on Ubuntu, `download.copr.fedorainfracloud.org`
+  on Fedora, the distribution's mirrors elsewhere.
+* Privilege escalation (`become: true`).
+
 ## Testing
 
 * `tests/test_kicad_role.py` checks the interface, the vars of each distribution (packages, repository settings
@@ -101,7 +114,8 @@ so and ends for that host, without failing the play.
 * `molecule/staged` runs it on an offline Ubuntu 22.04 target from a copy of KiCad's signed PPA
   (`KICAD_STAGED_DIR`, see `molecule/staged/vars/staged.yml`): a stand-in Ubuntu kicad 6.0 is upgraded to
   the PPA's 10.0, a library symbol is exported with `kicad-cli`, with Recommends off (no 3D models), then
-  removal, a reinstall without the libraries (only `kicad`) and teardown are checked, and cleanup puts the target back as it was.
+  removal, a reinstall without the libraries (only `kicad`) and teardown are checked, and cleanup puts the target
+  back as it was.
 
 ## Author Information
 

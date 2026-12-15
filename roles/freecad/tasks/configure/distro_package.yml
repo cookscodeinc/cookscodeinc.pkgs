@@ -1,8 +1,9 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Opt-in (freecad_remove_distro_package): the distribution's FreeCAD packages are purged by name. Libraries
-# they pulled in stay installed (apt autoremove lists them); absent and teardown never reinstall anything.
+# Opt-in (freecad_remove_distro_package): the distribution's FreeCAD packages are purged by name through
+# cookscodeinc.utils.pkg_manager. Libraries they pulled in stay installed (apt autoremove lists them); absent and
+# teardown never reinstall anything.
 - name: Gather installed packages
   ansible.builtin.package_facts:
     manager: auto
@@ -14,22 +15,12 @@
          | select('match', '(' ~ (freecad_distro_pkg_patterns | join(')|(')) ~ ')')
          | list | sort }}
 
-- name: Purge the distribution's FreeCAD packages (Debian family)
-  ansible.builtin.apt:
-    name: "{{ freecad_distro_pkgs_found }}"
-    state: absent
-    purge: true
-    autoremove: false
-  become: true
-  when:
-    - freecad_distro_pkgs_found | length > 0
-    - ansible_facts['os_family'] == 'Debian'
-
-- name: Remove the distribution's FreeCAD packages (other families)
-  ansible.builtin.package:
-    name: "{{ freecad_distro_pkgs_found }}"
-    state: absent
-  become: true
-  when:
-    - freecad_distro_pkgs_found | length > 0
-    - ansible_facts['os_family'] != 'Debian'
+- name: Purge the distribution's FreeCAD packages
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ freecad_distro_pkgs_found }}"
+    pkg_manager_state: absent
+    pkg_manager_remove_level: purge
+    pkg_manager_update_cache: false
+  when: freecad_distro_pkgs_found | length > 0

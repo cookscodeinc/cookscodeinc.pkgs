@@ -61,6 +61,9 @@ needs a newer one, naming the versions that do run there. Adding a release is on
   remove the commands and menu entry that carry the line, the whole `ultimaker_cura_install_dir`, and the
   directories the role created for them (recorded in `ultimaker_cura_install_dir/role.json`) once they are empty.
   Per-user settings (`~/.config/cura`, `~/.local/share/cura`) are never touched.
+* **Unsupported systems are skipped:** the role covers the Debian, Red Hat and Arch Linux families
+  (`vars/<os_family>.yml`). On any other family it says so and ends for that host with `meta: end_role`; the
+  host is reported as skipped, not failed, and later roles in the play still run.
 
 ## Role Variables
 
@@ -122,11 +125,23 @@ CURA_ENGINE_SEARCH_PATH="$R/definitions:$R/extruders" CuraEngine slice \
   -e0 -j "$R/extruders/creality_base_extruder_0.def.json" -l model.stl -o model.gcode
 ```
 
+## Requirements
+
+* **ansible-core 2.18 or newer** (`meta: end_role` for the skip above); tested with 2.19.
+* **`cookscodeinc.utils`** for `pkg_manager` (the opt-in distribution package purge).
+* **Architecture:** x86_64 only (UltiMaker publishes no other Linux build); the run fails on others.
+* **glibc:** 2.35 or newer for Cura 5.13.0, 2.38 or newer for 5.14.1; the role checks before downloading and
+  names the versions the host can run.
+* **Systems:** Debian 12/13 and Ubuntu 22.04/24.04 (`meta/main.yml`, the release codenames in
+  `ultimaker_cura_version_map`); Ubuntu 22.04 is tested on the test VM. Other releases need
+  `ultimaker_cura_version`.
+* Privilege escalation (`become: true`).
+
 ## Testing
 
 * `tests/test_ultimaker_cura_role.py` checks the interface, the version map and the release list, the version
-  picked per release, the URL and checksum, the glibc check, the launchers, the ownership marker and the removal
-  paths.
+  picked per release, the URL and checksum, the glibc check, the launchers, the ownership marker, the removal
+  paths, that packages only go through `cookscodeinc.utils.pkg_manager`, and the skip for families without vars.
 * `molecule/staged` installs, repeats (changed=0), removes and tears down on a disposable Debian-family target with
   the real release AppImage copied from the controller (`ULTIMAKER_CURA_STAGED_APPIMAGE`), for targets without
   access to github.com: the version picked from the map, a version the host's glibc cannot run, wrong-checksum
