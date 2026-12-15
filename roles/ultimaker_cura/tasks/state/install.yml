@@ -1,0 +1,123 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require a supported UltiMaker Cura platform, a version and a known checksum
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['system'] == 'Linux'
+      - ansible_facts['architecture'] in ultimaker_cura_supported_architectures
+      - ultimaker_cura_selected_version | length > 0
+      - ultimaker_cura_checksum is match('^sha256:[0-9a-f]{64}$')
+    fail_msg: >-
+      UltiMaker Cura publishes Linux AppImages for {{ ultimaker_cura_supported_architectures | join(' and ') }};
+      this host is {{ ansible_facts['system'] }} {{ ansible_facts['architecture'] }}
+      ({{ ansible_facts['distribution'] | default('') }} {{ ansible_facts['distribution_release'] | default('') }}).
+      Version: '{{ ultimaker_cura_selected_version }}' (ultimaker_cura_version, or ultimaker_cura_version_map
+      for {{ ultimaker_cura_version_map.keys() | list | join(', ') }}). Checksum: '{{ ultimaker_cura_checksum }}';
+      the role knows {{ ultimaker_cura_known_releases.keys() | list }}; for another version set
+      ultimaker_cura_appimage_checksum to "sha256:<hex>" from the release page.
+    quiet: true
+
+- name: Read the host's C library version
+  ansible.builtin.command:
+    argv: ["getconf", "GNU_LIBC_VERSION"]
+  changed_when: false
+  register: ultimaker_cura_glibc
+
+- name: Refuse a version this host's C library cannot run
+  ansible.builtin.assert:
+    that:
+      - ultimaker_cura_host_glibc is version(ultimaker_cura_release.glibc | default('0'), '>=')
+    fail_msg: >-
+      UltiMaker Cura {{ ultimaker_cura_selected_version }} needs glibc {{ ultimaker_cura_release.glibc }} or newer;
+      this host has {{ ultimaker_cura_host_glibc }}. Nothing was changed. Use a version listed for this release in
+      ultimaker_cura_version_map (leave ultimaker_cura_version empty), for example
+      {{ ultimaker_cura_known_releases | dict2items
+         | selectattr('value.glibc', 'version', ultimaker_cura_host_glibc, '<=')
+         | map(attribute='key') | list }}.
+    quiet: true
+  vars:
+    ultimaker_cura_host_glibc: "{{ ultimaker_cura_glibc.stdout.split() | last }}"
+
+- name: Refuse an install directory the role did not create
+  ansible.builtin.assert:
+    that:
+      - not ultimaker_cura_install_dir_stat.stat.exists or ultimaker_cura_record_stat.stat.exists
+    fail_msg: >-
+      {{ ultimaker_cura_install_dir }} exists but has no {{ ultimaker_cura_record_file }}, so this role did not
+      create it.
+      Nothing was changed. Move it away or set ultimaker_cura_install_dir to another directory.
+    quiet: true
+
+- name: Find out which commands and menu entry are the role's own
+  ansible.builtin.include_tasks: configure/owned.yml
+
+- name: Refuse to replace files the role did not create
+  ansible.builtin.assert:
+    that:
+      - ultimaker_cura_foreign_paths
+        | difference([] if ultimaker_cura_desktop_entry | bool else [ultimaker_cura_desktop_file]) | length == 0
+    fail_msg: >-
+      {{ ultimaker_cura_foreign_paths }} already exist and were not written by this role (no
+      "{{ ultimaker_cura_marker }}" line). Nothing was changed. Remove them or set ultimaker_cura_bin_dir to another
+      directory.
+    quiet: true
+
+- name: Check the directories for the commands and the menu entry
+  ansible.builtin.stat:
+    path: "{{ ultimaker_cura_needed_dir }}"
+  register: ultimaker_cura_needed_dirs
+  loop: >-
+    {{ [ultimaker_cura_bin_dir]
+       + ([ultimaker_cura_applications_dir] if ultimaker_cura_desktop_entry | bool else []) }}
+  loop_control:
+    loop_var: ultimaker_cura_needed_dir
+    label: "{{ ultimaker_cura_needed_dir }}"
+
+- name: Record the directories this role is about to create
+  ansible.builtin.set_fact:
+    ultimaker_cura_record: >-
+      {{ ultimaker_cura_record | combine({'created_dirs':
+           (ultimaker_cura_record.created_dirs
+            + (ultimaker_cura_needed_dirs.results | rejectattr('stat.exists')
+               | map(attribute='ultimaker_cura_needed_dir') | list))
+           | unique | sort}) }}
+
+- name: Create the UltiMaker Cura install directory
+  ansible.builtin.file:
+    path: "{{ ultimaker_cura_install_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Save what this role added
+  ansible.builtin.include_tasks: record/write.yml
+
+- name: Create the missing directories for the commands and the menu entry
+  ansible.builtin.file:
+    path: "{{ ultimaker_cura_needed_dir.ultimaker_cura_needed_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  loop: "{{ ultimaker_cura_needed_dirs.results | rejectattr('stat.exists') | list }}"
+  loop_control:
+    loop_var: ultimaker_cura_needed_dir
+    label: "{{ ultimaker_cura_needed_dir.ultimaker_cura_needed_dir }}"
+
+- name: Remove the distribution's UltiMaker Cura packages
+  ansible.builtin.include_tasks: configure/distro_package.yml
+  when: ultimaker_cura_remove_distro_package | bool
+
+- name: Install the UltiMaker Cura release
+  ansible.builtin.include_tasks: configure/appimage.yml
+
+- name: Install the UltiMaker Cura commands and menu entry
+  ansible.builtin.include_tasks: configure/launchers.yml
+
+- name: Prove the installation
+  ansible.builtin.include_tasks: verify.yml
+  when: ultimaker_cura_verify | bool

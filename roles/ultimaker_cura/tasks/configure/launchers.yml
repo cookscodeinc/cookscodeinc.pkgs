@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Install the UltiMaker Cura commands
+  ansible.builtin.template:
+    src: "launcher.sh.j2"
+    dest: "{{ ultimaker_cura_bin_dir }}/{{ ultimaker_cura_launcher.name }}"
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  loop: "{{ ultimaker_cura_launchers }}"
+  loop_control:
+    loop_var: ultimaker_cura_launcher
+    label: "{{ ultimaker_cura_bin_dir }}/{{ ultimaker_cura_launcher.name }} ({{ ultimaker_cura_launcher.kind }})"
+
+- name: Install the UltiMaker Cura menu entry
+  ansible.builtin.template:
+    src: "ultimaker_cura.desktop.j2"
+    dest: "{{ ultimaker_cura_desktop_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  when: ultimaker_cura_desktop_entry | bool
+
+- name: Remove the role's menu entry when it is turned off
+  ansible.builtin.file:
+    path: "{{ ultimaker_cura_desktop_file }}"
+    state: absent
+  become: true
+  when:
+    - not ultimaker_cura_desktop_entry | bool
+    - ultimaker_cura_desktop_file in ultimaker_cura_owned_paths

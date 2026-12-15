@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Read which directories existed before the test
+  ansible.builtin.slurp:
+    src: "{{ ultimaker_cura_staged_note }}"
+  register: ultimaker_cura_staged_before_raw
+
+- name: Inspect the paths the role manages
+  ansible.builtin.stat:
+    path: "{{ ultimaker_cura_staged_path }}"
+    get_checksum: false
+  register: ultimaker_cura_staged_removed
+  loop:
+    - /opt/ultimaker-cura
+    - /usr/local/bin/cura
+    - /usr/local/bin/ultimaker-cura
+    - /usr/local/bin/CuraEngine
+    - /usr/local/share/applications/com.ultimaker.cura.desktop
+    - /usr/local/bin
+    - /usr/local/share/applications
+  loop_control:
+    loop_var: ultimaker_cura_staged_path
+    label: "{{ ultimaker_cura_staged_path }}"
+
+- name: Require that nothing the role adds is left and nothing else went
+  ansible.builtin.assert:
+    that:
+      - ultimaker_cura_staged_left | length == 0
+      - ultimaker_cura_staged_dirs_now == ultimaker_cura_staged_dirs_before
+    fail_msg: "Left behind: {{ ultimaker_cura_staged_left }}; directories now {{ ultimaker_cura_staged_dirs_now }}"
+  vars:
+    ultimaker_cura_staged_left: >-
+      {{ ultimaker_cura_staged_removed.results[:-2] | selectattr('stat.exists')
+         | map(attribute='ultimaker_cura_staged_path') | list }}
+    # The shared directories are back to how prepare found them.
+    ultimaker_cura_staged_dirs_now: >-
+      {{ dict(ultimaker_cura_staged_removed.results[-2:] | map(attribute='ultimaker_cura_staged_path')
+              | zip(ultimaker_cura_staged_removed.results[-2:] | map(attribute='stat.exists'))) }}
+    ultimaker_cura_staged_dirs_before: >-
+      {{ ultimaker_cura_staged_before_raw.content | b64decode | from_json
+         | dict2items | rejectattr('key', 'equalto', '/opt/ultimaker-cura') | items2dict }}

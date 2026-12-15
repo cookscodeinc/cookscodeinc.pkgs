@@ -54,6 +54,7 @@ ROLES = (
     "systemd_vconsole_setup",
     "tftpd_hpa",
     "thunderbird",
+    "ultimaker_cura",
     "uxplay",
     "vagrant",
     "vault",
