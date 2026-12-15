@@ -13,8 +13,8 @@ kicad_os_library_pkg_names:
   - kicad-templates
 kicad_os_packages3d_pkg_names:
   - kicad-packages3d
-# apt installs these as Recommends of kicad (kicad-libraries brings the libraries and the 3D models too);
-# cookscodeinc.utils.pkg_manager has no setting to leave Recommends out yet, so removal covers them.
+# What apt installs as Recommends of kicad when kicad_install_recommends is on (kicad-libraries brings the
+# libraries and the 3D models too); removal covers them.
 kicad_os_recommended_pkg_names:
   - kicad-libraries
   - kicad-demos

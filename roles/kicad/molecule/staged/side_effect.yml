@@ -4,7 +4,7 @@
 - name: Guard runtime test targets
   ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
 
-- name: Remove, reinstall and tear down
+- name: Remove, reinstall without libraries, and tear down
   hosts: molecule_targets
   gather_facts: true
   become: true
@@ -27,22 +27,27 @@
       vars:
         kicad_state: "absent"
 
-    - name: Install KiCad again
+    - name: Install KiCad without its libraries
       ansible.builtin.include_role:
         name: "cookscodeinc.pkgs.kicad"
       vars:
         kicad_state: "present"
+        kicad_libraries: false
 
-    - name: Read the installed kicad version
-      ansible.builtin.command:
-        argv: ["dpkg-query", "--show", "--showformat=${Version}", "kicad"]
+    - name: List every installed KiCad package
+      ansible.builtin.shell:
+        cmd: |
+          set -uo pipefail
+          dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'kicad*' 2>/dev/null \
+            | awk '$1 ~ /^.i/ {print $2}' | sort || true
+        executable: /bin/bash
       changed_when: false
-      register: kicad_staged_again
+      register: kicad_staged_all
 
-    - name: Require the PPA's KiCad again
+    - name: Require only the kicad package (Recommends off)
       ansible.builtin.assert:
         that:
-          - kicad_staged_again.stdout == kicad_staged_version
+          - kicad_staged_all.stdout_lines == ['kicad']
 
     - name: Tear KiCad down
       ansible.builtin.include_role:

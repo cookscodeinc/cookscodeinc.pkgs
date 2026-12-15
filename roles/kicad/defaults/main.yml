@@ -34,6 +34,11 @@ kicad_libraries: true
 # Install the 3D models (kicad-packages3d, kicad-library-3d on Arch): about 3.3 GB installed.
 kicad_packages3d: false
 
+# Install the packages kicad recommends (Debian/Ubuntu: kicad-libraries, which brings the libraries and the
+# 3D models, kicad-demos, kicad-doc-en; Fedora: weak dependencies). Off, so kicad_libraries and
+# kicad_packages3d decide what is installed.
+kicad_install_recommends: false
+
 # After installing, check that kicad-cli reports the installed version (and the series where KiCad's own
 # repository is used).
 kicad_verify: true

@@ -200,6 +200,12 @@ def test_repositories_go_through_repo_add_and_packages_through_pkg_manager() -> 
         packages["ansible.builtin.include_role"]["name"]
         == "cookscodeinc.utils.pkg_manager"
     )
+    # Recommends (kicad-libraries with the 3D models) stay out unless kicad_install_recommends is on.
+    assert (
+        packages["vars"]["pkg_manager_install_recommends"]
+        == "{{ kicad_install_recommends | bool }}"
+    )
+    assert load("defaults/main.yml")["kicad_install_recommends"] is False
 
 
 @pytest.mark.parametrize(

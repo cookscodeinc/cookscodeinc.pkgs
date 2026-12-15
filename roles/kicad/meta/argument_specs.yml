@@ -60,6 +60,13 @@ argument_specs:
         default: false
         description: "Install the 3D models (about 3.3 GB installed)."
 
+      kicad_install_recommends:
+        type: "bool"
+        default: false
+        description:
+          - "Install the packages kicad recommends (Debian/Ubuntu: kicad-libraries with the 3D models, kicad-demos,"
+          - "kicad-doc-en). Off, so kicad_libraries and kicad_packages3d decide what is installed."
+
       kicad_verify:
         type: "bool"
         default: true

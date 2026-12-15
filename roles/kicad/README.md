@@ -27,11 +27,11 @@ so and ends for that host, without failing the play.
 * **Packages through `pkg_manager`:** `kicad`, plus the symbol, footprint and template libraries
   (`kicad_libraries`, where they are separate packages) and the 3D models (`kicad_packages3d`, about 3.3 GB,
   off by default).
-* **Debian and Ubuntu Recommends:** apt installs Recommends, and `kicad` recommends `kicad-libraries` (which
-  brings the libraries and the 3D models), `kicad-demos` and, on the PPA, `kicad-doc-en`.
-  `cookscodeinc.utils.pkg_manager` has no setting to leave Recommends out yet, so on these systems
-  `kicad_libraries: false` and `kicad_packages3d: false` do not keep them off; removal purges them with the
-  rest. Fedora's COPR and Arch Linux install only what is asked for.
+* **Recommends off:** `kicad` recommends `kicad-libraries` (which brings the libraries and the 3D models),
+  `kicad-demos` and, on the PPA, `kicad-doc-en`. The role installs with `pkg_manager_install_recommends`
+  set from `kicad_install_recommends` (off by default), so `kicad_libraries` and `kicad_packages3d` decide
+  what is installed. Removal also purges those recommended packages if an earlier run or the user installed
+  them.
 * **Series:** where KiCad's repository is used, an installed KiCad of another series (for example Ubuntu's own
   older `kicad`) is upgraded to the repository's. Otherwise installed packages are left as they are and updates
   come through the package manager. Changing `kicad_series` on Ubuntu switches the PPA and upgrades.
@@ -53,6 +53,7 @@ so and ends for that host, without failing the play.
 | **`kicad_copr_download_url`** | Fedora: KiCad's stable COPR. | `"https://download.copr.fedorainfracloud.org/results/@kicad/kicad-stable"` |
 | **`kicad_libraries`** | Install the symbol, footprint and template libraries. | `true` |
 | **`kicad_packages3d`** | Install the 3D models (about 3.3 GB). | `false` |
+| **`kicad_install_recommends`** | Install the packages `kicad` recommends (Debian/Ubuntu: `kicad-libraries` with the 3D models, `kicad-demos`, `kicad-doc-en`; Fedora: weak dependencies). | `false` |
 | **`kicad_verify`** | Prove after installing that `kicad-cli` reports the installed version. | `true` |
 
 ## Example Playbooks
@@ -99,8 +100,8 @@ so and ends for that host, without failing the play.
 * `molecule/runtime` runs the role against the real repositories.
 * `molecule/staged` runs it on an offline Ubuntu 22.04 target from a copy of KiCad's signed PPA
   (`KICAD_STAGED_DIR`, see `molecule/staged/vars/staged.yml`): a stand-in Ubuntu kicad 6.0 is upgraded to
-  the PPA's 10.0, a library symbol is exported with `kicad-cli`, then removal (Recommends included), a
-  reinstall and teardown are checked, and cleanup puts the target back as it was.
+  the PPA's 10.0, a library symbol is exported with `kicad-cli`, with Recommends off (no 3D models), then
+  removal, a reinstall without the libraries (only `kicad`) and teardown are checked, and cleanup puts the target back as it was.
 
 ## Author Information
 
