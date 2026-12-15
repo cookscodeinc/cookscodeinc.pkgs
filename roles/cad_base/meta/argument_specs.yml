@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "CAD base packages: 2D and scripted 3D CAD tools."
+    options:
+      cad_base_state:
+        type: "str"
+        default: "present"
+        choices:
+          - "present"
+          - "absent"
+          - "teardown"
+        description: "`present` installs the list for this host's OS family; `absent` removes the listed packages;
+          `teardown` also purges their system-wide configuration."
+      cad_base_packages:
+        type: "dict"
+        description: "Distribution packages, one list per OS family (lower-case `ansible_facts['os_family']`, for
+          example `debian`, `redhat`, `archlinux`). A family missing here stops the role; an empty list installs
+          nothing."
+      cad_base_debug:
+        type: "bool"
+        default: false
+        description: "Display the requested state and the list for this host."
