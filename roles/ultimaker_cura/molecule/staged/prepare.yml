@@ -1,0 +1,115 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Require the release AppImage on the controller
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Check the controller copy
+      ansible.builtin.stat:
+        path: "{{ ultimaker_cura_staged_appimage }}"
+        get_checksum: false
+      register: ultimaker_cura_staged_file
+
+    - name: Require it
+      ansible.builtin.assert:
+        that:
+          - ultimaker_cura_staged_appimage | length > 0
+          - ultimaker_cura_staged_file.stat.exists
+          - >-
+            ultimaker_cura_staged_appimage | basename
+            == 'UltiMaker-Cura-' ~ ultimaker_cura_staged_version ~ '-linux-X64.AppImage'
+        fail_msg: >-
+          Set ULTIMAKER_CURA_STAGED_APPIMAGE to the UltiMaker Cura {{ ultimaker_cura_staged_version }}
+          AppImage.
+
+- name: Stage the AppImage, a test account and a stand-in distribution package on the target
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Require a Debian-family target whose release picks the staged version
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['os_family'] == 'Debian'
+          - ansible_facts['distribution_release'] in ['jammy', 'bookworm']
+        fail_msg: "This scenario stages Cura {{ ultimaker_cura_staged_version }}, the version for jammy and bookworm."
+
+    - name: Note which directories existed before the test
+      ansible.builtin.stat:
+        path: "{{ ultimaker_cura_staged_path }}"
+        get_checksum: false
+      register: ultimaker_cura_staged_before
+      loop: ["/usr/local/bin", "/usr/local/share/applications", "/opt/ultimaker-cura"]
+      loop_control:
+        loop_var: ultimaker_cura_staged_path
+        label: "{{ ultimaker_cura_staged_path }}"
+
+    - name: Keep that for the removal checks and cleanup
+      ansible.builtin.copy:
+        content: >-
+          {{ dict(ultimaker_cura_staged_before.results | map(attribute='ultimaker_cura_staged_path')
+                  | zip(ultimaker_cura_staged_before.results | map(attribute='stat.exists'))) | to_nice_json }}
+        dest: "{{ ultimaker_cura_staged_note }}"
+        mode: "0644"
+
+    - name: Require that the role's install directory is not there yet
+      ansible.builtin.assert:
+        that:
+          - not ultimaker_cura_staged_before.results[2].stat.exists
+
+    - name: Create the release layout
+      ansible.builtin.file:
+        path: "{{ ultimaker_cura_staged_dir }}/{{ ultimaker_cura_staged_version }}"
+        state: directory
+        mode: "0755"
+
+    - name: Copy the AppImage under its release name
+      ansible.builtin.copy:
+        src: "{{ ultimaker_cura_staged_appimage }}"
+        dest: >-
+          {{ ultimaker_cura_staged_dir }}/{{ ultimaker_cura_staged_version }}/UltiMaker-Cura-{{
+          ultimaker_cura_staged_version }}-linux-X64.AppImage
+        mode: "0644"
+
+    - name: Create the test account
+      ansible.builtin.user:
+        name: "{{ ultimaker_cura_staged_user }}"
+        create_home: false
+        shell: /usr/sbin/nologin
+
+    - name: Build the stand-in distribution package
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          root={{ ultimaker_cura_staged_dir }}/distro/cura
+          rm -rf "$root"
+          mkdir -p "$root/DEBIAN" "$root/usr/bin"
+          cat > "$root/DEBIAN/control" <<'CONTROL'
+          Package: cura
+          Version: 4.13.0-1+mock
+          Architecture: all
+          Maintainer: cookscodeinc.pkgs tests <tests@invalid>
+          Description: Stand-in for the Cura 4.13 distribution package (role tests)
+          CONTROL
+          for cmd in cura CuraEngine; do
+            printf '#!/bin/sh\necho "Cura 4.13 distribution stand-in"\n' > "$root/usr/bin/$cmd"
+            chmod 0755 "$root/usr/bin/$cmd"
+          done
+          chmod -R u=rwX,go=rX "$root"
+          dpkg-deb --root-owner-group --build "$root" {{ ultimaker_cura_staged_dir }}/distro/cura.deb
+        executable: /bin/bash
+      changed_when: true
+
+    - name: Install the stand-in distribution package
+      ansible.builtin.apt:
+        deb: "{{ ultimaker_cura_staged_dir }}/distro/cura.deb"

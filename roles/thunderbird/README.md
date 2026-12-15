@@ -1,7 +1,10 @@
 # [Thunderbird](https://www.thunderbird.net/) (`thunderbird`)
 
-Thunderbird is Mozilla's open-source email, calendar and contacts client. This role installs it from
-**Mozilla's own APT repository**, so it never needs snapd.
+Thunderbird is Mozilla's open-source email, calendar and contacts client. On Debian and Ubuntu this role installs
+it from **Mozilla's own APT repository**, so it never needs snapd; on the Red Hat family (RHEL, Fedora) and Arch
+Linux it installs the distribution's own `thunderbird` package. Repositories go through
+`cookscodeinc.utils.repo_add` and packages through `cookscodeinc.utils.pkg_manager`, like every role here; the
+settings for each OS family are in `vars/debian.yml`, `vars/redhat.yml` and `vars/archlinux.yml`.
 
 ## Where Thunderbird comes from, and why
 
@@ -12,6 +15,9 @@ Checked on 2026-12-14:
 * **Ubuntu 22.04 (jammy):** `jammy-updates` still has a real `.deb` (`1:140.7.1+build1-0ubuntu0.22.04.1`), which
   lags behind Mozilla's releases.
 * **Debian:** a real `.deb`, also behind Mozilla's releases.
+* **RHEL (AppStream, Thunderbird ESR) and Fedora:** a real RPM kept current by the distribution, with all
+  languages built in. Mozilla publishes no RPM repository, so the role uses the distribution's package.
+* **Arch Linux:** `thunderbird` and `thunderbird-i18n-<code>` in `extra`, current with Mozilla.
 
 | Source | Chosen? | Why |
 | :--- | :--- | :--- |
@@ -19,17 +25,20 @@ Checked on 2026-12-14:
 | Mozilla Team PPA (`ppa:mozillateam/ppa`) | No | Ubuntu only (not Debian), maintained by a community team rather than Mozilla. |
 | Mozilla's `.tar.xz` download | No | No apt updates; its own updater needs an install directory that ordinary users can write. |
 | Flathub (`org.mozilla.Thunderbird`) | No | A Flatpak app belongs in `cookscodeinc.flatpak`. |
-| The distribution's package | No | A snap on Ubuntu 24.04+, and behind Mozilla elsewhere. |
+| The distribution's package on Debian/Ubuntu | No | A snap on Ubuntu 24.04+, and behind Mozilla elsewhere. |
+| The distribution's package on Red Hat and Arch | **Yes** | A real package, kept current by the distribution. |
 
-Mozilla's repository has `.deb` packages for amd64 only, so the role supports the Debian family on x86_64.
+| OS family (`vars/<family>.yml`) | Source | Architectures | Channels | Language packs |
+| :--- | :--- | :--- | :--- | :--- |
+| Debian, Ubuntu | Mozilla's APT repository | x86_64 (Mozilla builds amd64 only) | release, esr, beta, nightly | `thunderbird-l10n-<code>` |
+| RHEL, Fedora | distribution | x86_64, aarch64 | release (RHEL's is ESR) | built into the package |
+| Arch Linux | distribution | x86_64 | release | `thunderbird-i18n-<code>` |
 
 ## Features
 
-* **Checked signing key:** the role downloads Mozilla's key, refuses it unless its fingerprint is
-  `thunderbird_apt_key_fingerprint` (`35BA A0B3 3E9E B396 F59C A838 C0BA 5CE6 DC63 15A3`, the one Mozilla
-  publishes), and only then writes anything to APT. apt checks Mozilla's signature on every update.
-* **Repository through `cookscodeinc.utils.repo_add`:** `/etc/apt/sources.list.d/mozilla-thunderbird.sources`
-  and `/etc/apt/keyrings/mozilla-thunderbird.asc`, as for every other repository in these collections.
+* **Repository through `cookscodeinc.utils.repo_add` (Debian family):**
+  `/etc/apt/sources.list.d/mozilla-thunderbird.sources` and `/etc/apt/keyrings/mozilla-thunderbird.asc` from
+  `thunderbird_apt_key_url`; apt checks Mozilla's signature on every update.
 * **Pinned to Mozilla:** `/etc/apt/preferences.d/mozilla-thunderbird` gives `thunderbird*` from Mozilla's
   repository priority 1001 and from the `Ubuntu` and `Debian` origins priority -1. Above 1000 is needed because
   Ubuntu's transitional package is numbered higher (`2:1snap1`) than Mozilla's (`1:162.0~build1`); the -1 pin
@@ -38,15 +47,17 @@ Mozilla's repository has `.deb` packages for amd64 only, so the role supports th
   `thunderbird-beta` or `thunderbird-nightly` (each its own package, command and `/usr/lib/<package>`, so they can
   sit side by side); `thunderbird_language_packs` adds `thunderbird-l10n-<code>` (or
   `thunderbird-<channel>-l10n-<code>`).
-* **Replaces a distribution build:** if the wanted package is already installed from the distribution (Ubuntu's
-  transitional package, or Debian's or Ubuntu 22.04's real build), the role installs Mozilla's candidate over it.
+* **Replaces a distribution build (Debian family):** if the wanted package is already installed from the
+  distribution (Ubuntu's transitional package, or Debian's or Ubuntu 22.04's real build), the role removes it
+  and installs Mozilla's, both through `cookscodeinc.utils.pkg_manager`.
   Mozilla's packages that are already installed are left alone: updates come through apt, or unattended-upgrades
   with `thunderbird_unattended_upgrades: true` (it only takes the distribution's own origins otherwise).
 * **The snap:** left alone by default. `thunderbird_remove_snap: true` removes it, without `--purge`, so snapd
   keeps its automatic snapshot of the snap's data. A profile under `~/snap/thunderbird/common/.thunderbird` is not
   moved to `~/.thunderbird`; copy it before removing the snap if it is still needed.
 * **Built-in proof:** after installing, the run fails unless the channel's command, as found on the standard PATH
-  (with `/snap/bin` last), belongs to Mozilla's package and prints the installed version
+  (with `/snap/bin` last), belongs to the channel's package (on Debian and Ubuntu, Mozilla's build of it) and
+  prints the installed version
   (`thunderbird_verify`). The check runs with a scratch `HOME` that is removed afterwards.
 * **Nothing overwritten, exact removal:** the pin and the unattended-upgrades file carry the line
   `Managed by cookscodeinc.pkgs.thunderbird`; the role refuses to replace either file without it. Packages are
@@ -54,18 +65,18 @@ Mozilla's repository has `.deb` packages for amd64 only, so the role supports th
   Mozilla's Thunderbird packages (every channel and language pack), remove the repository and its key through
   `repo_add`, and remove the role's own files. The distribution's Thunderbird packages, the snap, per-user
   profiles (`~/.thunderbird`) and the libraries Thunderbird pulled in (`apt autoremove` lists them) stay, and
-  nothing is reinstalled.
+  nothing is reinstalled. On Red Hat and Arch, `absent` and `teardown` remove the `thunderbird` packages the role
+  installed (with `pkg_manager`); per-user profiles stay.
 
 ## Role Variables
 
 | Variable | Description | Default |
 | :--- | :--- | :--- |
 | **`thunderbird_state`** | `present` installs; `absent` and `teardown` remove everything the role added. | `"present"` |
-| **`thunderbird_channel`** | `release`, `esr`, `beta` or `nightly`. | `"release"` |
+| **`thunderbird_channel`** | `release`, `esr`, `beta` or `nightly` (Debian family; `release` elsewhere). | `"release"` |
 | **`thunderbird_language_packs`** | Language codes as Mozilla names them, for example `["de", "fr", "en-gb"]`. | `[]` |
-| **`thunderbird_apt_url`** | Mozilla's APT repository or a mirror of it (`file://` works). | `"https://packages.mozilla.org/apt"` |
-| **`thunderbird_apt_key_url`** | Where the signing key comes from: an http(s) URL or a file on the host. | `"https://packages.mozilla.org/apt/repo-signing-key.gpg"` |
-| **`thunderbird_apt_key_fingerprint`** | Fingerprint the signing key must have. | `"35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3"` |
+| **`thunderbird_apt_url`** | Debian family: Mozilla's APT repository or a mirror of it (`file://` works). | `"https://packages.mozilla.org/apt"` |
+| **`thunderbird_apt_key_url`** | Debian family: the repository's signing key for `repo_add` (an http(s) URL or a file on the host). | `"https://packages.mozilla.org/apt/repo-signing-key.gpg"` |
 | **`thunderbird_remove_snap`** | Remove the thunderbird snap. | `false` |
 | **`thunderbird_unattended_upgrades`** | Let unattended-upgrades install Thunderbird updates from Mozilla's repository. | `false` |
 | **`thunderbird_verify`** | Prove after installing that the command is Mozilla's and runs. | `true` |
@@ -111,14 +122,15 @@ Mozilla's repository has `.deb` packages for amd64 only, so the role supports th
 
 ## Testing
 
-* `tests/test_thunderbird_role.py` checks the interface, the channel and language pack names, the fingerprint
-  check, the pin, the sorting of installed packages by maintainer, the replacement versions and the removal paths.
+* `tests/test_thunderbird_role.py` checks the interface, the vars of each OS family (packages, commands, language
+  packs, repository settings handed to `repo_add`), the pin, the sorting of installed packages by maintainer and
+  the removal paths.
 * `molecule/staged` runs on a disposable Debian-family target without internet access, with a copy of Mozilla's
   real signed repository (`THUNDERBIRD_STAGED_DIR`): a stand-in Ubuntu 24.04 state (the snap transitional package
   and a thunderbird snap) is replaced by Mozilla's package; repeat runs change nothing; a language pack,
-  unattended-upgrades on and off, the snap removal, `absent`, a wrong key fingerprint, a distribution build that
-  `absent` must leave alone, a foreign pin file and `teardown` are checked. `molecule/runtime` runs the role
-  against Mozilla's real repository.
+  unattended-upgrades on and off, the snap removal, `absent`, a distribution build that `absent` must leave
+  alone, a foreign pin file and `teardown` are checked. `molecule/runtime` runs the role against the real
+  sources. The Red Hat and Arch paths are checked by the unit tests only (no such test VM yet).
 
 ## Author Information
 

@@ -4,7 +4,7 @@
 # Install, repeat (changed=0), remove and teardown with a copy of Mozilla's real, signed repository on an
 # explicitly supplied disposable Debian-family target (MOLECULE_ALLOW_RUNTIME=1, MOLECULE_TEST_INVENTORY), for
 # targets that cannot reach packages.mozilla.org. THUNDERBIRD_STAGED_DIR names the copy on the controller
-# (see vars/staged.yml); the role still checks the key's fingerprint and apt still checks Mozilla's signature.
+# (see vars/staged.yml); apt still checks Mozilla's signature with Mozilla's key.
 # The target's own APT sources are set aside for the test: a local stand-in "Ubuntu" repository carries the
 # libraries Thunderbird needs and a stand-in snap transitional thunderbird package (2:1snap1), installed first
 # together with a stand-in thunderbird snap, to prove the pin, the replacement and the opt-in snap removal.

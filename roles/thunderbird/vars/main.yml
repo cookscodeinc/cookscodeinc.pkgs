@@ -1,64 +1,44 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Mozilla publishes Thunderbird .deb packages for amd64 only (Architectures: all amd64 in the repository's
-# Release file), for the Debian family.
-thunderbird_supported_os_families:
-  - "Debian"
-thunderbird_supported_architectures:
-  - "x86_64"
+# Source Settings ('mozilla': Mozilla's APT repository; 'distribution': the distribution's own package)
+thunderbird_source: "{{ thunderbird_os_source | default('distribution') }}"
+thunderbird_architectures: "{{ thunderbird_os_architectures | default(['x86_64']) }}"
 
-# Channel -> main package, its command (Exec of the package's menu entry) and the language pack prefix in
-# Mozilla's repository. Each channel installs into its own /usr/lib/<package>, so channels can sit side by side.
-thunderbird_channels:
-  release:
-    package: "thunderbird"
-    command: "/usr/bin/thunderbird"
-    l10n_prefix: "thunderbird-l10n-"
-  esr:
-    package: "thunderbird-esr"
-    command: "/usr/bin/thunderbird-esr"
-    l10n_prefix: "thunderbird-esr-l10n-"
-  beta:
-    package: "thunderbird-beta"
-    command: "/usr/bin/thunderbird-beta"
-    l10n_prefix: "thunderbird-beta-l10n-"
-  nightly:
-    package: "thunderbird-nightly"
-    command: "/usr/bin/thunderbird-nightly"
-    l10n_prefix: "thunderbird-nightly-l10n-"
-
+# Package Settings
+thunderbird_channels: >-
+  {{ thunderbird_os_channels
+     | default({'release': {'package': 'thunderbird', 'command': '/usr/bin/thunderbird', 'l10n_prefix': ''}}) }}
 thunderbird_package: "{{ thunderbird_channels[thunderbird_channel].package }}"
 thunderbird_command: "{{ thunderbird_channels[thunderbird_channel].command }}"
-thunderbird_packages: >-
+# The channel's package and, where the distribution packages them separately, its language packs.
+thunderbird_pkg_names: >-
   {{ [thunderbird_package]
-     + (thunderbird_language_packs | map('lower')
-        | map('regex_replace', '^', thunderbird_channels[thunderbird_channel].l10n_prefix) | list) }}
+     + ((thunderbird_language_packs | map('lower')
+         | map('regex_replace', '^', thunderbird_channels[thunderbird_channel].l10n_prefix) | list)
+        if thunderbird_channels[thunderbird_channel].l10n_prefix | length > 0 else []) }}
+thunderbird_package_pattern: "{{ thunderbird_os_package_pattern | default('^thunderbird$') }}"
+thunderbird_owner_query: "{{ thunderbird_os_owner_query | default(['rpm', '--query', '--file']) }}"
 
-# Every package name Mozilla's repository uses for Thunderbird (all channels and language packs).
-thunderbird_package_pattern: "^thunderbird(-esr|-beta|-nightly)?(-l10n-[a-z0-9-]+)?$"
-
-# Mozilla's packages say who built them; the role installs, replaces and removes only by this field, so it
-# never removes a distribution's Thunderbird it did not install.
-thunderbird_mozilla_maintainer: "tb-builds@thunderbird.net"
-
-# The repository as cookscodeinc.utils.repo_add writes it: /etc/apt/sources.list.d/<id>.sources and
-# /etc/apt/keyrings/<id>.asc.
-thunderbird_repo_id: "mozilla-thunderbird"
-thunderbird_repo_name: "Mozilla Thunderbird"
-thunderbird_repo_suite: "thunderbird-deb"
-thunderbird_repo_component: "main"
-# Origin field of the repository's Release file (also matches a mirror of it, unlike the host name).
+# Repository Specifics (Debian family: Mozilla's repository through cookscodeinc.utils.repo_add)
+thunderbird_repo_id: "{{ thunderbird_os_repo_id | default('mozilla-thunderbird') }}"
+thunderbird_repo_name: "{{ thunderbird_os_repo_name | default('Mozilla Thunderbird') }}"
+# Origin field of Mozilla's Release file (also matches a mirror of it, unlike the host name).
 thunderbird_repo_origin: "thunderbird-deb"
 
-# Files the role writes itself; each carries thunderbird_marker and the role never replaces or removes a
-# file without it.
+# Mozilla's packages say who built them; on the Debian family the role replaces and removes packages by this
+# field, so it never removes a distribution's Thunderbird it did not install.
+thunderbird_mozilla_maintainer: "tb-builds@thunderbird.net"
+
+# Files the role writes itself on the Debian family; each carries thunderbird_marker and the role never
+# replaces or removes a file without it.
 thunderbird_marker: "Managed by cookscodeinc.pkgs.thunderbird"
-thunderbird_preferences_file: "/etc/apt/preferences.d/mozilla-thunderbird"
-thunderbird_unattended_file: "/etc/apt/apt.conf.d/51mozilla-thunderbird-unattended-upgrades"
+thunderbird_file:
+  preferences: "/etc/apt/preferences.d/mozilla-thunderbird"
+  unattended: "/etc/apt/apt.conf.d/51mozilla-thunderbird-unattended-upgrades"
 thunderbird_managed_paths:
-  - "{{ thunderbird_preferences_file }}"
-  - "{{ thunderbird_unattended_file }}"
+  - "{{ thunderbird_file.preferences }}"
+  - "{{ thunderbird_file.unattended }}"
 
 # Above 1000, so Mozilla's version wins even over a higher-numbered distribution package (Ubuntu's snap
 # transitional package is 2:1snap1, Mozilla's are 1:<version>).

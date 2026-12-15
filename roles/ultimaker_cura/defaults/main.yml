@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Lifecycle: present installs; absent and teardown remove everything the role created.
+ultimaker_cura_state: present
+
+# UltiMaker Cura release to install (https://github.com/Ultimaker/Cura/releases). Empty: the version listed for
+# this host's release in ultimaker_cura_version_map (vars/main.yml), the newest one that runs there. The role
+# knows the SHA-256 and the C library each version needs for the versions in ultimaker_cura_known_releases; for
+# any other version set ultimaker_cura_appimage_checksum as well.
+ultimaker_cura_version: ""
+
+# Where the release assets are downloaded from: <url>/<version>/UltiMaker-Cura-<version>-linux-X64.AppImage.
+# A file:// URL on the host works too (for hosts without internet access).
+ultimaker_cura_download_url: "https://github.com/Ultimaker/Cura/releases/download"
+
+# Checksum of the AppImage as "sha256:<hex>". Empty: use the role's own list.
+ultimaker_cura_appimage_checksum: ""
+
+# Directory the role owns: one sub-directory per installed version (the extracted AppImage) and the role's
+# record. Other versions found there are removed when a new one is installed.
+ultimaker_cura_install_dir: "/opt/ultimaker-cura"
+
+# Directory for the cura and ultimaker-cura (GUI) and CuraEngine (headless slicer) commands. /usr/local/bin
+# comes before /usr/bin on the default PATH, so these win over a distribution package's commands of the same name.
+ultimaker_cura_bin_dir: "/usr/local/bin"
+
+# Add a menu entry (UltiMaker Cura <version>) in /usr/local/share/applications.
+ultimaker_cura_desktop_entry: true
+
+# Purge the distribution's own Cura packages (for example cura 4.13 on Ubuntu 22.04). Off by default: the
+# role's commands already take precedence on PATH. absent and teardown never reinstall them.
+ultimaker_cura_remove_distro_package: false
+
+# After installing, slice a small cube to G-code with CuraEngine and fail if that does not work.
+ultimaker_cura_verify: true

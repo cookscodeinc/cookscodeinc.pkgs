@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+minor_changes:
+  - >-
+    ultimaker_cura - Add UltiMaker Cura from the official release AppImage, with the version picked per OS release
+    (5.13.0 on Ubuntu 22.04 and Debian 12, 5.14.1 on Ubuntu 24.04 and Debian 13) and refused when the host's C
+    library is too old, checksum-checked and unpacked under /opt, with cura, ultimaker-cura and headless CuraEngine
+    commands ahead of the distribution's on PATH, a menu entry, an opt-in purge of the distribution package, a
+    built-in slicing proof and exact removal.

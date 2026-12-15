@@ -72,27 +72,6 @@
     - name: Require that absent removed everything present added
       ansible.builtin.include_tasks: "tasks/removed.yml"
 
-    - name: Refuse a signing key whose fingerprint differs
-      block:
-        - name: Apply the role with an unexpected fingerprint
-          ansible.builtin.include_role:
-            name: "cookscodeinc.pkgs.thunderbird"
-          vars:
-            thunderbird_state: "present"
-            thunderbird_apt_key_fingerprint: "{{ '0' * 40 }}"
-
-        - name: The run must not get here
-          ansible.builtin.fail:
-            msg: "The role accepted a signing key with an unexpected fingerprint."
-      rescue:
-        - name: Require that the failure was the fingerprint check
-          ansible.builtin.assert:
-            that:
-              - ansible_failed_result.msg is search('has the fingerprints')
-
-    - name: Require that the refused run added nothing to APT
-      ansible.builtin.include_tasks: "tasks/removed.yml"
-
     - name: Install the distribution's (stand-in) thunderbird package
       ansible.builtin.apt:
         name: "thunderbird={{ thunderbird_staged_transitional_version }}"

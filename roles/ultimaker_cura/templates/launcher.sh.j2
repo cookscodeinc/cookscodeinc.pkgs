@@ -1,0 +1,15 @@
+{#
+# launcher.sh.j2 for cookscodeinc.pkgs
+#
+# SPDX-FileCopyrightText: Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#}
+#!/bin/sh
+{% if ultimaker_cura_launcher.kind == 'engine' %}
+# {{ ultimaker_cura_marker }}: CuraEngine {{ ultimaker_cura_selected_version }} (headless slicer) from the unpacked AppImage,
+# run through the host's dynamic loader with the AppImage's own libraries.
+exec "{{ ultimaker_cura_dynamic_loader }}" --library-path "{{ ultimaker_cura_engine_library_dirs | map('regex_replace', '^', ultimaker_cura_version_dir ~ '/') | map('regex_replace', '/$', '') | join(':') }}" "{{ ultimaker_cura_version_dir }}/CuraEngine" "$@"
+{% else %}
+# {{ ultimaker_cura_marker }}: UltiMaker Cura {{ ultimaker_cura_selected_version }}, starts the GUI from the unpacked AppImage.
+exec "{{ ultimaker_cura_apprun }}" "$@"
+{% endif %}

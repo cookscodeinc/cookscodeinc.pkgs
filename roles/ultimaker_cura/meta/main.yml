@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+galaxy_info:
+  author: "Jared W. Cook"
+  description: >-
+    Installs or removes UltiMaker Cura from the official release AppImage (version picked per OS release, C library
+    checked, checksum verified, extracted under /opt), with cura and headless CuraEngine commands on PATH and a
+    menu entry.
+  company: "Cook's Code, Inc."
+  license: "AGPL-3.0-or-later"
+  min_ansible_version: ">=2.18"
+  role_name: ultimaker_cura
+
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+
+  galaxy_tags:
+    - packages
+    - desktop
+    - apps
+    - cad
+    - cura
+
+dependencies: []
