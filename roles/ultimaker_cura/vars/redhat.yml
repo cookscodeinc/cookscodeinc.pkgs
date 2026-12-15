@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Fedora packages Cura as cura, its engine as CuraEngine and Uranium as python3-uranium.
+ultimaker_cura_os_distro_pkg_patterns:
+  - "^cura$"
+  - "^CuraEngine$"
+  - "^python3-uranium$"
+
+ultimaker_cura_os_applications_dir: "/usr/local/share/applications"

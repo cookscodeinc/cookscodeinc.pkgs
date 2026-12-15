@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Controller copy of the release AppImage (UltiMaker-Cura-<version>-linux-X64.AppImage) of the version the
+# role picks for the target's release (5.13.0 on Ubuntu 22.04).
+ultimaker_cura_staged_appimage: "{{ lookup('ansible.builtin.env', 'ULTIMAKER_CURA_STAGED_APPIMAGE') }}"
+ultimaker_cura_staged_version: "5.13.0"
+# A release the target's C library cannot run (needs glibc 2.38), for the refusal check.
+ultimaker_cura_staged_too_new: "5.14.1"
+
+# Target paths and account used only by this scenario.
+ultimaker_cura_staged_dir: "/opt/ultimaker-cura-staged"
+ultimaker_cura_staged_user: "ultimaker-cura-staged-user"
+ultimaker_cura_staged_note: "/var/lib/ultimaker-cura-staged-before.json"
+
+# Role setting for the staged copy (play vars, above the role defaults): the same file layout as the release page.
+# ultimaker_cura_version stays empty, so the role picks the version from ultimaker_cura_version_map.
+ultimaker_cura_download_url: "file://{{ ultimaker_cura_staged_dir }}"
