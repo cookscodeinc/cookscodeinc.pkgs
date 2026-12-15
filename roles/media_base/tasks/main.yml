@@ -3,36 +3,35 @@
 ---
 - name: Display the media_base request
   ansible.builtin.debug:
-    msg: "{{ media_base_state }}: {{ media_base_packages.get(ansible_facts['os_family'] | lower, 'no list') }}"
+    msg: "{{ media_base_state }} (gui: {{ media_base_gui }}): {{ media_base_install_list }}"
   when: media_base_debug | bool
 
 - name: Require a package list for this OS family
   ansible.builtin.assert:
     that:
-      - (ansible_facts['os_family'] | lower) in media_base_packages
+      - media_base_family in media_base_packages
     fail_msg: >-
-      media_base_packages has no list for {{ ansible_facts['os_family'] | lower }}: add one (an empty list installs
-      nothing).
+      media_base_packages has no list for {{ media_base_family }}: add one (an empty list installs nothing).
     quiet: true
 
 - name: Install the media_base packages
   ansible.builtin.include_role:
     name: cookscodeinc.utils.pkg_manager
   vars:
-    pkg_manager_pkgs: "{{ media_base_packages[ansible_facts['os_family'] | lower] }}"
+    pkg_manager_pkgs: "{{ media_base_install_list }}"
     pkg_manager_state: "present"
   when:
     - media_base_state | default('present') == 'present'
-    - media_base_packages[ansible_facts['os_family'] | lower] | length > 0
+    - media_base_install_list | length > 0
 
 - name: Remove the media_base packages
   ansible.builtin.include_role:
     name: cookscodeinc.utils.pkg_manager
   vars:
-    pkg_manager_pkgs: "{{ media_base_packages[ansible_facts['os_family'] | lower] }}"
+    pkg_manager_pkgs: "{{ media_base_remove_list }}"
     pkg_manager_state: "absent"
     pkg_manager_remove_level: "{{ 'purge' if media_base_state == 'teardown' else 'standard' }}"
     pkg_manager_update_cache: false
   when:
     - media_base_state | default('present') in ['absent', 'teardown']
-    - media_base_packages[ansible_facts['os_family'] | lower] | length > 0
+    - media_base_remove_list | length > 0

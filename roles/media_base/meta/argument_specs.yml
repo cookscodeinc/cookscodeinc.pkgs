@@ -12,13 +12,20 @@ argument_specs:
           - "present"
           - "absent"
           - "teardown"
-        description: "`present` installs the list for this host's OS family; `absent` removes the listed packages;
-          `teardown` also purges their system-wide configuration."
+        description: "`present` installs the lists for this host's OS family; `absent` removes every package on both
+          lists; `teardown` also purges their system-wide configuration."
       media_base_packages:
         type: "dict"
         description: "Distribution packages, one list per OS family (lower-case `ansible_facts['os_family']`, for
           example `debian`, `redhat`, `archlinux`). A family missing here stops the role; an empty list installs
           nothing."
+      media_base_gui_packages:
+        type: "dict"
+        description: "Graphical programs, one list per OS family, installed only when `media_base_gui` is true."
+      media_base_gui:
+        type: "bool"
+        default: true
+        description: "Install the graphical programs too; false installs the command-line list only (servers)."
       media_base_debug:
         type: "bool"
         default: false

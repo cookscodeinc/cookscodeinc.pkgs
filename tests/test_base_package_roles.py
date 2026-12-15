@@ -26,19 +26,20 @@ def load(path: Path) -> object:
 
 
 @pytest.mark.parametrize("role", BASE_ROLES)
-def test_defaults_hold_one_list_per_family(role: str) -> None:
+def test_defaults_hold_two_lists_per_family_and_a_gui_switch(role: str) -> None:
     defaults = load(ROOT / "roles" / role / "defaults/main.yml")
     assert defaults[f"{role}_state"] == "present"
     assert defaults[f"{role}_debug"] is False
-    packages = defaults[f"{role}_packages"]
-    assert set(packages) == set(FAMILIES)
+    assert defaults[f"{role}_gui"] is True
+    cli, gui = defaults[f"{role}_packages"], defaults[f"{role}_gui_packages"]
+    assert set(cli) == set(FAMILIES) == set(gui)
     for family in FAMILIES:
-        names = packages[family]
+        names = cli[family] + gui[family]
         assert names and all(isinstance(name, str) and name for name in names), (
             role,
             family,
         )
-        assert len(names) == len(set(names)), (role, family)
+        assert len(names) == len(set(names)), (role, family)  # no package on both lists
 
 
 @pytest.mark.parametrize("role", BASE_ROLES)
@@ -47,6 +48,11 @@ def test_state_dispatch_and_no_state_passed_to_a_module(role: str) -> None:
     options = spec["argument_specs"]["main"]["options"]
     assert options[f"{role}_state"]["choices"] == ["present", "absent", "teardown"]
     assert options[f"{role}_packages"]["type"] == "dict"
+    assert options[f"{role}_gui_packages"]["type"] == "dict"
+    assert (
+        options[f"{role}_gui"]["type"] == "bool"
+        and options[f"{role}_gui"]["default"] is True
+    )
     main = (ROOT / "roles" / role / "tasks/main.yml").read_text(encoding="utf-8")
     assert f"{role}_state | default('present') in ['absent', 'teardown']" in main
     assert f"{role}_state | default('present') == 'present'" in main
@@ -69,6 +75,10 @@ def test_no_base_list_installs_a_package_another_role_owns() -> None:
     }
     owned |= {path.name for path in (ROOT / "roles").iterdir() if path.is_dir()}
     for role in BASE_ROLES:
-        packages = load(ROOT / "roles" / role / "defaults/main.yml")[f"{role}_packages"]
-        clash = sorted({name for names in packages.values() for name in names} & owned)
+        defaults = load(ROOT / "roles" / role / "defaults/main.yml")
+        lists = [
+            *defaults[f"{role}_packages"].values(),
+            *defaults[f"{role}_gui_packages"].values(),
+        ]
+        clash = sorted({name for names in lists for name in names} & owned)
         assert not clash, (role, clash)
