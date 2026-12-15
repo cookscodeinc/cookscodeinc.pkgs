@@ -1,0 +1,6 @@
+---
+bugfixes:
+  - >-
+    quickemu - a guest is accepted only when every ISO its quickget .conf names is a regular file carrying the
+    ISO 9660 signature. quickget exits successfully when Microsoft blocks the Windows download, and a site's bot
+    check can be saved under the ISO's name; both used to pass.
