@@ -9,9 +9,93 @@ common_base_state: present
 # distribution package (a vendor repository, an AppImage) get a role of their own. Red Hat family names are
 # Fedora's; on Enterprise Linux some of them come from EPEL.
 common_base_packages:
-  debian: [curl, wget, rsync, tmux, jq, tree, unzip, zip, ncdu, lsof, dnsutils, man-db]
-  redhat: [curl, wget, rsync, tmux, jq, tree, unzip, zip, ncdu, lsof, bind-utils, man-db]
-  archlinux: [curl, wget, rsync, tmux, jq, tree, unzip, zip, ncdu, lsof, bind, man-db]
+  debian:
+    - curl
+    - wget
+    - rsync
+    - tmux
+    - jq
+    - tree
+    - unzip
+    - zip
+    - ncdu
+    - lsof
+    - dnsutils
+    - man-db
+    - vim
+    - less
+    - bash-completion
+    - ca-certificates
+    - gnupg
+    - file
+    - pv
+    - xz-utils
+    - p7zip-full
+    - ripgrep
+    - fzf
+    - traceroute
+    - mtr-tiny
+    - whois
+    - tcpdump
+    - btop
+  redhat:
+    - curl
+    - wget
+    - rsync
+    - tmux
+    - jq
+    - tree
+    - unzip
+    - zip
+    - ncdu
+    - lsof
+    - bind-utils
+    - man-db
+    - vim
+    - less
+    - bash-completion
+    - ca-certificates
+    - gnupg2
+    - file
+    - pv
+    - xz
+    - p7zip
+    - ripgrep
+    - fzf
+    - traceroute
+    - mtr
+    - whois
+    - tcpdump
+    - btop
+  archlinux:
+    - curl
+    - wget
+    - rsync
+    - tmux
+    - jq
+    - tree
+    - unzip
+    - zip
+    - ncdu
+    - lsof
+    - bind
+    - man-db
+    - vim
+    - less
+    - bash-completion
+    - ca-certificates
+    - gnupg
+    - file
+    - pv
+    - xz
+    - p7zip
+    - ripgrep
+    - fzf
+    - traceroute
+    - mtr
+    - whois
+    - tcpdump
+    - btop
 # Graphical programs, one list per OS family, installed only when common_base_gui is true. A family missing here
 # installs no graphical program.
 common_base_gui_packages:

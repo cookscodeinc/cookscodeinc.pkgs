@@ -9,15 +9,73 @@ dev_base_state: present
 # distribution package (a vendor repository, an AppImage) get a role of their own. Red Hat family names are
 # Fedora's; on Enterprise Linux some of them come from EPEL.
 dev_base_packages:
-  debian: [build-essential, pkg-config, gdb, valgrind, shellcheck, python3-venv, python3-pip]
-  redhat: [gcc, gcc-c++, make, pkgconf-pkg-config, gdb, valgrind, ShellCheck, python3-pip]
-  archlinux: [base-devel, pkgconf, gdb, valgrind, shellcheck, python-pip]
+  debian:
+    - build-essential
+    - g++
+    - make
+    - pkg-config
+    - autoconf
+    - automake
+    - libtool
+    - ninja-build
+    - clang
+    - lldb
+    - gdb
+    - valgrind
+    - strace
+    - ltrace
+    - shellcheck
+    - python3-venv
+    - python3-pip
+    - python3-dev
+    - sqlite3
+    - direnv
+    - yamllint
+  redhat:
+    - gcc
+    - gcc-c++
+    - make
+    - pkgconf-pkg-config
+    - autoconf
+    - automake
+    - libtool
+    - ninja-build
+    - clang
+    - lldb
+    - gdb
+    - valgrind
+    - strace
+    - ltrace
+    - ShellCheck
+    - python3-pip
+    - python3-devel
+    - sqlite
+    - direnv
+    - yamllint
+  archlinux:
+    - base-devel
+    - pkgconf
+    - autoconf
+    - automake
+    - libtool
+    - ninja
+    - clang
+    - lldb
+    - gdb
+    - valgrind
+    - strace
+    - ltrace
+    - shellcheck
+    - python-pip
+    - sqlite
+    - direnv
+    - yamllint
 # Graphical programs, one list per OS family, installed only when dev_base_gui is true. A family missing here
 # installs no graphical program.
 dev_base_gui_packages:
-  debian: []
-  redhat: []
-  archlinux: []
+  debian: [meld]
+  redhat: [meld]
+  archlinux: [meld]
 # Install the graphical programs too (desktops and workstations). false installs the command-line list only
 # (servers). Turning it off later does not remove graphical programs already installed; absent and teardown remove
 # both lists.

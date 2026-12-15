@@ -18,9 +18,9 @@ Default lists (Red Hat family names are Fedora's; on Enterprise Linux some come 
 
 | OS family | `business_base_packages` (command line) | `business_base_gui_packages` (graphical) |
 | :--- | :--- | :--- |
-| `debian` | (none) | `libreoffice`, `gnucash`, `keepassxc` |
-| `redhat` | (none) | `libreoffice`, `gnucash`, `keepassxc` |
-| `archlinux` | (none) | `libreoffice-fresh`, `gnucash`, `keepassxc` |
+| `debian` | (none) | `libreoffice`, `gnucash`, `keepassxc`, `pdfarranger`, `xournalpp`, `scribus` |
+| `redhat` | (none) | `libreoffice`, `gnucash`, `keepassxc`, `pdfarranger`, `xournalpp`, `scribus` |
+| `archlinux` | (none) | `libreoffice-fresh`, `gnucash`, `keepassxc`, `pdfarranger`, `xournalpp`, `scribus` |
 
 Removal (`absent`, `teardown`) removes only the packages on both lists for the host, never packages that other software
 installed as dependencies, and never files in home directories. Packages that were installed before the role ran are

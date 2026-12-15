@@ -9,9 +9,54 @@ server_base_state: present
 # distribution package (a vendor repository, an AppImage) get a role of their own. Red Hat family names are
 # Fedora's; on Enterprise Linux some of them come from EPEL.
 server_base_packages:
-  debian: [smartmontools, lm-sensors, sysstat, iotop]
-  redhat: [smartmontools, lm_sensors, sysstat, iotop]
-  archlinux: [smartmontools, lm_sensors, sysstat, iotop]
+  debian:
+    - smartmontools
+    - lm-sensors
+    - sysstat
+    - iotop
+    - nvme-cli
+    - hdparm
+    - ethtool
+    - iftop
+    - nethogs
+    - iperf3
+    - lshw
+    - dmidecode
+    - pciutils
+    - usbutils
+    - logrotate
+  redhat:
+    - smartmontools
+    - lm_sensors
+    - sysstat
+    - iotop
+    - nvme-cli
+    - hdparm
+    - ethtool
+    - iftop
+    - nethogs
+    - iperf3
+    - lshw
+    - dmidecode
+    - pciutils
+    - usbutils
+    - logrotate
+  archlinux:
+    - smartmontools
+    - lm_sensors
+    - sysstat
+    - iotop
+    - nvme-cli
+    - hdparm
+    - ethtool
+    - iftop
+    - nethogs
+    - iperf3
+    - lshw
+    - dmidecode
+    - pciutils
+    - usbutils
+    - logrotate
 # Graphical programs, one list per OS family, installed only when server_base_gui is true. A family missing here
 # installs no graphical program.
 server_base_gui_packages:

@@ -18,9 +18,9 @@ Default lists (Red Hat family names are Fedora's; on Enterprise Linux some come 
 
 | OS family | `dev_base_packages` (command line) | `dev_base_gui_packages` (graphical) |
 | :--- | :--- | :--- |
-| `debian` | `build-essential`, `pkg-config`, `gdb`, `valgrind`, `shellcheck`, `python3-venv`, `python3-pip` | (none) |
-| `redhat` | `gcc`, `gcc-c++`, `make`, `pkgconf-pkg-config`, `gdb`, `valgrind`, `ShellCheck`, `python3-pip` | (none) |
-| `archlinux` | `base-devel`, `pkgconf`, `gdb`, `valgrind`, `shellcheck`, `python-pip` | (none) |
+| `debian` | `build-essential`, `g++`, `make`, `pkg-config`, `autoconf`, `automake`, `libtool`, `ninja-build`, `clang`, `lldb`, `gdb`, `valgrind`, `strace`, `ltrace`, `shellcheck`, `python3-venv`, `python3-pip`, `python3-dev`, `sqlite3`, `direnv`, `yamllint` | `meld` |
+| `redhat` | `gcc`, `gcc-c++`, `make`, `pkgconf-pkg-config`, `autoconf`, `automake`, `libtool`, `ninja-build`, `clang`, `lldb`, `gdb`, `valgrind`, `strace`, `ltrace`, `ShellCheck`, `python3-pip`, `python3-devel`, `sqlite`, `direnv`, `yamllint` | `meld` |
+| `archlinux` | `base-devel`, `pkgconf`, `autoconf`, `automake`, `libtool`, `ninja`, `clang`, `lldb`, `gdb`, `valgrind`, `strace`, `ltrace`, `shellcheck`, `python-pip`, `sqlite`, `direnv`, `yamllint` | `meld` |
 
 Removal (`absent`, `teardown`) removes only the packages on both lists for the host, never packages that other software
 installed as dependencies, and never files in home directories. Packages that were installed before the role ran are

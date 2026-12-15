@@ -18,9 +18,9 @@ Default lists (Red Hat family names are Fedora's; on Enterprise Linux some come 
 
 | OS family | `server_base_packages` (command line) | `server_base_gui_packages` (graphical) |
 | :--- | :--- | :--- |
-| `debian` | `smartmontools`, `lm-sensors`, `sysstat`, `iotop` | (none) |
-| `redhat` | `smartmontools`, `lm_sensors`, `sysstat`, `iotop` | (none) |
-| `archlinux` | `smartmontools`, `lm_sensors`, `sysstat`, `iotop` | (none) |
+| `debian` | `smartmontools`, `lm-sensors`, `sysstat`, `iotop`, `nvme-cli`, `hdparm`, `ethtool`, `iftop`, `nethogs`, `iperf3`, `lshw`, `dmidecode`, `pciutils`, `usbutils`, `logrotate` | (none) |
+| `redhat` | `smartmontools`, `lm_sensors`, `sysstat`, `iotop`, `nvme-cli`, `hdparm`, `ethtool`, `iftop`, `nethogs`, `iperf3`, `lshw`, `dmidecode`, `pciutils`, `usbutils`, `logrotate` | (none) |
+| `archlinux` | `smartmontools`, `lm_sensors`, `sysstat`, `iotop`, `nvme-cli`, `hdparm`, `ethtool`, `iftop`, `nethogs`, `iperf3`, `lshw`, `dmidecode`, `pciutils`, `usbutils`, `logrotate` | (none) |
 
 Removal (`absent`, `teardown`) removes only the packages on both lists for the host, never packages that other software
 installed as dependencies, and never files in home directories. Packages that were installed before the role ran are

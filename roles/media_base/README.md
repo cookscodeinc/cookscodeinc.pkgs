@@ -18,9 +18,9 @@ Default lists (Red Hat family names are Fedora's; on Enterprise Linux some come 
 
 | OS family | `media_base_packages` (command line) | `media_base_gui_packages` (graphical) |
 | :--- | :--- | :--- |
-| `debian` | `ffmpeg` | `audacity` |
-| `redhat` | `ffmpeg-free` | `audacity` |
-| `archlinux` | `ffmpeg` | `audacity` |
+| `debian` | `ffmpeg`, `imagemagick`, `sox`, `mediainfo`, `flac`, `lame`, `libimage-exiftool-perl` | `audacity`, `mpv`, `obs-studio`, `kdenlive` |
+| `redhat` | `ffmpeg-free`, `ImageMagick`, `sox`, `mediainfo`, `flac`, `lame`, `perl-Image-ExifTool` | `audacity`, `mpv`, `obs-studio`, `kdenlive` |
+| `archlinux` | `ffmpeg`, `imagemagick`, `sox`, `mediainfo`, `flac`, `lame`, `perl-image-exiftool` | `audacity`, `mpv`, `obs-studio`, `kdenlive` |
 
 Removal (`absent`, `teardown`) removes only the packages on both lists for the host, never packages that other software
 installed as dependencies, and never files in home directories. Packages that were installed before the role ran are

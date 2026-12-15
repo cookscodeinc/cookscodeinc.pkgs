@@ -18,9 +18,9 @@ Default lists (Red Hat family names are Fedora's; on Enterprise Linux some come 
 
 | OS family | `cad_base_packages` (command line) | `cad_base_gui_packages` (graphical) |
 | :--- | :--- | :--- |
-| `debian` | (none) | `openscad`, `librecad` |
-| `redhat` | (none) | `openscad`, `librecad` |
-| `archlinux` | (none) | `openscad`, `librecad` |
+| `debian` | (none) | `openscad`, `librecad`, `prusa-slicer`, `blender` |
+| `redhat` | (none) | `openscad`, `librecad`, `prusa-slicer`, `blender` |
+| `archlinux` | (none) | `openscad`, `librecad`, `prusa-slicer`, `blender` |
 
 Removal (`absent`, `teardown`) removes only the packages on both lists for the host, never packages that other software
 installed as dependencies, and never files in home directories. Packages that were installed before the role ran are

@@ -18,9 +18,9 @@ Default lists (Red Hat family names are Fedora's; on Enterprise Linux some come 
 
 | OS family | `desktop_base_packages` (command line) | `desktop_base_gui_packages` (graphical) |
 | :--- | :--- | :--- |
-| `debian` | (none) | `vlc`, `gimp`, `gthumb`, `simple-scan`, `okular`, `file-roller` |
-| `redhat` | (none) | `vlc`, `gimp`, `gthumb`, `simple-scan`, `okular`, `file-roller` |
-| `archlinux` | (none) | `vlc`, `gimp`, `gthumb`, `simple-scan`, `okular`, `file-roller` |
+| `debian` | (none) | `vlc`, `gimp`, `inkscape`, `gthumb`, `simple-scan`, `okular`, `file-roller`, `gparted`, `baobab`, `gnome-disk-utility`, `remmina`, `flameshot`, `transmission-gtk`, `filezilla` |
+| `redhat` | (none) | `vlc`, `gimp`, `inkscape`, `gthumb`, `simple-scan`, `okular`, `file-roller`, `gparted`, `baobab`, `gnome-disk-utility`, `remmina`, `flameshot`, `transmission-gtk`, `filezilla` |
+| `archlinux` | (none) | `vlc`, `gimp`, `inkscape`, `gthumb`, `simple-scan`, `okular`, `file-roller`, `gparted`, `baobab`, `gnome-disk-utility`, `remmina`, `flameshot`, `transmission-gtk`, `filezilla` |
 
 Removal (`absent`, `teardown`) removes only the packages on both lists for the host, never packages that other software
 installed as dependencies, and never files in home directories. Packages that were installed before the role ran are
