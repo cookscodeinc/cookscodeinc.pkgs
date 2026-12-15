@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+minor_changes:
+  - >-
+    Add the base package roles common_base, desktop_base, dev_base, media_base, server_base, business_base
+    and cad_base: each installs or removes a list of plain distribution packages, one list per OS family
+    (Debian, Red Hat, Arch), through cookscodeinc.utils.pkg_manager. Packages that need special setup keep
+    their own roles.

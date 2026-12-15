@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Lifecycle: present installs the list for this host's OS family; absent removes the listed packages; teardown also
+# purges their system-wide configuration. Files in home directories are never touched.
+business_base_state: present
+# Plain distribution packages, one list per OS family (ansible_facts['os_family'], lower case). Replace the lists to
+# change what is installed; a family missing here stops the role with a message, an empty list installs nothing.
+# Packages that need more than the distribution package (a vendor repository, an AppImage) get a role of their own.
+# Red Hat family names are Fedora's; on Enterprise Linux some of them come from EPEL.
+business_base_packages:
+  debian: [libreoffice, gnucash, keepassxc]
+  redhat: [libreoffice, gnucash, keepassxc]
+  archlinux: [libreoffice-fresh, gnucash, keepassxc]
+# Show the requested state and the list for this host.
+business_base_debug: false
