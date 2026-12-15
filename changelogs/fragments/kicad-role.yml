@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+minor_changes:
+  - >-
+    kicad - Add KiCad from KiCad's own repositories (the PPA for kicad_series on Ubuntu, the stable COPR on Fedora)
+    through cookscodeinc.utils.repo_add, or the distribution's package on Debian and Arch Linux, installed with
+    cookscodeinc.utils.pkg_manager, with optional libraries and 3D models, an upgrade of an installed KiCad of
+    another series, a kicad-cli version check, exact removal, and a skip on distributions without a vars file.

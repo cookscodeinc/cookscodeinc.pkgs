@@ -23,6 +23,7 @@ ROLES = (
     "grafana",
     "handbrake",
     "i3",
+    "kicad",
     "kmod",
     "libvirt",
     "lightdm",

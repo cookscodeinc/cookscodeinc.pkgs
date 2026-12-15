@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# -------------------------------------------------------------------------
+# Lifecycle
+# -------------------------------------------------------------------------
+# present installs; absent and teardown remove the packages and KiCad's repository and key.
+kicad_state: present
+
+# -------------------------------------------------------------------------
+# KiCad Repository Configuration
+# -------------------------------------------------------------------------
+# KiCad release series. On Ubuntu it picks KiCad's PPA ppa:kicad/kicad-<series>-releases; on Fedora KiCad's
+# COPR (@kicad/kicad-stable) always carries the current stable series. Other distributions use their own
+# package, whatever its series.
+kicad_series: "10.0"
+
+# Ubuntu: KiCad's PPA on Launchpad and its signing key (Launchpad PPA for KiCad,
+# FDA854F61C4D0D9572BB95E5245D5502FAD7A805).
+kicad_base_download_url: "https://ppa.launchpadcontent.net"
+kicad_key_download_url: >-
+  https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xFDA854F61C4D0D9572BB95E5245D5502FAD7A805
+
+# Fedora: KiCad's COPR (stable releases); its pubkey.gpg sits at the top of the same URL.
+kicad_copr_download_url: "https://download.copr.fedorainfracloud.org/results/@kicad/kicad-stable"
+
+# -------------------------------------------------------------------------
+# KiCad Package Configuration
+# -------------------------------------------------------------------------
+# Install the symbol, footprint and template libraries where they are separate packages (Ubuntu, Debian, Arch;
+# Fedora's kicad package includes them).
+kicad_libraries: true
+
+# Install the 3D models (kicad-packages3d, kicad-library-3d on Arch): about 3.3 GB installed.
+kicad_packages3d: false
+
+# After installing, check that kicad-cli reports the installed version (and the series where KiCad's own
+# repository is used).
+kicad_verify: true

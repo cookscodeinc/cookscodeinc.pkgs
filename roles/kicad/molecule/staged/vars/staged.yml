@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Controller directory (KICAD_STAGED_DIR) with:
+#   ppa/kicad/kicad-10.0-releases/ubuntu/   a copy of KiCad's PPA as published for jammy: dists/jammy/InRelease
+#                                           (signed by the PPA key), main/binary-amd64/Packages.*, and the pool
+#                                           .deb files the install needs
+#   kicad-key.asc                           the PPA signing key (FDA854F61C4D0D9572BB95E5245D5502FAD7A805)
+#   deps/                                   the distribution's .deb files KiCad needs that the target lacks
+kicad_staged_source: "{{ lookup('ansible.builtin.env', 'KICAD_STAGED_DIR') }}"
+kicad_staged_version: "10.0.9~ubuntu22.04.1"
+
+# Target paths used only by this scenario.
+kicad_staged_dir: "/opt/kicad-staged"
+kicad_staged_state: "/var/lib/kicad-staged"
+kicad_staged_user: "kicad-staged-user"
+# Stand-in for Ubuntu 22.04's own (older series) kicad package.
+kicad_staged_distro_version: "6.0.2+dfsg-1"
+
+# Role settings for the staged copy (play vars, above the role defaults): the real signed PPA and key, read
+# from files on the target through cookscodeinc.utils.repo_add.
+kicad_base_download_url: "file://{{ kicad_staged_dir }}/ppa"
+kicad_key_download_url: "{{ kicad_staged_dir }}/kicad-key.asc"
