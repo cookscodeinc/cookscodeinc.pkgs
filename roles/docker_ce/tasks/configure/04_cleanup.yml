@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The daily cleanup timer. __docker_ce_cleanup_state: present installs and starts it; absent stops and removes it.
+# daemon-reload only when a unit file changed or was removed.
+- name: "Install the Docker cleanup service and timer"
+  ansible.builtin.template:
+    src: "{{ __unit }}.j2"
+    dest: "{{ docker_ce_cleanup_unit_dir }}/{{ __unit }}"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  loop: "{{ __docker_ce_cleanup_units }}"
+  loop_control:
+    loop_var: "__unit"
+  register: __docker_ce_cleanup_files
+  become: true
+  when: __docker_ce_cleanup_state == "present"
+
+- name: "Enable and start the Docker cleanup timer"
+  ansible.builtin.systemd_service:
+    name: "cookscodeinc-docker-cleanup.timer"
+    enabled: true
+    state: "started"
+    daemon_reload: "{{ __docker_ce_cleanup_files is changed }}"
+  become: true
+  when: __docker_ce_cleanup_state == "present"
+
+- name: "Stop and remove the Docker cleanup timer"
+  when: __docker_ce_cleanup_state == "absent"
+  block:
+    - name: "Look for the Docker cleanup timer"
+      ansible.builtin.stat:
+        path: "{{ docker_ce_cleanup_unit_dir }}/cookscodeinc-docker-cleanup.timer"
+      register: __docker_ce_cleanup_timer
+
+    - name: "Stop and disable the Docker cleanup timer"
+      ansible.builtin.systemd_service:
+        name: "cookscodeinc-docker-cleanup.timer"
+        enabled: false
+        state: "stopped"
+      become: true
+      when: __docker_ce_cleanup_timer.stat.exists
+
+    - name: "Remove the Docker cleanup service and timer"
+      ansible.builtin.file:
+        path: "{{ docker_ce_cleanup_unit_dir }}/{{ __unit }}"
+        state: "absent"
+      loop: "{{ __docker_ce_cleanup_units }}"
+      loop_control:
+        loop_var: "__unit"
+      become: true
+
+    - name: "Reload systemd after removing the Docker cleanup units"
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+      become: true
+      when: __docker_ce_cleanup_timer.stat.exists

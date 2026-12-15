@@ -172,3 +172,40 @@ argument_specs:
         default: {}
         description: "A free-form nested map merged recursively into the rendered daemon config sheet to
           accommodate custom unstructured keys."
+
+      docker_ce_cleanup:
+        type: "bool"
+        default: true
+        description: "Install the daily cleanup timer (cookscodeinc-docker-cleanup). false removes it. Running
+          containers, tagged images and volumes are never touched."
+
+      docker_ce_cleanup_interval:
+        type: "str"
+        default: "1d"
+        description: "How often the cleanup runs (systemd time span)."
+
+      docker_ce_cleanup_build_cache_age:
+        type: "str"
+        default: "72h"
+        description: "Build cache older than this is removed (docker builder prune until filter)."
+
+      docker_ce_cleanup_containers:
+        type: "bool"
+        default: false
+        description: "Also remove stopped containers older than docker_ce_cleanup_container_age. Off by default:
+          a stopped container can hold data someone still wants."
+
+      docker_ce_cleanup_container_age:
+        type: "str"
+        default: "24h"
+        description: "Stopped containers older than this are removed when docker_ce_cleanup_containers is true."
+
+      docker_ce_cleanup_docker_cli:
+        type: "str"
+        default: "/usr/bin/docker"
+        description: "Docker CLI the cleanup service runs."
+
+      docker_ce_cleanup_unit_dir:
+        type: "str"
+        default: "/etc/systemd/system"
+        description: "Where the cleanup service and timer units are installed."
