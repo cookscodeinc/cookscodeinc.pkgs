@@ -3,36 +3,35 @@
 ---
 - name: Display the business_base request
   ansible.builtin.debug:
-    msg: "{{ business_base_state }}: {{ business_base_packages.get(ansible_facts['os_family'] | lower, 'no list') }}"
+    msg: "{{ business_base_state }} (gui: {{ business_base_gui }}): {{ business_base_install_list }}"
   when: business_base_debug | bool
 
 - name: Require a package list for this OS family
   ansible.builtin.assert:
     that:
-      - (ansible_facts['os_family'] | lower) in business_base_packages
+      - business_base_family in business_base_packages
     fail_msg: >-
-      business_base_packages has no list for {{ ansible_facts['os_family'] | lower }}: add one (an empty list installs
-      nothing).
+      business_base_packages has no list for {{ business_base_family }}: add one (an empty list installs nothing).
     quiet: true
 
 - name: Install the business_base packages
   ansible.builtin.include_role:
     name: cookscodeinc.utils.pkg_manager
   vars:
-    pkg_manager_pkgs: "{{ business_base_packages[ansible_facts['os_family'] | lower] }}"
+    pkg_manager_pkgs: "{{ business_base_install_list }}"
     pkg_manager_state: "present"
   when:
     - business_base_state | default('present') == 'present'
-    - business_base_packages[ansible_facts['os_family'] | lower] | length > 0
+    - business_base_install_list | length > 0
 
 - name: Remove the business_base packages
   ansible.builtin.include_role:
     name: cookscodeinc.utils.pkg_manager
   vars:
-    pkg_manager_pkgs: "{{ business_base_packages[ansible_facts['os_family'] | lower] }}"
+    pkg_manager_pkgs: "{{ business_base_remove_list }}"
     pkg_manager_state: "absent"
     pkg_manager_remove_level: "{{ 'purge' if business_base_state == 'teardown' else 'standard' }}"
     pkg_manager_update_cache: false
   when:
     - business_base_state | default('present') in ['absent', 'teardown']
-    - business_base_packages[ansible_facts['os_family'] | lower] | length > 0
+    - business_base_remove_list | length > 0

@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+dev_base_family: "{{ ansible_facts['os_family'] | lower }}"
+dev_base_install_list: >-
+  {{ dev_base_packages[dev_base_family]
+     + (dev_base_gui_packages.get(dev_base_family, []) if dev_base_gui | bool else []) }}
+dev_base_remove_list: >-
+  {{ dev_base_packages[dev_base_family] + dev_base_gui_packages.get(dev_base_family, []) }}

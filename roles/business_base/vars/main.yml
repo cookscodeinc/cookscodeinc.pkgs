@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+business_base_family: "{{ ansible_facts['os_family'] | lower }}"
+business_base_install_list: >-
+  {{ business_base_packages[business_base_family]
+     + (business_base_gui_packages.get(business_base_family, []) if business_base_gui | bool else []) }}
+business_base_remove_list: >-
+  {{ business_base_packages[business_base_family] + business_base_gui_packages.get(business_base_family, []) }}

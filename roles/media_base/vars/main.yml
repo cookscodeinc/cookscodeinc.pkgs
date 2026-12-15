@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+media_base_family: "{{ ansible_facts['os_family'] | lower }}"
+media_base_install_list: >-
+  {{ media_base_packages[media_base_family]
+     + (media_base_gui_packages.get(media_base_family, []) if media_base_gui | bool else []) }}
+media_base_remove_list: >-
+  {{ media_base_packages[media_base_family] + media_base_gui_packages.get(media_base_family, []) }}
