@@ -1,47 +1,35 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# The signing key is checked before anything is written, so a wrong key leaves APT as it was. The pin goes in
-# before the repository, so there is no moment when apt could pick the distribution's Thunderbird (on Ubuntu
-# 24.04 and newer the snap transitional package) once Mozilla's repository is known.
-- name: Add Mozilla's repository with the checked signing key
+# Debian family. The pin goes in before the repository, so there is no moment when apt could pick the
+# distribution's Thunderbird (on Ubuntu 24.04 and newer the snap transitional package) once Mozilla's repository
+# is known.
+- name: Pin Thunderbird to Mozilla's repository
+  ansible.builtin.template:
+    src: "preferences.j2"
+    dest: "{{ thunderbird_file.preferences }}"
+    owner: root
+    group: root
+    mode: "0644"
   become: true
-  block:
-    - name: Check the repository signing key
-      ansible.builtin.include_tasks: configure/key.yml
 
-    - name: Pin Thunderbird to Mozilla's repository
-      ansible.builtin.template:
-        src: "preferences.j2"
-        dest: "{{ thunderbird_preferences_file }}"
-        owner: root
-        group: root
-        mode: "0644"
-
-    - name: Setup Mozilla's Thunderbird Package Repository
-      ansible.builtin.include_role:
-        name: cookscodeinc.utils.repo_add
-      vars:
-        repo_add_id: "{{ thunderbird_repo_id }}"
-        repo_add_name: "{{ thunderbird_repo_name }}"
-        repo_add_enabled: true
-        repo_add_debian_uris: "{{ thunderbird_apt_url | regex_replace('/+$', '') }}"
-        repo_add_debian_suites: "{{ thunderbird_repo_suite }}"
-        repo_add_debian_components: "{{ thunderbird_repo_component }}"
-        repo_add_debian_signed_by: "{{ thunderbird_key_dir.path }}/key.asc"
-
-  always:
-    - name: Remove the signing key scratch directory
-      ansible.builtin.file:
-        path: "{{ thunderbird_key_dir.path }}"
-        state: absent
-      changed_when: false
-      when: thunderbird_key_dir.path is defined
+- name: Setup Mozilla's Thunderbird Package Repository
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.repo_add
+  vars:
+    repo_add_id: "{{ thunderbird_repo_id }}"
+    repo_add_name: "{{ thunderbird_repo_name }}"
+    repo_add_enabled: true
+    # Debian Overrides (Passed cleanly when running on Debian nodes)
+    repo_add_debian_uris: "{{ thunderbird_debian_uris | default(omit) }}"
+    repo_add_debian_suites: "{{ thunderbird_debian_suites | default(omit) }}"
+    repo_add_debian_components: "{{ thunderbird_debian_component | default(omit) }}"
+    repo_add_debian_signed_by: "{{ thunderbird_debian_signed_by | default(omit) }}"
 
 - name: Let unattended-upgrades take Thunderbird updates from Mozilla's repository
   ansible.builtin.template:
     src: "unattended-upgrades.j2"
-    dest: "{{ thunderbird_unattended_file }}"
+    dest: "{{ thunderbird_file.unattended }}"
     owner: root
     group: root
     mode: "0644"
@@ -50,9 +38,9 @@
 
 - name: Remove the role's unattended-upgrades file when it is turned off
   ansible.builtin.file:
-    path: "{{ thunderbird_unattended_file }}"
+    path: "{{ thunderbird_file.unattended }}"
     state: absent
   become: true
   when:
     - not thunderbird_unattended_upgrades | bool
-    - thunderbird_unattended_file in thunderbird_owned_paths
+    - thunderbird_file.unattended in thunderbird_owned_paths

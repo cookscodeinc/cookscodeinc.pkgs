@@ -1,9 +1,13 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Acceptance checks: the run fails unless the channel's command, found on the standard PATH, belongs to
-# Mozilla's package and prints that package's version. Thunderbird may write to HOME, so the check runs with a
-# scratch HOME that is removed afterwards.
+# Acceptance checks: the run fails unless the channel's command, found on the standard PATH, belongs to the
+# channel's package (on the Debian family: Mozilla's build of it) and prints that package's version. Thunderbird
+# may write to HOME, so the check runs with a scratch HOME that is removed afterwards.
+- name: Gather the installed packages
+  ansible.builtin.package_facts:
+    manager: auto
+
 - name: Create a private scratch directory for the proof
   ansible.builtin.tempfile:
     state: directory
@@ -26,7 +30,7 @@
 
     - name: Find the package that owns the command
       ansible.builtin.command:
-        argv: ["dpkg-query", "--search", "{{ thunderbird_command }}"]
+        argv: "{{ thunderbird_owner_query + [thunderbird_command] }}"
       changed_when: false
       failed_when: false
       register: thunderbird_verify_owner
@@ -42,31 +46,31 @@
       failed_when: false
       register: thunderbird_verify_run
 
-    - name: Require Mozilla's Thunderbird
+    - name: Require the channel's Thunderbird
       ansible.builtin.assert:
         that:
           - thunderbird_verify_which.stdout == thunderbird_command
-          - >-
-            thunderbird_verify_owner.stdout is match('^' ~ (thunderbird_package | regex_escape) ~ ': ')
-          - thunderbird_package in thunderbird_mozilla_installed
+          # dpkg-query --search prints "package: path"; rpm and pacman print the package name alone.
+          - (thunderbird_verify_owner.stdout | trim).split(':')[0] == thunderbird_package
+          - thunderbird_source != 'mozilla' or thunderbird_package in thunderbird_mozilla_installed
           - thunderbird_verify_run.rc == 0
           - >-
             thunderbird_verify_run.stdout is search('Thunderbird ' ~ (thunderbird_upstream_version | regex_escape))
         fail_msg: >-
           Thunderbird acceptance failed. {{ thunderbird_command | basename }} on the standard PATH:
           '{{ thunderbird_verify_which.stdout }}' (expected {{ thunderbird_command }}); owner:
-          '{{ thunderbird_verify_owner.stdout }}'; installed: {{ thunderbird_installed }};
-          --version rc={{ thunderbird_verify_run.rc }}: {{ thunderbird_verify_run.stdout | default('') }}
-          {{ thunderbird_verify_run.stderr | default('') }}
+          '{{ thunderbird_verify_owner.stdout }}' (expected {{ thunderbird_package }}); installed version:
+          '{{ thunderbird_installed_version }}'; --version rc={{ thunderbird_verify_run.rc }}:
+          {{ thunderbird_verify_run.stdout | default('') }} {{ thunderbird_verify_run.stderr | default('') }}
         success_msg: >-
-          {{ thunderbird_verify_which.stdout }} is Mozilla's {{ thunderbird_package }} and reports
-          '{{ thunderbird_verify_run.stdout | trim }}'.
+          {{ thunderbird_verify_which.stdout }} belongs to {{ thunderbird_package }} {{ thunderbird_installed_version }}
+          and reports '{{ thunderbird_verify_run.stdout | trim }}'.
       vars:
         thunderbird_installed_version: >-
-          {{ (thunderbird_installed | selectattr('name', 'equalto', thunderbird_package) | first).version }}
-        # 1:162.0~build1 -> 162.0; 1:153.9.0esr~build1 -> 153.9.0esr
+          {{ (ansible_facts.packages[thunderbird_package] | default([{}]) | first).version | default('') }}
+        # 1:162.0~build1 -> 162.0; 1:153.9.0esr~build1 -> 153.9.0esr; 140.7.1-1.el9_6 -> 140.7.1
         thunderbird_upstream_version: >-
-          {{ thunderbird_installed_version | regex_replace('^[0-9]+:', '') | regex_replace('[~+].*$', '') }}
+          {{ thunderbird_installed_version | regex_replace('^[0-9]+:', '') | regex_replace('[~+-].*$', '') }}
 
   always:
     - name: Remove the scratch directory

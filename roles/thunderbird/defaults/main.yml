@@ -16,10 +16,9 @@ thunderbird_language_packs: []
 # including a file:// path on the host; its InRelease must still be signed by the key below.
 thunderbird_apt_url: "https://packages.mozilla.org/apt"
 
-# Where the repository's signing key is downloaded from (an https:// URL or a file on the host), and the
-# fingerprint it must have. The role refuses the key, and adds no repository, when the fingerprint differs.
+# Where the repository's signing key is downloaded from (an https:// URL or a file on the host), handed to
+# cookscodeinc.utils.repo_add.
 thunderbird_apt_key_url: "https://packages.mozilla.org/apt/repo-signing-key.gpg"
-thunderbird_apt_key_fingerprint: "35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3"
 
 # Remove the Thunderbird snap (Ubuntu 24.04 and newer install it through their apt thunderbird package).
 # Off by default. snapd keeps its automatic snapshot of the snap's data; profiles under
