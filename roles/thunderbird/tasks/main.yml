@@ -1,28 +1,42 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Require a platform Mozilla publishes Thunderbird packages for
-  ansible.builtin.assert:
-    that:
-      - ansible_facts['os_family'] in thunderbird_supported_os_families
-      - ansible_facts['architecture'] in thunderbird_supported_architectures
-      - thunderbird_channel in thunderbird_channels
-    fail_msg: >-
-      Mozilla's APT repository has Thunderbird for the {{ thunderbird_supported_os_families | join(', ') }}
-      family on {{ thunderbird_supported_architectures | join(', ') }}; this host is
-      {{ ansible_facts['os_family'] }} {{ ansible_facts['architecture'] }}. thunderbird_channel is
-      '{{ thunderbird_channel }}' (choices: {{ thunderbird_channels.keys() | list | join(', ') }}).
-    quiet: true
-
+# An OS family the role does not cover has no vars file; the role then says so and ends for that host (the
+# host is skipped, not failed, and later roles in the play still run).
 - name: Load Thunderbird OS-specific variables
   ansible.builtin.include_vars: "{{ thunderbird_vars }}"
   with_first_found:
-    - "{{ ansible_facts['os_family'] | lower }}.yml"
+    - files:
+        - "{{ ansible_facts['os_family'] | lower }}.yml"
+      skip: true
   loop_control:
     loop_var: thunderbird_vars
     label: "Loading variables file: {{ thunderbird_vars }}"
 
-- name: Ensure Thunderbird is installed from Mozilla's repository
+- name: Skip this host when the role has no vars for its OS family
+  when: thunderbird_os_source is not defined
+  block:
+    - name: Say why the role is skipped
+      ansible.builtin.debug:
+        msg: >-
+          thunderbird has no vars for {{ ansible_facts['os_family'] }}; it covers Debian, RedHat and Archlinux.
+          Skipped on this host.
+
+    - name: End the role for this host
+      ansible.builtin.meta: end_role
+
+- name: Require an architecture and channel this OS family has Thunderbird for
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['architecture'] in thunderbird_architectures
+      - thunderbird_channel in thunderbird_channels
+    fail_msg: >-
+      Thunderbird on {{ ansible_facts['os_family'] }} ({{ thunderbird_source }}) is available for
+      {{ thunderbird_architectures | join(', ') }} with the channels {{ thunderbird_channels.keys() | list }};
+      this host is {{ ansible_facts['architecture'] }} and thunderbird_channel is '{{ thunderbird_channel }}'.
+    quiet: true
+
+- name: Ensure Thunderbird is installed
   ansible.builtin.include_tasks: state/install.yml
   when: thunderbird_state | default('present') == 'present'
 
@@ -30,6 +44,6 @@
   ansible.builtin.include_tasks: state/uninstall.yml
   when: thunderbird_state | default('present') == 'absent'
 
-- name: Teardown Thunderbird, Mozilla's repository and its key
+- name: Teardown Thunderbird and its package repository
   ansible.builtin.include_tasks: state/teardown.yml
   when: thunderbird_state | default('present') == 'teardown'

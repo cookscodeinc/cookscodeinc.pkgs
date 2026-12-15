@@ -3,14 +3,15 @@
 ---
 argument_specs:
   main:
-    short_description: "Installs or removes Thunderbird from Mozilla's own APT repository, without snapd."
+    short_description: "Installs or removes Thunderbird, without snapd on Ubuntu (Debian, Red Hat and Arch families)."
     description: >-
-      Checks the fingerprint of Mozilla's repository signing key, adds Mozilla's APT repository
-      (packages.mozilla.org, suite thunderbird-deb) with cookscodeinc.utils.repo_add, pins Thunderbird to it
-      above the distribution's packages (Ubuntu 24.04 and newer only have a snap transitional package),
-      installs the chosen channel and language packs, replaces a distribution build that is already installed,
-      and proves that the command is Mozilla's and runs. absent and teardown remove Mozilla's packages, the
-      repository, its key and the role's APT files, and nothing else.
+      Debian family: adds Mozilla's APT repository (packages.mozilla.org, suite thunderbird-deb) with
+      cookscodeinc.utils.repo_add, pins Thunderbird to it above the distribution's packages (Ubuntu 24.04 and newer
+      only have a snap transitional package), installs the chosen channel and language packs with
+      cookscodeinc.utils.pkg_manager and replaces a distribution build that is already installed. Red Hat family
+      (RHEL, Fedora) and Arch Linux: installs the distribution's thunderbird package with
+      cookscodeinc.utils.pkg_manager. Then proves that the command belongs to the package and runs. absent and
+      teardown remove what the role added, and nothing else.
     author: "Jared W. Cook"
     options:
       # -------------------------------------------------------------------------
@@ -55,11 +56,6 @@ argument_specs:
         description: "Where the repository's signing key is fetched from: an http(s) URL, or a file on the
           host."
 
-      thunderbird_apt_key_fingerprint:
-        type: "str"
-        default: "35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3"
-        description: "Fingerprint the signing key must have (spaces allowed). The role refuses any other key
-          and adds nothing to APT."
 
       # -------------------------------------------------------------------------
       # Options
