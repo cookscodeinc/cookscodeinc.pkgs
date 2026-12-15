@@ -6,18 +6,30 @@
     msg: "{{ server_base_state }}"
   when: server_base_debug | bool
 
-- name: Load Server base packages OS-specific variables
-  ansible.builtin.include_vars: "{{ server_base_vars_file }}"
+- name: Load Server Base Packages OS-specific variables
+  ansible.builtin.include_vars: "{{ server_base_vars }}"
   with_first_found:
     - "{{ ansible_facts['os_family'] | lower }}.yml"
   loop_control:
-    loop_var: server_base_vars_file
-    label: "{{ server_base_vars_file }}"
+    loop_var: server_base_vars
+    label: "Loading variables file: {{ server_base_vars }}"
 
-- name: Install Server base packages
-  ansible.builtin.include_tasks: install.yml
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Install Server Base Packages
+  ansible.builtin.include_tasks: state/install.yml
   when: server_base_state | default('present') == 'present'
 
-- name: Uninstall Server base packages
-  ansible.builtin.include_tasks: uninstall.yml
-  when: server_base_state | default('present') in ['absent', 'teardown']
+- name: Uninstall Server Base Packages
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when:
+    - server_base_state | default('present') == 'absent'
+    - ansible_facts.packages is defined
+
+- name: Teardown Server Base Packages
+  ansible.builtin.include_tasks: state/teardown.yml
+  when:
+    - server_base_state | default('present') == 'teardown'
+    - ansible_facts.packages is defined

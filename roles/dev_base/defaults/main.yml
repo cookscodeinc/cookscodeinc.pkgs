@@ -1,16 +1,12 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Lifecycle: present installs the packages for this host's OS family (vars/<os_family>.yml); absent removes
-# both lists; teardown also purges their system-wide configuration. Files in home directories are never touched.
+# Lifecycle execution state for package installation or removal ('present', 'absent' or 'teardown')
 dev_base_state: present
-# Install the graphical programs (the OS's dev_base_os_gui_pkg_names) too, as on desktops and workstations.
-# false installs the command-line list only, as on servers. Turning it off later does not remove programs already
-# installed; absent and teardown remove both lists.
+
+# Install the graphical programs too (desktops and workstations); false installs the command-line packages only
+# (servers). The package names for each OS family are in vars/<os_family>.yml.
 dev_base_gui: true
-# Packages to add to the defaults for this site (distribution names; installed with the command-line list).
-dev_base_extra_pkg_names: []
-# Default packages (vars/<os_family>.yml) to leave out on this site; they are neither installed nor removed.
-dev_base_exclude_pkg_names: []
-# Control Ansible role debugging verbosity level.
+
+# Control Ansible role debugging verbosity level
 dev_base_debug: false

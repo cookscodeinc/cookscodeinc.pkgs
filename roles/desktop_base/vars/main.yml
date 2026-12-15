@@ -1,11 +1,13 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Package Settings (the OS defaults from vars/<os_family>.yml, then this site's additions and exclusions)
-desktop_base_pkg_names: "{{ (desktop_base_os_pkg_names | default([])) + desktop_base_extra_pkg_names }}"
-desktop_base_gui_pkg_names: "{{ desktop_base_os_gui_pkg_names | default([]) }}"
-desktop_base_install_pkg_names: >-
-  {{ (desktop_base_pkg_names + (desktop_base_gui_pkg_names if desktop_base_gui | bool else []))
-     | difference(desktop_base_exclude_pkg_names) }}
-desktop_base_remove_pkg_names: >-
-  {{ (desktop_base_pkg_names + desktop_base_gui_pkg_names) | difference(desktop_base_exclude_pkg_names) }}
+# The primary list evaluated by the package tasks: the command-line packages, and the graphical programs when
+# desktop_base_gui is true. _desktop_base_pkg_names_override replaces the whole list.
+desktop_base_pkg_names: >-
+  {{
+    _desktop_base_pkg_names_override |
+      default(
+        (desktop_base_os_cli_pkg_names | default([]))
+          + (desktop_base_os_gui_pkg_names | default([]) if desktop_base_gui | bool else [])
+      )
+  }}

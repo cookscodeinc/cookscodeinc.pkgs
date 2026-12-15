@@ -6,18 +6,30 @@
     msg: "{{ cad_base_state }}"
   when: cad_base_debug | bool
 
-- name: Load CAD base packages OS-specific variables
-  ansible.builtin.include_vars: "{{ cad_base_vars_file }}"
+- name: Load CAD Base Packages OS-specific variables
+  ansible.builtin.include_vars: "{{ cad_base_vars }}"
   with_first_found:
     - "{{ ansible_facts['os_family'] | lower }}.yml"
   loop_control:
-    loop_var: cad_base_vars_file
-    label: "{{ cad_base_vars_file }}"
+    loop_var: cad_base_vars
+    label: "Loading variables file: {{ cad_base_vars }}"
 
-- name: Install CAD base packages
-  ansible.builtin.include_tasks: install.yml
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Install CAD Base Packages
+  ansible.builtin.include_tasks: state/install.yml
   when: cad_base_state | default('present') == 'present'
 
-- name: Uninstall CAD base packages
-  ansible.builtin.include_tasks: uninstall.yml
-  when: cad_base_state | default('present') in ['absent', 'teardown']
+- name: Uninstall CAD Base Packages
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when:
+    - cad_base_state | default('present') == 'absent'
+    - ansible_facts.packages is defined
+
+- name: Teardown CAD Base Packages
+  ansible.builtin.include_tasks: state/teardown.yml
+  when:
+    - cad_base_state | default('present') == 'teardown'
+    - ansible_facts.packages is defined

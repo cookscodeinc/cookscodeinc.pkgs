@@ -3,7 +3,7 @@
 ---
 minor_changes:
   - >-
-    common_base, desktop_base, dev_base, media_base, server_base, business_base, cad_base - The default package
-    names move to vars/<os_family>.yml (<role>_os_pkg_names, <role>_os_gui_pkg_names) and are combined in
-    vars/main.yml like the collection's other roles, with fuller lists for Debian/Ubuntu, Red Hat (Fedora) and
-    Arch. Sites change them with <role>_extra_pkg_names and <role>_exclude_pkg_names.
+    common_base, desktop_base, dev_base, media_base, server_base, business_base, cad_base - Follow the
+    collection's pattern (openldap, kerberos): native names in vars/<os_family>.yml (<role>_os_cli_pkg_names,
+    <role>_os_gui_pkg_names), <role>_pkg_names built in vars/main.yml with _<role>_pkg_names_override, and
+    tasks/state/install.yml, uninstall.yml, teardown.yml. Fuller lists for Debian/Ubuntu, Red Hat (Fedora) and Arch.

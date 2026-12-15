@@ -3,7 +3,7 @@
 ---
 argument_specs:
   main:
-    short_description: "CAD base packages: plain distribution packages for this host's OS family."
+    short_description: "CAD Base Packages: plain distribution packages for this host's OS family."
     options:
       cad_base_state:
         type: "str"
@@ -12,22 +12,12 @@ argument_specs:
           - "present"
           - "absent"
           - "teardown"
-        description: "`present` installs the packages for this host's OS family; `absent` removes both lists;
-          `teardown` also purges their system-wide configuration."
+        description: "`present` installs; `absent` uninstalls the packages; `teardown` also purges their
+          system-wide configuration."
       cad_base_gui:
         type: "bool"
         default: true
-        description: "Install the graphical programs too; false installs the command-line list only (servers)."
-      cad_base_extra_pkg_names:
-        type: "list"
-        elements: "str"
-        default: []
-        description: "Packages to add to the defaults for this site (distribution names)."
-      cad_base_exclude_pkg_names:
-        type: "list"
-        elements: "str"
-        default: []
-        description: "Default packages to leave out on this site; they are neither installed nor removed."
+        description: "Install the graphical programs too; false installs the command-line packages only (servers)."
       cad_base_debug:
         type: "bool"
         default: false
