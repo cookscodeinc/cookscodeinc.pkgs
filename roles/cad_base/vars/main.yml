@@ -1,9 +1,11 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-cad_base_family: "{{ ansible_facts['os_family'] | lower }}"
-cad_base_install_list: >-
-  {{ cad_base_packages[cad_base_family]
-     + (cad_base_gui_packages.get(cad_base_family, []) if cad_base_gui | bool else []) }}
-cad_base_remove_list: >-
-  {{ cad_base_packages[cad_base_family] + cad_base_gui_packages.get(cad_base_family, []) }}
+# Package Settings (the OS defaults from vars/<os_family>.yml, then this site's additions and exclusions)
+cad_base_pkg_names: "{{ (cad_base_os_pkg_names | default([])) + cad_base_extra_pkg_names }}"
+cad_base_gui_pkg_names: "{{ cad_base_os_gui_pkg_names | default([]) }}"
+cad_base_install_pkg_names: >-
+  {{ (cad_base_pkg_names + (cad_base_gui_pkg_names if cad_base_gui | bool else []))
+     | difference(cad_base_exclude_pkg_names) }}
+cad_base_remove_pkg_names: >-
+  {{ (cad_base_pkg_names + cad_base_gui_pkg_names) | difference(cad_base_exclude_pkg_names) }}

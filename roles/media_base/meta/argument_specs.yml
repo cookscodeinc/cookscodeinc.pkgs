@@ -3,7 +3,7 @@
 ---
 argument_specs:
   main:
-    short_description: "Media base packages: audio and video tools."
+    short_description: "Media base packages: plain distribution packages for this host's OS family."
     options:
       media_base_state:
         type: "str"
@@ -12,21 +12,23 @@ argument_specs:
           - "present"
           - "absent"
           - "teardown"
-        description: "`present` installs the lists for this host's OS family; `absent` removes every package on both
-          lists; `teardown` also purges their system-wide configuration."
-      media_base_packages:
-        type: "dict"
-        description: "Distribution packages, one list per OS family (lower-case `ansible_facts['os_family']`, for
-          example `debian`, `redhat`, `archlinux`). A family missing here stops the role; an empty list installs
-          nothing."
-      media_base_gui_packages:
-        type: "dict"
-        description: "Graphical programs, one list per OS family, installed only when `media_base_gui` is true."
+        description: "`present` installs the packages for this host's OS family; `absent` removes both lists;
+          `teardown` also purges their system-wide configuration."
       media_base_gui:
         type: "bool"
         default: true
         description: "Install the graphical programs too; false installs the command-line list only (servers)."
+      media_base_extra_pkg_names:
+        type: "list"
+        elements: "str"
+        default: []
+        description: "Packages to add to the defaults for this site (distribution names)."
+      media_base_exclude_pkg_names:
+        type: "list"
+        elements: "str"
+        default: []
+        description: "Default packages to leave out on this site; they are neither installed nor removed."
       media_base_debug:
         type: "bool"
         default: false
-        description: "Display the requested state and the list for this host."
+        description: "Display the requested role state without exposing configuration secrets."

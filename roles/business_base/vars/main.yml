@@ -1,9 +1,11 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-business_base_family: "{{ ansible_facts['os_family'] | lower }}"
-business_base_install_list: >-
-  {{ business_base_packages[business_base_family]
-     + (business_base_gui_packages.get(business_base_family, []) if business_base_gui | bool else []) }}
-business_base_remove_list: >-
-  {{ business_base_packages[business_base_family] + business_base_gui_packages.get(business_base_family, []) }}
+# Package Settings (the OS defaults from vars/<os_family>.yml, then this site's additions and exclusions)
+business_base_pkg_names: "{{ (business_base_os_pkg_names | default([])) + business_base_extra_pkg_names }}"
+business_base_gui_pkg_names: "{{ business_base_os_gui_pkg_names | default([]) }}"
+business_base_install_pkg_names: >-
+  {{ (business_base_pkg_names + (business_base_gui_pkg_names if business_base_gui | bool else []))
+     | difference(business_base_exclude_pkg_names) }}
+business_base_remove_pkg_names: >-
+  {{ (business_base_pkg_names + business_base_gui_pkg_names) | difference(business_base_exclude_pkg_names) }}

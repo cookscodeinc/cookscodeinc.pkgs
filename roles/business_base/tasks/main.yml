@@ -1,37 +1,23 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Display the business_base request
+- name: Display business_base role state
   ansible.builtin.debug:
-    msg: "{{ business_base_state }} (gui: {{ business_base_gui }}): {{ business_base_install_list }}"
+    msg: "{{ business_base_state }}"
   when: business_base_debug | bool
 
-- name: Require a package list for this OS family
-  ansible.builtin.assert:
-    that:
-      - business_base_family in business_base_packages
-    fail_msg: >-
-      business_base_packages has no list for {{ business_base_family }}: add one (an empty list installs nothing).
-    quiet: true
+- name: Load Business base packages OS-specific variables
+  ansible.builtin.include_vars: "{{ business_base_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: business_base_vars_file
+    label: "{{ business_base_vars_file }}"
 
-- name: Install the business_base packages
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.pkg_manager
-  vars:
-    pkg_manager_pkgs: "{{ business_base_install_list }}"
-    pkg_manager_state: "present"
-  when:
-    - business_base_state | default('present') == 'present'
-    - business_base_install_list | length > 0
+- name: Install Business base packages
+  ansible.builtin.include_tasks: install.yml
+  when: business_base_state | default('present') == 'present'
 
-- name: Remove the business_base packages
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.pkg_manager
-  vars:
-    pkg_manager_pkgs: "{{ business_base_remove_list }}"
-    pkg_manager_state: "absent"
-    pkg_manager_remove_level: "{{ 'purge' if business_base_state == 'teardown' else 'standard' }}"
-    pkg_manager_update_cache: false
-  when:
-    - business_base_state | default('present') in ['absent', 'teardown']
-    - business_base_remove_list | length > 0
+- name: Uninstall Business base packages
+  ansible.builtin.include_tasks: uninstall.yml
+  when: business_base_state | default('present') in ['absent', 'teardown']

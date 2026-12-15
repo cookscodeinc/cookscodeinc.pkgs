@@ -1,84 +1,16 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Lifecycle: present installs the lists for this host's OS family; absent removes every package on both lists;
-# teardown also purges their system-wide configuration. Files in home directories are never touched.
+# Lifecycle: present installs the packages for this host's OS family (vars/<os_family>.yml); absent removes
+# both lists; teardown also purges their system-wide configuration. Files in home directories are never touched.
 dev_base_state: present
-# Command-line packages, one list per OS family (ansible_facts['os_family'], lower case). Always installed. A family
-# missing here stops the role with a message; an empty list installs nothing. Packages that need more than the
-# distribution package (a vendor repository, an AppImage) get a role of their own. Red Hat family names are
-# Fedora's; on Enterprise Linux some of them come from EPEL.
-dev_base_packages:
-  debian:
-    - build-essential
-    - g++
-    - make
-    - pkg-config
-    - autoconf
-    - automake
-    - libtool
-    - ninja-build
-    - clang
-    - lldb
-    - gdb
-    - valgrind
-    - strace
-    - ltrace
-    - shellcheck
-    - python3-venv
-    - python3-pip
-    - python3-dev
-    - sqlite3
-    - direnv
-    - yamllint
-  redhat:
-    - gcc
-    - gcc-c++
-    - make
-    - pkgconf-pkg-config
-    - autoconf
-    - automake
-    - libtool
-    - ninja-build
-    - clang
-    - lldb
-    - gdb
-    - valgrind
-    - strace
-    - ltrace
-    - ShellCheck
-    - python3-pip
-    - python3-devel
-    - sqlite
-    - direnv
-    - yamllint
-  archlinux:
-    - base-devel
-    - pkgconf
-    - autoconf
-    - automake
-    - libtool
-    - ninja
-    - clang
-    - lldb
-    - gdb
-    - valgrind
-    - strace
-    - ltrace
-    - shellcheck
-    - python-pip
-    - sqlite
-    - direnv
-    - yamllint
-# Graphical programs, one list per OS family, installed only when dev_base_gui is true. A family missing here
-# installs no graphical program.
-dev_base_gui_packages:
-  debian: [meld]
-  redhat: [meld]
-  archlinux: [meld]
-# Install the graphical programs too (desktops and workstations). false installs the command-line list only
-# (servers). Turning it off later does not remove graphical programs already installed; absent and teardown remove
-# both lists.
+# Install the graphical programs (the OS's dev_base_os_gui_pkg_names) too, as on desktops and workstations.
+# false installs the command-line list only, as on servers. Turning it off later does not remove programs already
+# installed; absent and teardown remove both lists.
 dev_base_gui: true
-# Show the requested state and the lists for this host.
+# Packages to add to the defaults for this site (distribution names; installed with the command-line list).
+dev_base_extra_pkg_names: []
+# Default packages (vars/<os_family>.yml) to leave out on this site; they are neither installed nor removed.
+dev_base_exclude_pkg_names: []
+# Control Ansible role debugging verbosity level.
 dev_base_debug: false

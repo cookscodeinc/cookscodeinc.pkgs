@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+dev_base_os_pkg_names:
+  - gcc
+  - gcc-c++
+  - make
+  - pkgconf-pkg-config
+  - autoconf
+  - automake
+  - libtool
+  - ninja-build
+  - clang
+  - lldb
+  - gdb
+  - valgrind
+  - strace
+  - ltrace
+  - ShellCheck
+  - python3-pip
+  - python3-devel
+  - sqlite
+  - direnv
+  - yamllint
+dev_base_os_gui_pkg_names:
+  - meld

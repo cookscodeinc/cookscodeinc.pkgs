@@ -1,37 +1,23 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Display the dev_base request
+- name: Display dev_base role state
   ansible.builtin.debug:
-    msg: "{{ dev_base_state }} (gui: {{ dev_base_gui }}): {{ dev_base_install_list }}"
+    msg: "{{ dev_base_state }}"
   when: dev_base_debug | bool
 
-- name: Require a package list for this OS family
-  ansible.builtin.assert:
-    that:
-      - dev_base_family in dev_base_packages
-    fail_msg: >-
-      dev_base_packages has no list for {{ dev_base_family }}: add one (an empty list installs nothing).
-    quiet: true
+- name: Load Developer base packages OS-specific variables
+  ansible.builtin.include_vars: "{{ dev_base_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: dev_base_vars_file
+    label: "{{ dev_base_vars_file }}"
 
-- name: Install the dev_base packages
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.pkg_manager
-  vars:
-    pkg_manager_pkgs: "{{ dev_base_install_list }}"
-    pkg_manager_state: "present"
-  when:
-    - dev_base_state | default('present') == 'present'
-    - dev_base_install_list | length > 0
+- name: Install Developer base packages
+  ansible.builtin.include_tasks: install.yml
+  when: dev_base_state | default('present') == 'present'
 
-- name: Remove the dev_base packages
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.pkg_manager
-  vars:
-    pkg_manager_pkgs: "{{ dev_base_remove_list }}"
-    pkg_manager_state: "absent"
-    pkg_manager_remove_level: "{{ 'purge' if dev_base_state == 'teardown' else 'standard' }}"
-    pkg_manager_update_cache: false
-  when:
-    - dev_base_state | default('present') in ['absent', 'teardown']
-    - dev_base_remove_list | length > 0
+- name: Uninstall Developer base packages
+  ansible.builtin.include_tasks: uninstall.yml
+  when: dev_base_state | default('present') in ['absent', 'teardown']

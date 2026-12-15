@@ -1,37 +1,23 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Display the common_base request
+- name: Display common_base role state
   ansible.builtin.debug:
-    msg: "{{ common_base_state }} (gui: {{ common_base_gui }}): {{ common_base_install_list }}"
+    msg: "{{ common_base_state }}"
   when: common_base_debug | bool
 
-- name: Require a package list for this OS family
-  ansible.builtin.assert:
-    that:
-      - common_base_family in common_base_packages
-    fail_msg: >-
-      common_base_packages has no list for {{ common_base_family }}: add one (an empty list installs nothing).
-    quiet: true
+- name: Load Common base packages OS-specific variables
+  ansible.builtin.include_vars: "{{ common_base_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: common_base_vars_file
+    label: "{{ common_base_vars_file }}"
 
-- name: Install the common_base packages
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.pkg_manager
-  vars:
-    pkg_manager_pkgs: "{{ common_base_install_list }}"
-    pkg_manager_state: "present"
-  when:
-    - common_base_state | default('present') == 'present'
-    - common_base_install_list | length > 0
+- name: Install Common base packages
+  ansible.builtin.include_tasks: install.yml
+  when: common_base_state | default('present') == 'present'
 
-- name: Remove the common_base packages
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.pkg_manager
-  vars:
-    pkg_manager_pkgs: "{{ common_base_remove_list }}"
-    pkg_manager_state: "absent"
-    pkg_manager_remove_level: "{{ 'purge' if common_base_state == 'teardown' else 'standard' }}"
-    pkg_manager_update_cache: false
-  when:
-    - common_base_state | default('present') in ['absent', 'teardown']
-    - common_base_remove_list | length > 0
+- name: Uninstall Common base packages
+  ansible.builtin.include_tasks: uninstall.yml
+  when: common_base_state | default('present') in ['absent', 'teardown']

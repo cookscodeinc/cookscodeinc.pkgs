@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+common_base_os_pkg_names:
+  - curl
+  - wget
+  - rsync
+  - tmux
+  - jq
+  - tree
+  - unzip
+  - zip
+  - ncdu
+  - lsof
+  - bind-utils
+  - man-db
+  - vim
+  - less
+  - bash-completion
+  - ca-certificates
+  - gnupg2
+  - file
+  - pv
+  - xz
+  - p7zip
+  - ripgrep
+  - fzf
+  - traceroute
+  - mtr
+  - whois
+  - tcpdump
+  - btop
+common_base_os_gui_pkg_names: []

@@ -8,37 +8,36 @@ vendor repository, an AppImage, a source build) get a role of their own; this ro
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `cad_base_state` | str | `present` installs the list for this host's OS family; `absent` removes the listed packages; `teardown` also purges their system-wide configuration. Choices: `present`, `absent`, `teardown`. | `"present"` |
-| `cad_base_packages` | dict | Distribution packages, one list per OS family (lower-case `ansible_facts['os_family']`). A family missing here stops the role; an empty list installs nothing. | See below |
-| `cad_base_gui_packages` | dict | Graphical programs, one list per OS family, installed only when `cad_base_gui` is true. | See below |
+| `cad_base_state` | str | `present` installs the packages for this host's OS family; `absent` removes both lists; `teardown` also purges their system-wide configuration. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `cad_base_gui` | bool | Install the graphical programs too; `false` installs the command-line list only (servers). Turning it off later does not remove programs already installed. | `true` |
-| `cad_base_debug` | bool | Display the requested state and the list for this host. | `false` |
+| `cad_base_extra_pkg_names` | list | Packages to add to the defaults for this site (distribution names). | `[]` |
+| `cad_base_exclude_pkg_names` | list | Default packages to leave out on this site; they are neither installed nor removed. | `[]` |
+| `cad_base_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
 
-Default lists (Red Hat family names are Fedora's; on Enterprise Linux some come from EPEL):
+The default packages for each OS family are in `vars/<os_family>.yml` (`cad_base_os_pkg_names` for the command line,
+`cad_base_os_gui_pkg_names` for graphical programs), loaded for the host's family like the collection's other roles;
+`vars/main.yml` combines them with `cad_base_extra_pkg_names` and `cad_base_exclude_pkg_names`. Red Hat family names
+are Fedora's; on Enterprise Linux some come from EPEL.
 
-| OS family | `cad_base_packages` (command line) | `cad_base_gui_packages` (graphical) |
+| Vars file | `cad_base_os_pkg_names` (command line) | `cad_base_os_gui_pkg_names` (graphical) |
 | :--- | :--- | :--- |
-| `debian` | (none) | `openscad`, `librecad`, `prusa-slicer`, `blender` |
-| `redhat` | (none) | `openscad`, `librecad`, `prusa-slicer`, `blender` |
-| `archlinux` | (none) | `openscad`, `librecad`, `prusa-slicer`, `blender` |
+| `vars/debian.yml` | (none) | `openscad`, `librecad`, `prusa-slicer`, `blender` |
+| `vars/redhat.yml` | (none) | `openscad`, `librecad`, `prusa-slicer`, `blender` |
+| `vars/archlinux.yml` | (none) | `openscad`, `librecad`, `prusa-slicer`, `blender` |
 
-Removal (`absent`, `teardown`) removes only the packages on both lists for the host, never packages that other software
-installed as dependencies, and never files in home directories. Packages that were installed before the role ran are
-removed too if they are on the list, so change the list rather than the state to keep one.
+Removal (`absent`, `teardown`) removes the packages on both lists, never packages that other software installed as
+dependencies, and never files in home directories.
 
 ## Example
 
 ```yaml
 - name: CAD base packages
-  hosts: workstations
+  hosts: servers
   become: true
   roles:
     - role: cookscodeinc.pkgs.cad_base
       vars:
-        cad_base_packages:
-          debian: [openscad, librecad]
-          redhat: [openscad, librecad]
-          archlinux: [openscad, librecad]
+        cad_base_gui: false
 ```
 
 ## Author Information

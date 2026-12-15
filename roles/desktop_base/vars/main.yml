@@ -1,9 +1,11 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-desktop_base_family: "{{ ansible_facts['os_family'] | lower }}"
-desktop_base_install_list: >-
-  {{ desktop_base_packages[desktop_base_family]
-     + (desktop_base_gui_packages.get(desktop_base_family, []) if desktop_base_gui | bool else []) }}
-desktop_base_remove_list: >-
-  {{ desktop_base_packages[desktop_base_family] + desktop_base_gui_packages.get(desktop_base_family, []) }}
+# Package Settings (the OS defaults from vars/<os_family>.yml, then this site's additions and exclusions)
+desktop_base_pkg_names: "{{ (desktop_base_os_pkg_names | default([])) + desktop_base_extra_pkg_names }}"
+desktop_base_gui_pkg_names: "{{ desktop_base_os_gui_pkg_names | default([]) }}"
+desktop_base_install_pkg_names: >-
+  {{ (desktop_base_pkg_names + (desktop_base_gui_pkg_names if desktop_base_gui | bool else []))
+     | difference(desktop_base_exclude_pkg_names) }}
+desktop_base_remove_pkg_names: >-
+  {{ (desktop_base_pkg_names + desktop_base_gui_pkg_names) | difference(desktop_base_exclude_pkg_names) }}

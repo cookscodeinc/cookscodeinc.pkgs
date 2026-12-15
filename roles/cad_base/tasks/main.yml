@@ -1,37 +1,23 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Display the cad_base request
+- name: Display cad_base role state
   ansible.builtin.debug:
-    msg: "{{ cad_base_state }} (gui: {{ cad_base_gui }}): {{ cad_base_install_list }}"
+    msg: "{{ cad_base_state }}"
   when: cad_base_debug | bool
 
-- name: Require a package list for this OS family
-  ansible.builtin.assert:
-    that:
-      - cad_base_family in cad_base_packages
-    fail_msg: >-
-      cad_base_packages has no list for {{ cad_base_family }}: add one (an empty list installs nothing).
-    quiet: true
+- name: Load CAD base packages OS-specific variables
+  ansible.builtin.include_vars: "{{ cad_base_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: cad_base_vars_file
+    label: "{{ cad_base_vars_file }}"
 
-- name: Install the cad_base packages
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.pkg_manager
-  vars:
-    pkg_manager_pkgs: "{{ cad_base_install_list }}"
-    pkg_manager_state: "present"
-  when:
-    - cad_base_state | default('present') == 'present'
-    - cad_base_install_list | length > 0
+- name: Install CAD base packages
+  ansible.builtin.include_tasks: install.yml
+  when: cad_base_state | default('present') == 'present'
 
-- name: Remove the cad_base packages
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.pkg_manager
-  vars:
-    pkg_manager_pkgs: "{{ cad_base_remove_list }}"
-    pkg_manager_state: "absent"
-    pkg_manager_remove_level: "{{ 'purge' if cad_base_state == 'teardown' else 'standard' }}"
-    pkg_manager_update_cache: false
-  when:
-    - cad_base_state | default('present') in ['absent', 'teardown']
-    - cad_base_remove_list | length > 0
+- name: Uninstall CAD base packages
+  ansible.builtin.include_tasks: uninstall.yml
+  when: cad_base_state | default('present') in ['absent', 'teardown']

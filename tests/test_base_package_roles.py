@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The base package roles: one list of plain distribution packages per OS family, through pkg_manager."""
+"""The base package roles: OS names in vars/<os_family>.yml like the collection's other roles, a GUI switch."""
 
 import re
 from pathlib import Path
@@ -26,20 +26,38 @@ def load(path: Path) -> object:
 
 
 @pytest.mark.parametrize("role", BASE_ROLES)
-def test_defaults_hold_two_lists_per_family_and_a_gui_switch(role: str) -> None:
-    defaults = load(ROOT / "roles" / role / "defaults/main.yml")
-    assert defaults[f"{role}_state"] == "present"
-    assert defaults[f"{role}_debug"] is False
-    assert defaults[f"{role}_gui"] is True
-    cli, gui = defaults[f"{role}_packages"], defaults[f"{role}_gui_packages"]
-    assert set(cli) == set(FAMILIES) == set(gui)
+def test_names_live_in_the_os_family_vars_files(role: str) -> None:
+    base = ROOT / "roles" / role
+    defaults = load(base / "defaults/main.yml")
+    assert set(defaults) == {
+        f"{role}_state",
+        f"{role}_gui",
+        f"{role}_extra_pkg_names",
+        f"{role}_exclude_pkg_names",
+        f"{role}_debug",
+    }
+    assert (
+        defaults[f"{role}_extra_pkg_names"]
+        == []
+        == defaults[f"{role}_exclude_pkg_names"]
+    )
+    combined = (base / "vars/main.yml").read_text(encoding="utf-8")
+    assert (
+        f"{role}_os_pkg_names | default([])" in combined
+        and f"{role}_os_gui_pkg_names | default([])" in combined
+    )
     for family in FAMILIES:
-        names = cli[family] + gui[family]
-        assert names and all(isinstance(name, str) and name for name in names), (
+        names = load(base / "vars" / f"{family}.yml")
+        assert set(names) == {f"{role}_os_pkg_names", f"{role}_os_gui_pkg_names"}, (
             role,
             family,
         )
-        assert len(names) == len(set(names)), (role, family)  # no package on both lists
+        both = names[f"{role}_os_pkg_names"] + names[f"{role}_os_gui_pkg_names"]
+        assert both and all(isinstance(name, str) and name for name in both), (
+            role,
+            family,
+        )
+        assert len(both) == len(set(both)), (role, family)
 
 
 @pytest.mark.parametrize("role", BASE_ROLES)
@@ -47,23 +65,15 @@ def test_state_dispatch_and_no_state_passed_to_a_module(role: str) -> None:
     spec = load(ROOT / "roles" / role / "meta/argument_specs.yml")
     options = spec["argument_specs"]["main"]["options"]
     assert options[f"{role}_state"]["choices"] == ["present", "absent", "teardown"]
-    assert options[f"{role}_packages"]["type"] == "dict"
-    assert options[f"{role}_gui_packages"]["type"] == "dict"
-    assert (
-        options[f"{role}_gui"]["type"] == "bool"
-        and options[f"{role}_gui"]["default"] is True
-    )
+    assert options[f"{role}_gui"]["default"] is True
     main = (ROOT / "roles" / role / "tasks/main.yml").read_text(encoding="utf-8")
-    assert f"{role}_state | default('present') in ['absent', 'teardown']" in main
+    assert "ansible_facts['os_family'] | lower }}.yml" in main
     assert f"{role}_state | default('present') == 'present'" in main
-    assert not re.search(rf"state: \"\{{\{{ {role}_state", main)
-    tasks = load(ROOT / "roles" / role / "tasks/main.yml")
-    roles = [
-        t["ansible.builtin.include_role"]["name"]
-        for t in tasks
-        if "ansible.builtin.include_role" in t
-    ]
-    assert roles == ["cookscodeinc.utils.pkg_manager", "cookscodeinc.utils.pkg_manager"]
+    assert f"{role}_state | default('present') in ['absent', 'teardown']" in main
+    for name in ("install.yml", "uninstall.yml"):
+        text = (ROOT / "roles" / role / "tasks" / name).read_text(encoding="utf-8")
+        assert "cookscodeinc.utils.pkg_manager" in text
+        assert not re.search(rf"state: \"\{{\{{ {role}_state", text)
 
 
 def test_no_base_list_installs_a_package_another_role_owns() -> None:
@@ -75,10 +85,10 @@ def test_no_base_list_installs_a_package_another_role_owns() -> None:
     }
     owned |= {path.name for path in (ROOT / "roles").iterdir() if path.is_dir()}
     for role in BASE_ROLES:
-        defaults = load(ROOT / "roles" / role / "defaults/main.yml")
-        lists = [
-            *defaults[f"{role}_packages"].values(),
-            *defaults[f"{role}_gui_packages"].values(),
-        ]
-        clash = sorted({name for names in lists for name in names} & owned)
-        assert not clash, (role, clash)
+        for family in FAMILIES:
+            names = load(ROOT / "roles" / role / "vars" / f"{family}.yml")
+            clash = sorted(
+                set(names[f"{role}_os_pkg_names"] + names[f"{role}_os_gui_pkg_names"])
+                & owned
+            )
+            assert not clash, (role, family, clash)
