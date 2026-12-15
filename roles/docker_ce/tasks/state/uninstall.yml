@@ -5,6 +5,14 @@
   ansible.builtin.service_facts:
   become: true
 
+- name: "Remove the daily Docker cleanup timer"
+  ansible.builtin.include_tasks: configure/04_cleanup.yml
+  vars:
+    __docker_ce_cleanup_state: "absent"
+    __docker_ce_cleanup_units:
+      - "cookscodeinc-docker-cleanup.service"
+      - "cookscodeinc-docker-cleanup.timer"
+
 - name: Ensure Docker Community Edition service is stopped and disabled
   ansible.builtin.systemd:
     name: "{{ docker_ce_service | default('docker') }}"

@@ -71,3 +71,18 @@ docker_ce_experimental: false
 
 # Dictionary passthrough for extra/unstructured daemon.json parameters
 docker_ce_config_custom: {}
+
+# -------------------------------------------------------------------------
+# Daily cleanup (timer cookscodeinc-docker-cleanup)
+# -------------------------------------------------------------------------
+# Removes dangling images and build cache older than docker_ce_cleanup_build_cache_age every
+# docker_ce_cleanup_interval. Stopped containers are removed only when docker_ce_cleanup_containers is true (hosts may
+# keep one-off containers someone still wants). Running containers, tagged images and volumes are never touched.
+# Applied on every run while docker_ce_state is present, also on hosts where Docker is already installed.
+docker_ce_cleanup: true
+docker_ce_cleanup_interval: "1d"
+docker_ce_cleanup_build_cache_age: "72h"
+docker_ce_cleanup_containers: false
+docker_ce_cleanup_container_age: "24h"
+docker_ce_cleanup_docker_cli: "/usr/bin/docker"
+docker_ce_cleanup_unit_dir: "/etc/systemd/system"
