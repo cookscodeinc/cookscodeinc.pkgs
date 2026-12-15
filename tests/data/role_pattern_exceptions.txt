@@ -1,0 +1,245 @@
+# Roles written before tests/test_role_pattern.py (2026-12-14) that do not follow the role pattern yet.
+# This list only shrinks: bring a role to the pattern (copy openldap or kerberos) and delete its lines.
+# Never add a line.
+ansible: no tasks/state/install.yml
+ansible: no tasks/state/teardown.yml
+ansible: no tasks/state/uninstall.yml
+ansible: vars/debian.yml name without ansible_os_
+ansible: vars/redhat.yml name without ansible_os_
+anydesk: vars/debian.yml name without anydesk_os_
+autofs: no tasks/state/install.yml
+autofs: no tasks/state/teardown.yml
+autofs: no tasks/state/uninstall.yml
+bash: no tasks/state/install.yml
+bash: no tasks/state/teardown.yml
+bash: no tasks/state/uninstall.yml
+bind9: no tasks/state/install.yml
+bind9: no tasks/state/teardown.yml
+bind9: no tasks/state/uninstall.yml
+bind9: vars/debian.yml name without bind9_os_
+bind9: vars/redhat.yml name without bind9_os_
+claude_desktop: vars/debian.yml name without claude_desktop_os_
+cloudflare_ddns: no tasks/state/install.yml
+cloudflare_ddns: no tasks/state/teardown.yml
+cloudflare_ddns: no tasks/state/uninstall.yml
+cloudflared: vars/debian.yml name without cloudflared_os_
+cockpit: cockpit_os_group unused in vars/main.yml
+cockpit: cockpit_os_user unused in vars/main.yml
+cockpit: no tasks/state/teardown.yml
+code: code_os_directory unused in vars/main.yml
+code: vars/debian.yml name without code_os_
+code: vars/redhat.yml name without code_os_
+ctop: no tasks/state/teardown.yml
+cups: no tasks/state/install.yml
+cups: no tasks/state/teardown.yml
+cups: no tasks/state/uninstall.yml
+cups: vars/debian.yml name without cups_os_
+cups: vars/redhat.yml name without cups_os_
+dhcpd: no tasks/state/install.yml
+dhcpd: no tasks/state/teardown.yml
+dhcpd: no tasks/state/uninstall.yml
+dhcpd: vars/debian.yml name without dhcpd_os_
+dhcpd: vars/redhat.yml name without dhcpd_os_
+docker_ce: docker_ce_os_compose_pkg_names unused in vars/main.yml
+docker_ce: vars/archlinux.yml name without docker_ce_os_
+docker_ce: vars/debian.yml name without docker_ce_os_
+docker_ce: vars/redhat.yml name without docker_ce_os_
+dovecot: tasks/main.yml does not load vars/<os_family>.yml
+dovecot: vars/debian.yml name without dovecot_os_
+fail2ban: vars/debian.yml name without fail2ban_os_
+flatpak: vars/ubuntu.yml name without flatpak_os_
+google_chrome: no tasks/state/teardown.yml
+google_chrome: vars/debian.yml name without google_chrome_os_
+google_chrome: vars/redhat.yml name without google_chrome_os_
+grafana: no tasks/state/install.yml
+grafana: no tasks/state/teardown.yml
+grafana: no tasks/state/uninstall.yml
+grafana: vars/debian.yml name without grafana_os_
+handbrake: no tasks/state/install.yml
+handbrake: no tasks/state/teardown.yml
+handbrake: no tasks/state/uninstall.yml
+handbrake: vars/debian.yml name without handbrake_os_
+handbrake: vars/redhat.yml name without handbrake_os_
+helm: vars/debian.yml name without helm_os_
+helm: vars/ubuntu.yml name without helm_os_
+i3: no tasks/state/install.yml
+i3: no tasks/state/teardown.yml
+i3: no tasks/state/uninstall.yml
+i3: vars/debian.yml name without i3_os_
+i3: vars/redhat.yml name without i3_os_
+jellyfin: no tasks/state/teardown.yml
+jellyfin: vars/archlinux.yml name without jellyfin_os_
+jellyfin: vars/debian.yml name without jellyfin_os_
+jellyfin: vars/redhat.yml name without jellyfin_os_
+kerberos: kerberos_os_admin_line unused in vars/main.yml
+kerberos: kerberos_os_admin_regexp unused in vars/main.yml
+kerberos: vars/archlinux.yml name without kerberos_os_
+kerberos: vars/redhat.yml name without kerberos_os_
+kicad: vars/fedora.yml name without kicad_os_
+kicad: vars/ubuntu.yml name without kicad_os_
+kmod: no tasks/state/install.yml
+kmod: no tasks/state/teardown.yml
+kmod: no tasks/state/uninstall.yml
+kmod: vars/debian.yml name without kmod_os_
+kubernetes: vars/debian.yml name without kubernetes_os_
+kubernetes: vars/redhat.yml name without kubernetes_os_
+kubernetes: vars/ubuntu.yml name without kubernetes_os_
+libvirt: no tasks/state/teardown.yml
+libvirt: no tasks/state/uninstall.yml
+libvirt: tasks/main.yml does not load vars/<os_family>.yml
+lightdm: no tasks/state/install.yml
+lightdm: no tasks/state/teardown.yml
+lightdm: no tasks/state/uninstall.yml
+lightdm: vars/archlinux.yml name without lightdm_os_
+lightdm: vars/debian.yml name without lightdm_os_
+lightdm: vars/redhat.yml name without lightdm_os_
+lutris: no tasks/state/install.yml
+lutris: no tasks/state/teardown.yml
+lutris: no tasks/state/uninstall.yml
+lutris: vars/debian.yml name without lutris_os_
+mdadm: no tasks/state/install.yml
+mdadm: no tasks/state/teardown.yml
+mdadm: no tasks/state/uninstall.yml
+mdadm: vars/debian.yml name without mdadm_os_
+mdadm: vars/redhat.yml name without mdadm_os_
+mixxx: no tasks/state/install.yml
+mixxx: no tasks/state/teardown.yml
+mixxx: no tasks/state/uninstall.yml
+mixxx: vars/ubuntu.yml name without mixxx_os_
+mkchromecast: no tasks/state/install.yml
+mkchromecast: no tasks/state/teardown.yml
+mkchromecast: no tasks/state/uninstall.yml
+mkchromecast: vars/debian.yml name without mkchromecast_os_
+mongodb: vars/debian.yml name without mongodb_os_
+mongodb: vars/redhat.yml name without mongodb_os_
+mutt: no tasks/state/install.yml
+mutt: no tasks/state/teardown.yml
+mutt: no tasks/state/uninstall.yml
+mutt: vars/debian.yml name without mutt_os_
+mutt: vars/redhat.yml name without mutt_os_
+nano: no tasks/state/install.yml
+nano: no tasks/state/teardown.yml
+nano: no tasks/state/uninstall.yml
+naps: no tasks/state/teardown.yml
+naps: vars/debian.yml name without naps_os_
+nfs_utils: vars/archlinux.yml name without nfs_utils_os_
+nfs_utils: vars/debian.yml name without nfs_utils_os_
+nfs_utils: vars/redhat.yml name without nfs_utils_os_
+nginx: no tasks/state/install.yml
+nginx: no tasks/state/teardown.yml
+nginx: no tasks/state/uninstall.yml
+nginx: vars/debian.yml name without nginx_os_
+nginx: vars/redhat.yml name without nginx_os_
+nvidia: vars/debian.yml name without nvidia_os_
+nvidia_container_toolkit: vars/debian.yml name without nvidia_container_toolkit_os_
+openldap: vars/archlinux.yml name without openldap_os_
+openvpn: no tasks/state/install.yml
+openvpn: no tasks/state/teardown.yml
+openvpn: no tasks/state/uninstall.yml
+pam: no tasks/state/uninstall.yml
+plex: no tasks/state/install.yml
+plex: no tasks/state/teardown.yml
+plex: no tasks/state/uninstall.yml
+plex: vars/archlinux.yml name without plex_os_
+plex: vars/debian.yml name without plex_os_
+plex: vars/redhat.yml name without plex_os_
+postfix: tasks/main.yml does not load vars/<os_family>.yml
+postfix: vars/debian.yml name without postfix_os_
+postgres: no tasks/state/install.yml
+postgres: no tasks/state/teardown.yml
+postgres: no tasks/state/uninstall.yml
+postgres: vars/debian.yml name without postgres_os_
+postgres: vars/redhat.yml name without postgres_os_
+prometheus: no tasks/state/install.yml
+prometheus: no tasks/state/teardown.yml
+prometheus: no tasks/state/uninstall.yml
+prometheus: vars/debian.yml name without prometheus_os_
+prometheus: vars/redhat.yml name without prometheus_os_
+pulseaudio: no tasks/state/install.yml
+pulseaudio: no tasks/state/teardown.yml
+pulseaudio: no tasks/state/uninstall.yml
+pulseaudio: vars/archlinux.yml name without pulseaudio_os_
+pulseaudio: vars/debian.yml name without pulseaudio_os_
+pxelinux: no tasks/state/install.yml
+pxelinux: no tasks/state/teardown.yml
+pxelinux: no tasks/state/uninstall.yml
+pxelinux: vars/debian.yml name without pxelinux_os_
+quickemu: vars/ubuntu.yml name without quickemu_os_
+rbenv: no tasks/state/install.yml
+rbenv: no tasks/state/teardown.yml
+rbenv: no tasks/state/uninstall.yml
+rbenv: vars/debian.yml name without rbenv_os_
+rbenv: vars/redhat.yml name without rbenv_os_
+rdiff_backup: no tasks/state/install.yml
+rdiff_backup: no tasks/state/teardown.yml
+rdiff_backup: no tasks/state/uninstall.yml
+rdiff_backup: vars/debian.yml name without rdiff_backup_os_
+rollo: no tasks/state/install.yml
+rollo: no tasks/state/teardown.yml
+rollo: no tasks/state/uninstall.yml
+rollo: vars/debian.yml name without rollo_os_
+ros2: no tasks/state/install.yml
+ros2: no tasks/state/teardown.yml
+ros2: no tasks/state/uninstall.yml
+ros2: vars/ubuntu.yml name without ros2_os_
+rsyslog: rsyslog_os_group unused in vars/main.yml
+rsyslog: rsyslog_os_user unused in vars/main.yml
+ruby: no tasks/state/install.yml
+ruby: no tasks/state/teardown.yml
+ruby: no tasks/state/uninstall.yml
+ruby: vars/debian.yml name without ruby_os_
+rust: no tasks/state/install.yml
+rust: no tasks/state/teardown.yml
+rust: no tasks/state/uninstall.yml
+rust: vars/debian.yml name without rust_os_
+rustup: no tasks/state/install.yml
+rustup: no tasks/state/teardown.yml
+rustup: no tasks/state/uninstall.yml
+samba: no tasks/state/install.yml
+samba: no tasks/state/teardown.yml
+samba: no tasks/state/uninstall.yml
+samba: vars/archlinux.yml name without samba_os_
+samba: vars/debian.yml name without samba_os_
+samba: vars/redhat.yml name without samba_os_
+selinux: tasks/main.yml does not load vars/<os_family>.yml
+setupcon: no tasks/state/uninstall.yml
+setupcon: setupcon_os_pkg_names unused in vars/main.yml
+snap: no tasks/state/teardown.yml
+ssh: no tasks/state/uninstall.yml
+systemd_resolved: no tasks/state/install.yml
+systemd_resolved: no tasks/state/teardown.yml
+systemd_resolved: no tasks/state/uninstall.yml
+systemd_resolved: vars/debian.yml name without systemd_resolved_os_
+systemd_resolved: vars/ubuntu.yml name without systemd_resolved_os_
+tailscale: tailscale_os_dep_pkg_names unused in vars/main.yml
+tftpd_hpa: no tasks/state/install.yml
+tftpd_hpa: no tasks/state/teardown.yml
+tftpd_hpa: no tasks/state/uninstall.yml
+tftpd_hpa: vars/debian.yml name without tftpd_hpa_os_
+tftpd_hpa: vars/redhat.yml name without tftpd_hpa_os_
+thunderbird: vars/debian.yml name without thunderbird_os_
+unifi: vars/debian.yml name without unifi_os_
+unifi_port_forward: no tasks/state/install.yml
+unifi_port_forward: no tasks/state/teardown.yml
+unifi_port_forward: no tasks/state/uninstall.yml
+uxplay: no tasks/state/teardown.yml
+uxplay: vars/debian.yml name without uxplay_os_
+vagrant: no tasks/state/install.yml
+vagrant: no tasks/state/teardown.yml
+vagrant: no tasks/state/uninstall.yml
+vagrant: vars/debian.yml name without vagrant_os_
+vault: no vars/main.yml
+vault: tasks/main.yml does not load vars/<os_family>.yml
+vsftpd: no tasks/state/install.yml
+vsftpd: no tasks/state/teardown.yml
+vsftpd: no tasks/state/uninstall.yml
+vsftpd: vars/debian.yml name without vsftpd_os_
+vsftpd: vars/redhat.yml name without vsftpd_os_
+webmin: no tasks/state/teardown.yml
+wireguard_portal: tasks/main.yml does not load vars/<os_family>.yml
+wireguard_ui: tasks/main.yml does not load vars/<os_family>.yml
+xfce: no tasks/state/install.yml
+xfce: no tasks/state/teardown.yml
+xfce: no tasks/state/uninstall.yml
+xfce: vars/debian.yml name without xfce_os_
+xfce: vars/redhat.yml name without xfce_os_
