@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+bugfixes:
+  - >-
+    freecad - The launchers now unset LD_LIBRARY_PATH before starting the AppImage. A LD_LIBRARY_PATH from the
+    user's shell (for example the /usr/local/Qt-6.7.3/lib export that cookscodeinc.source.qtbase adds) outranked
+    the AppImage's own libraries, so FreeCAD 26.3 loaded the wrong Qt and failed with "version Qt_6.11 not
+    found". The built-in check now runs with a hostile LD_LIBRARY_PATH to prove it.

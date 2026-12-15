@@ -3,7 +3,9 @@
 ---
 # Acceptance checks: the run fails unless freecadcmd, found on the standard PATH, is the role's command, runs
 # the installed version headless, and makes and saves a Part model. FreeCAD writes its per-user settings to
-# HOME, so the proof runs with a scratch HOME that is removed afterwards.
+# HOME, so the proof runs with a scratch HOME that is removed afterwards. It also runs with LD_LIBRARY_PATH
+# pointing at a broken stand-in libQt6Core.so.6, as a user's shell with a Qt built into /usr/local would: the
+# launcher must keep FreeCAD on the AppImage's own libraries.
 - name: Create a private scratch directory for the proof
   ansible.builtin.tempfile:
     state: directory
@@ -31,6 +33,20 @@
         mode: "0600"
       changed_when: false
 
+    - name: Create the stand-in library directory
+      ansible.builtin.file:
+        path: "{{ freecad_verify_dir.path }}/lib"
+        state: directory
+        mode: "0700"
+      changed_when: false
+
+    - name: Write a stand-in libQt6Core.so.6 that cannot be loaded
+      ansible.builtin.copy:
+        content: "not a library\n"
+        dest: "{{ freecad_verify_dir.path }}/lib/libQt6Core.so.6"
+        mode: "0600"
+      changed_when: false
+
     - name: Find freecadcmd on the standard PATH
       ansible.builtin.command:
         argv: ["sh", "-c", "command -v freecadcmd"]
@@ -52,6 +68,7 @@
         XDG_CONFIG_HOME: "{{ freecad_verify_dir.path }}/.config"
         XDG_DATA_HOME: "{{ freecad_verify_dir.path }}/.local/share"
         XDG_CACHE_HOME: "{{ freecad_verify_dir.path }}/.cache"
+        LD_LIBRARY_PATH: "{{ freecad_verify_dir.path }}/lib"
       changed_when: false
       failed_when: false
       register: freecad_verify_run

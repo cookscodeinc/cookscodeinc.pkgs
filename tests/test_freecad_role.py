@@ -145,6 +145,8 @@ def test_managed_files_carry_the_marker_and_paths_cover_every_command() -> None:
         )
     launcher = (ROLE / "templates/launcher.sh.j2").read_text(encoding="utf-8")
     assert '{{ freecad_launcher.program }} "$@"' in launcher
+    # A user's LD_LIBRARY_PATH (e.g. a Qt built into /usr/local) must not reach the AppImage.
+    assert launcher.index("unset LD_LIBRARY_PATH") < launcher.index("exec ")
     assert marker == "Managed by cookscodeinc.pkgs.freecad"
     paths = render("{{ freecad_managed_paths }}", variables)
     assert paths == [
