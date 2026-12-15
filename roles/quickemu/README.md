@@ -26,7 +26,10 @@ Quickemu is used for what it does best: `quickget` fetches an operating system w
 Windows 11: the ISO straight from Microsoft and the VirtIO driver ISO). The virtual machines themselves run under
 libvirt (`cookscodeinc.utils.libvirt_guest`), like every other VM, so this role does not start anything.
 
-Each entry of `quickemu_guests` is downloaded once into `<quickemu_guest_dir>/<name>`:
+Each entry of `quickemu_guests` is downloaded once into `<quickemu_guest_dir>/<name>`. After quickget runs, the
+role checks every `iso` and `fixed_iso` the `.conf` names: each must be a regular file with the ISO 9660 signature.
+quickget can exit successfully without its media (Microsoft blocking the Windows download, or a bot-check page
+saved under the ISO's name), and the role stops there instead of passing that on:
 
 ```yaml
 quickemu_guests:

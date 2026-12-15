@@ -48,3 +48,43 @@
         fail_msg: >-
           quickget did not create {{ quickemu_guest_path }}/{{ quickemu_guest_files }}/. Check os, release and edition
           of {{ quickemu_guest.name }} against `quickget --list`, and that the host can reach the download.
+
+    # quickget can exit 0 without the media: when Microsoft blocks the Windows download it warns, "continues with
+    # the VM creation" and leaves no ISO, and a download can also save an error page under the ISO's name. Check
+    # every iso and fixed_iso the .conf names: a regular file carrying the ISO 9660 signature (CD001 at byte 32769).
+    - name: "Read the .conf quickget wrote for {{ quickemu_guest.name }}"
+      ansible.builtin.slurp:
+        src: "{{ quickemu_guest_path }}/{{ quickemu_guest_files }}.conf"
+      register: quickemu_guest_conf
+
+    - name: "List the ISOs the .conf of {{ quickemu_guest.name }} names"
+      ansible.builtin.set_fact:
+        quickemu_guest_isos: >-
+          {{ (quickemu_guest_conf.content | b64decode).splitlines()
+             | select('match', '^(fixed_)?iso=')
+             | map('regex_replace', '^(fixed_)?iso=\s*["\x27]?([^"\x27]*)["\x27]?\s*$', '\2')
+             | select | list }}
+
+    - name: "Read the ISO 9660 signature of each ISO of {{ quickemu_guest.name }}"
+      ansible.builtin.command:
+        argv: ["dd", "if={{ quickemu_guest_path }}/{{ quickemu_guest_iso }}", "bs=1", "skip=32769", "count=5",
+               "status=none"]
+      loop: "{{ quickemu_guest_isos }}"
+      loop_control:
+        loop_var: quickemu_guest_iso
+      register: quickemu_guest_iso_signatures
+      changed_when: false
+      failed_when: false
+
+    - name: "Stop when an ISO of {{ quickemu_guest.name }} is missing or not an ISO"
+      ansible.builtin.assert:
+        that:
+          - quickemu_guest_isos | length > 0
+          - quickemu_guest_iso_signatures.results | rejectattr('stdout', 'equalto', 'CD001') | list | length == 0
+        fail_msg: >-
+          quickget did not download every ISO of {{ quickemu_guest.name }}
+          ({{ quickemu_guest_iso_signatures.results | rejectattr('stdout', 'equalto', 'CD001')
+              | map(attribute='quickemu_guest_iso') | join(', ') | default('none named', true) }}, in
+          {{ quickemu_guest_path }}): a missing file or a saved error page instead of an ISO. Microsoft sometimes
+          blocks quickget's Windows download by IP address. Delete {{ quickemu_guest_path }} and run again, or
+          place the ISO there by hand under the name the .conf gives.

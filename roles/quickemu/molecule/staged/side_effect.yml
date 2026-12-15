@@ -34,6 +34,28 @@
             path: /var/lib/quickemu-staged/staged-broken
             state: absent
 
+    - name: Ask for a guest whose download Microsoft blocks
+      block:
+        - name: Apply the role with a guest the stand-in leaves without its ISOs
+          ansible.builtin.include_role:
+            name: "cookscodeinc.pkgs.quickemu"
+            tasks_from: "configure/02_guests.yml"
+          vars:
+            quickemu_guests:
+              - {name: "staged-blocked", os: "windows", release: "11", edition: "blocked"}
+        - name: Fail when that was accepted
+          ansible.builtin.fail:
+            msg: "A guest without its ISOs was accepted."
+      rescue:
+        - name: Require the role's own refusal
+          ansible.builtin.assert:
+            that: "'quickget did not download every ISO' in (ansible_failed_result.msg | default(''))"
+      always:
+        - name: Remove what the refused run left
+          ansible.builtin.file:
+            path: /var/lib/quickemu-staged/staged-blocked
+            state: absent
+
     - name: Apply state absent
       ansible.builtin.include_role:
         name: "cookscodeinc.pkgs.quickemu"
