@@ -1,0 +1,159 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Verify the installation from the staged AppImage
+  hosts: molecule_targets
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  vars_files:
+    - "vars/staged.yml"
+  vars:
+    ultimaker_cura_staged_root: "/opt/ultimaker-cura/{{ ultimaker_cura_staged_version }}"
+  tasks:
+    - name: Inspect the files the role manages
+      ansible.builtin.stat:
+        path: "{{ ultimaker_cura_staged_path }}"
+        get_checksum: false
+      register: ultimaker_cura_staged_files
+      loop:
+        - "{{ ultimaker_cura_staged_root }}/AppRun"
+        - "{{ ultimaker_cura_staged_root }}/.installed.json"
+        - "{{ ultimaker_cura_staged_root }}/cura-icon.svg"
+        - /opt/ultimaker-cura/role.json
+        - /usr/local/bin/cura
+        - /usr/local/bin/ultimaker-cura
+        - /usr/local/bin/CuraEngine
+        - /usr/local/share/applications/com.ultimaker.cura.desktop
+      loop_control:
+        loop_var: ultimaker_cura_staged_path
+        label: "{{ ultimaker_cura_staged_path }}"
+
+    - name: Inspect what must not be left from the installation
+      ansible.builtin.stat:
+        path: /opt/ultimaker-cura/.staging
+      register: ultimaker_cura_staged_staging
+
+    - name: Read the menu entry, the role's record and the notes
+      ansible.builtin.slurp:
+        src: "{{ ultimaker_cura_staged_path }}"
+      register: ultimaker_cura_staged_read
+      loop:
+        - /usr/local/share/applications/com.ultimaker.cura.desktop
+        - /opt/ultimaker-cura/role.json
+        - "{{ ultimaker_cura_staged_note }}"
+        - "{{ ultimaker_cura_staged_root }}/.installed.json"
+      loop_control:
+        loop_var: ultimaker_cura_staged_path
+        label: "{{ ultimaker_cura_staged_path }}"
+
+    - name: Find the commands on the standard PATH and run the distribution's own copy
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          command -v cura
+          command -v ultimaker-cura
+          command -v CuraEngine
+          /usr/bin/CuraEngine
+          dpkg-query -W -f='${Status}\n' cura
+        executable: /bin/bash
+      environment:
+        PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      changed_when: false
+      register: ultimaker_cura_staged_path_check
+
+    - name: Create a scratch home for an ordinary user
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: ".ultimaker_cura_staged"
+      register: ultimaker_cura_staged_home
+
+    - name: Hand the scratch home to the test account
+      ansible.builtin.file:
+        path: "{{ ultimaker_cura_staged_home.path }}"
+        owner: "{{ ultimaker_cura_staged_user }}"
+        mode: "0700"
+
+    - name: Write a 20 mm cube model
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../../templates/cube.stl.j2') }}"
+        dest: "{{ ultimaker_cura_staged_home.path }}/cube.stl"
+        owner: "{{ ultimaker_cura_staged_user }}"
+        mode: "0644"
+
+    - name: Slice it headless as the ordinary user for a Creality Ender-3
+      ansible.builtin.command:
+        argv:
+          - runuser
+          - -u
+          - "{{ ultimaker_cura_staged_user }}"
+          - --
+          - env
+          - "HOME={{ ultimaker_cura_staged_home.path }}"
+          - "PATH=/usr/local/bin:/usr/bin:/bin"
+          - >-
+            CURA_ENGINE_SEARCH_PATH={{ ultimaker_cura_staged_res }}/definitions:{{
+            ultimaker_cura_staged_res }}/extruders
+          - CuraEngine
+          - slice
+          - -j
+          - "{{ ultimaker_cura_staged_res }}/definitions/creality_ender3.def.json"
+          - -s
+          - roofing_layer_count=0
+          - -s
+          - flooring_layer_count=0
+          - -e0
+          - -j
+          - "{{ ultimaker_cura_staged_res }}/extruders/creality_base_extruder_0.def.json"
+          - -l
+          - "{{ ultimaker_cura_staged_home.path }}/cube.stl"
+          - -o
+          - "{{ ultimaker_cura_staged_home.path }}/cube.gcode"
+      changed_when: false
+      register: ultimaker_cura_staged_slice
+      vars:
+        ultimaker_cura_staged_res: "{{ ultimaker_cura_staged_root }}/share/cura/resources"
+
+    - name: Read the head of the G-code
+      ansible.builtin.command:
+        argv: ["head", "-n", "40", "{{ ultimaker_cura_staged_home.path }}/cube.gcode"]
+      changed_when: false
+      register: ultimaker_cura_staged_gcode
+
+    - name: Remove the scratch home
+      ansible.builtin.file:
+        path: "{{ ultimaker_cura_staged_home.path }}"
+        state: absent
+
+    - name: Require the expected installation
+      ansible.builtin.assert:
+        that:
+          - ultimaker_cura_staged_files.results | rejectattr('stat.exists') | list | length == 0
+          - ultimaker_cura_staged_files.results[4:7] | map(attribute='stat.mode') | unique | list == ['0755']
+          - not ultimaker_cura_staged_staging.stat.exists
+          - "'Exec=/usr/local/bin/ultimaker-cura %F' in ultimaker_cura_staged_desktop"
+          - "'Name=UltiMaker Cura ' ~ ultimaker_cura_staged_version in ultimaker_cura_staged_desktop"
+          - ultimaker_cura_staged_record.created_dirs == ultimaker_cura_staged_expected_dirs
+          # The version came from ultimaker_cura_version_map for this release.
+          - ultimaker_cura_staged_stamp.version == ultimaker_cura_staged_version
+          - >-
+            ultimaker_cura_staged_path_check.stdout_lines[:3]
+            == ['/usr/local/bin/cura', '/usr/local/bin/ultimaker-cura', '/usr/local/bin/CuraEngine']
+          - ultimaker_cura_staged_path_check.stdout_lines[3] == 'Cura 4.13 distribution stand-in'
+          - ultimaker_cura_staged_path_check.stdout_lines[4] == 'install ok installed'
+          - "';FLAVOR:Marlin' in ultimaker_cura_staged_gcode.stdout_lines"
+          - >-
+            ';Generated with Cura_SteamEngine ' ~ ultimaker_cura_staged_version
+            in ultimaker_cura_staged_gcode.stdout_lines
+          - ultimaker_cura_staged_gcode.stdout is search('(?m)^;LAYER_COUNT:[1-9][0-9]*$')
+      vars:
+        ultimaker_cura_staged_desktop: "{{ ultimaker_cura_staged_read.results[0].content | b64decode }}"
+        ultimaker_cura_staged_record: "{{ ultimaker_cura_staged_read.results[1].content | b64decode | from_json }}"
+        ultimaker_cura_staged_before_dirs: "{{ ultimaker_cura_staged_read.results[2].content | b64decode | from_json }}"
+        ultimaker_cura_staged_stamp: "{{ ultimaker_cura_staged_read.results[3].content | b64decode | from_json }}"
+        # Only the directories that were missing before converge belong to the role.
+        ultimaker_cura_staged_expected_dirs: >-
+          {{ ['/usr/local/bin', '/usr/local/share/applications']
+             | reject('in', ultimaker_cura_staged_before_dirs | dict2items | selectattr('value')
+                      | map(attribute='key') | list)
+             | list }}
