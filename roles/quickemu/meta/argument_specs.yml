@@ -28,3 +28,71 @@ argument_specs:
         type: "str"
         description: "Requested engine identifier."
         default: "docker"
+      quickemu_vms:
+        type: "list"
+        elements: "dict"
+        description: "Virtual machines to build with quickget and run with quickemu as the service quickemu-<name>."
+        default: []
+        options:
+          name:
+            type: "str"
+            required: true
+            description: "Folder under quickemu_vm_dir and service name quickemu-<name>."
+          os:
+            type: "str"
+            required: true
+            description: "Operating system for quickget (quickget --list)."
+          release:
+            type: "str"
+            required: true
+            description: "Release for quickget."
+          edition:
+            type: "str"
+            description: "Edition for quickget, when the system has editions."
+          cpus:
+            type: "int"
+            description: "cpu_cores in the VM's .conf."
+          ram:
+            type: "str"
+            description: "ram in the VM's .conf, for example 8G."
+          disk:
+            type: "str"
+            description: "disk_size in the VM's .conf, used when the disk is first created."
+          access:
+            type: "str"
+            choices: ["local", "remote"]
+            default: "local"
+            description: "SPICE on 127.0.0.1 (local) or on every address (remote)."
+          spice_port:
+            type: "int"
+            description: "Fixed SPICE port; left out, quickemu picks a free one from 5930."
+          bridge:
+            type: "str"
+            description: "Own bridge for this VM, made by the service quickemu-bridge-<bridge> (at most 15 characters)."
+          bridge_address:
+            type: "str"
+            description: "The host's address on the bridge, with prefix length (for example 192.0.2.113/28)."
+          macaddr:
+            type: "str"
+            description: "Fixed MAC on the bridge, between 52:54:00:ab:00:00 and 52:54:00:ab:ff:ff."
+          boot:
+            type: "bool"
+            default: true
+            description: "Start the VM at boot."
+          state:
+            type: "str"
+            choices: ["present", "absent", "teardown"]
+            default: "present"
+            description: "present runs it; absent removes the service, keeps the disk; teardown deletes the folder too."
+      quickemu_vm_dir:
+        type: "str"
+        description: "Folder holding one folder per virtual machine."
+        default: "/var/lib/quickemu"
+      quickemu_vm_user:
+        type: "str"
+        description: "System account the virtual machines run as (member of kvm)."
+        default: "quickemu"
+      quickemu_vm_download_timeout:
+        type: "int"
+        description: "Seconds quickget may take to download a guest."
+        default: 7200

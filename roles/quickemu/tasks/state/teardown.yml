@@ -1,6 +1,13 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Delete the virtual machines (services and folders)
+  ansible.builtin.include_tasks: "configure/vm.yml"
+  loop: "{{ quickemu_vms | map('combine', {'state': 'teardown'}) | list }}"
+  loop_control:
+    loop_var: quickemu_vm
+    label: "{{ quickemu_vm.name }}"
+
 - name: Ensure Quickemu package is uninstalled
   ansible.builtin.include_tasks: uninstall.yml
 
@@ -15,3 +22,13 @@
     - quickemu_repo_id is defined
     - quickemu_repo_id | length > 0
     - ansible_facts['distribution'] | lower == 'ubuntu'
+
+- name: Delete the virtual machine folder
+  ansible.builtin.file:
+    path: "{{ quickemu_vm_dir }}"
+    state: absent
+
+- name: Remove the account the virtual machines ran as
+  ansible.builtin.user:
+    name: "{{ quickemu_vm_user }}"
+    state: absent

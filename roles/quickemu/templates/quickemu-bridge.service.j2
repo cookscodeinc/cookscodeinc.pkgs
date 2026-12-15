@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+# Bridge {{ quickemu_vm_bridge }} for the virtual machine {{ quickemu_vm.name }} (role cookscodeinc.pkgs.quickemu).
+# Created at boot before the VM; nothing else is attached, so the VM reaches only this host (DHCP and firewall
+# rules come from the dhcpd and firewalld roles).
+[Unit]
+Description=quickemu bridge {{ quickemu_vm_bridge }} for {{ quickemu_vm.name }}
+Before=quickemu-{{ quickemu_vm.name }}.service
+After=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c '/usr/sbin/ip link show {{ quickemu_vm_bridge }} >/dev/null 2>&1 || /usr/sbin/ip link add {{ quickemu_vm_bridge }} type bridge'
+{% if quickemu_vm.bridge_address is defined %}
+ExecStart=/usr/sbin/ip address replace {{ quickemu_vm.bridge_address }} dev {{ quickemu_vm_bridge }}
+{% endif %}
+ExecStart=/usr/sbin/ip link set {{ quickemu_vm_bridge }} up
+ExecStop=/usr/sbin/ip link delete {{ quickemu_vm_bridge }}
+
+[Install]
+WantedBy=multi-user.target
