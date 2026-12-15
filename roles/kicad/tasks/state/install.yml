@@ -33,6 +33,7 @@
     pkg_manager_pkgs: "{{ kicad_wanted_pkgs }}"
     pkg_manager_state: "{{ 'latest' if kicad_other_series_installed | bool else 'present' }}"
     pkg_manager_update_cache: true
+    pkg_manager_install_recommends: "{{ kicad_install_recommends | bool }}"
 
 - name: Prove the installation
   ansible.builtin.include_tasks: verify.yml
