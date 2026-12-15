@@ -6,4 +6,8 @@
 #}
 #!/bin/sh
 # {{ freecad_marker }}: FreeCAD {{ freecad_version }}, runs {{ freecad_launcher.program }} from the unpacked AppImage.
+# The AppImage finds its own libraries (Qt included) through the binaries' RUNPATH; a LD_LIBRARY_PATH from the
+# user's shell (for example a Qt built into /usr/local) would win over it and load the wrong Qt, and AppRun
+# does not reset it.
+unset LD_LIBRARY_PATH
 exec "{{ freecad_apprun }}" {{ freecad_launcher.program }} "$@"
