@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Inspect the files repo_add manages
+  ansible.builtin.stat:
+    path: "{{ kicad_staged_path }}"
+    get_checksum: false
+  register: kicad_staged_removed
+  loop:
+    - /etc/apt/sources.list.d/kicad.sources
+    - /etc/apt/keyrings/kicad.asc
+  loop_control:
+    loop_var: kicad_staged_path
+    label: "{{ kicad_staged_path }}"
+
+- name: List KiCad packages that are still installed
+  ansible.builtin.shell:
+    cmd: |
+      set -uo pipefail
+      # dpkg-query exits 1 when no package name matches; that is the expected answer here.
+      dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'kicad*' 2>/dev/null \
+        | awk '$1 ~ /^.i/ {print $2}' || true
+    executable: /bin/bash
+  changed_when: false
+  register: kicad_staged_left_pkgs
+
+- name: Require that no KiCad package or repository file is left
+  ansible.builtin.assert:
+    that:
+      - kicad_staged_left | length == 0
+      - kicad_staged_left_pkgs.stdout_lines | length == 0
+    fail_msg: "Left behind: {{ kicad_staged_left }} and packages {{ kicad_staged_left_pkgs.stdout_lines }}"
+  vars:
+    kicad_staged_left: >-
+      {{ kicad_staged_removed.results | selectattr('stat.exists') | map(attribute='kicad_staged_path') | list }}

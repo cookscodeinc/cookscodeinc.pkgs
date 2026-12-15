@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Debian (and other Debian-family distributions that are not Ubuntu): KiCad publishes no APT repository for
+# Debian, so the role installs the distribution's kicad (Debian 12: 6.0, Debian 13: 9.0).
+kicad_os_source: "distribution"
+
+kicad_os_pkg_names:
+  - kicad
+kicad_os_library_pkg_names:
+  - kicad-symbols
+  - kicad-footprints
+  - kicad-templates
+kicad_os_packages3d_pkg_names:
+  - kicad-packages3d
+# apt installs these as Recommends of kicad (kicad-libraries brings the libraries and the 3D models too);
+# cookscodeinc.utils.pkg_manager has no setting to leave Recommends out yet, so removal covers them.
+kicad_os_recommended_pkg_names:
+  - kicad-libraries
+  - kicad-demos

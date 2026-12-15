@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+galaxy_info:
+  author: "Jared W. Cook"
+  description: >-
+    Installs or removes KiCad: from KiCad's own PPA on Ubuntu and its COPR on Fedora, from the distribution on
+    Debian and Arch Linux, with optional libraries and 3D models.
+  company: "Cook's Code, Inc."
+  license: "AGPL-3.0-or-later"
+  min_ansible_version: ">=2.18"
+  role_name: kicad
+
+  platforms:
+    - name: Ubuntu
+      versions:
+        - all
+    - name: Debian
+      versions:
+        - all
+    - name: Fedora
+      versions:
+        - all
+    - name: ArchLinux
+      versions:
+        - all
+
+  galaxy_tags:
+    - packages
+    - desktop
+    - apps
+    - cad
+    - kicad
+
+dependencies: []

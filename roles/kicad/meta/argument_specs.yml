@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Installs or removes KiCad from KiCad's own repository where there is one."
+    description: >-
+      Ubuntu: adds KiCad's PPA for kicad_series (ppa:kicad/kicad-<series>-releases); Fedora: adds KiCad's
+      stable COPR; both with cookscodeinc.utils.repo_add. Debian and Arch Linux: the distribution's kicad.
+      Installs kicad and, as chosen, its libraries and 3D models with cookscodeinc.utils.pkg_manager, upgrades an
+      installed KiCad of another series where KiCad's repository is used, and proves that kicad-cli reports the
+      installed version. Distributions without a vars file (RHEL and its rebuilds) are skipped. absent and
+      teardown remove the packages and KiCad's repository and key.
+    author: "Jared W. Cook"
+    options:
+      # -------------------------------------------------------------------------
+      # Lifecycle
+      # -------------------------------------------------------------------------
+      kicad_state:
+        type: "str"
+        default: "present"
+        choices: ["present", "absent", "teardown"]
+        description: "present installs; absent and teardown purge the KiCad packages and remove KiCad's
+          repository and key."
+
+      # -------------------------------------------------------------------------
+      # KiCad Repository Configuration
+      # -------------------------------------------------------------------------
+      kicad_series:
+        type: "str"
+        default: "10.0"
+        description: "KiCad release series. Ubuntu: picks ppa:kicad/kicad-<series>-releases. Fedora: KiCad's
+          COPR carries the current stable series, which this must match."
+
+      kicad_base_download_url:
+        type: "str"
+        default: "https://ppa.launchpadcontent.net"
+        description: "Ubuntu: base URL of the Launchpad PPA archive (<url>/kicad/kicad-<series>-releases/ubuntu)."
+
+      kicad_key_download_url:
+        type: "str"
+        default: "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xFDA854F61C4D0D9572BB95E5245D5502FAD7A805"
+        description: "Ubuntu: the PPA's signing key, handed to cookscodeinc.utils.repo_add."
+
+      kicad_copr_download_url:
+        type: "str"
+        default: "https://download.copr.fedorainfracloud.org/results/@kicad/kicad-stable"
+        description: "Fedora: KiCad's stable COPR (<url>/fedora-$releasever-$basearch/ and <url>/pubkey.gpg)."
+
+      # -------------------------------------------------------------------------
+      # KiCad Package Configuration
+      # -------------------------------------------------------------------------
+      kicad_libraries:
+        type: "bool"
+        default: true
+        description: "Install the symbol, footprint and template libraries where they are separate packages."
+
+      kicad_packages3d:
+        type: "bool"
+        default: false
+        description: "Install the 3D models (about 3.3 GB installed)."
+
+      kicad_verify:
+        type: "bool"
+        default: true
+        description: "After installing, check the packages and that kicad-cli reports the installed version."

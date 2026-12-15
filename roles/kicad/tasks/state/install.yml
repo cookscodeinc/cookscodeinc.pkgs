@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Setup KiCad Package Repository
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.repo_add
+  vars:
+    repo_add_id: "{{ kicad_repo_id }}"
+    repo_add_name: "{{ kicad_repo_name }}"
+    repo_add_enabled: true
+    # Debian Overrides (Passed cleanly when running on Ubuntu nodes)
+    repo_add_debian_uris: "{{ kicad_debian_uris | default(omit) }}"
+    repo_add_debian_suites: "{{ kicad_debian_suites | default(omit) }}"
+    repo_add_debian_components: "{{ kicad_debian_component | default(omit) }}"
+    repo_add_debian_signed_by: "{{ kicad_debian_signed_by | default(omit) }}"
+    # Red Hat Overrides (Fedora COPR)
+    repo_add_redhat_baseurl: "{{ kicad_redhat_baseurl | default(omit) }}"
+    repo_add_redhat_gpgkey: "{{ kicad_redhat_gpgkey | default(omit) }}"
+    repo_add_redhat_repo_gpgcheck: "{{ kicad_redhat_repo_gpgcheck | default(omit) }}"
+  when: kicad_repo_id | length > 0
+
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+# With KiCad's own repository, an installed KiCad of another series (for example the distribution's older
+# kicad) is upgraded to the repository's; otherwise installed packages are left as they are and updates come
+# through the package manager.
+- name: Installing KiCad
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ kicad_wanted_pkgs }}"
+    pkg_manager_state: "{{ 'latest' if kicad_other_series_installed | bool else 'present' }}"
+    pkg_manager_update_cache: true
+
+- name: Prove the installation
+  ansible.builtin.include_tasks: verify.yml
+  when: kicad_verify | bool

@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# KiCad keeps no system-wide data or service of its own, so teardown removes exactly what absent removes:
+# the packages, KiCad's repository and its key. Per-user settings and projects are never touched.
+- name: Ensure KiCad, its repository and key are removed
+  ansible.builtin.include_tasks: uninstall.yml

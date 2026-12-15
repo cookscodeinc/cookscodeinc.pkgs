@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# A distribution the role does not cover (RHEL and its rebuilds: KiCad has no repository for them) has no vars
+# file; the role then says so and ends for that host (the host is skipped, not failed, and later roles in the play
+# still run).
+- name: Load KiCad OS-specific variables
+  ansible.builtin.include_vars: "{{ kicad_vars }}"
+  with_first_found:
+    - files:
+        - "{{ ansible_facts['distribution'] | lower }}.yml"
+        - "{{ ansible_facts['os_family'] | lower }}.yml"
+      skip: true
+  loop_control:
+    loop_var: kicad_vars
+    label: "Loading variables file: {{ kicad_vars }}"
+
+- name: Skip this host when the role has no vars for its distribution
+  when: kicad_os_source is not defined
+  block:
+    - name: Say why the role is skipped
+      ansible.builtin.debug:
+        msg: >-
+          kicad has no vars for {{ ansible_facts['distribution'] }} ({{ ansible_facts['os_family'] }}); it covers
+          Ubuntu, Debian, Fedora and Archlinux. Skipped on this host.
+
+    - name: End the role for this host
+      ansible.builtin.meta: end_role
+
+- name: Ensure KiCad is installed
+  ansible.builtin.include_tasks: state/install.yml
+  when: kicad_state | default('present') == 'present'
+
+- name: Ensure KiCad is uninstalled
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: kicad_state | default('present') == 'absent'
+
+- name: Teardown KiCad and its package repository
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: kicad_state | default('present') == 'teardown'

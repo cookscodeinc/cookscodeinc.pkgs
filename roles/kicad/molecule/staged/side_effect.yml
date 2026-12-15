@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Remove, reinstall and tear down
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Remove KiCad
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.kicad"
+      vars:
+        kicad_state: "absent"
+
+    - name: Require that nothing is left
+      ansible.builtin.include_tasks: "tasks/removed.yml"
+
+    - name: Remove KiCad again (nothing to do)
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.kicad"
+      vars:
+        kicad_state: "absent"
+
+    - name: Install KiCad again
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.kicad"
+      vars:
+        kicad_state: "present"
+
+    - name: Read the installed kicad version
+      ansible.builtin.command:
+        argv: ["dpkg-query", "--show", "--showformat=${Version}", "kicad"]
+      changed_when: false
+      register: kicad_staged_again
+
+    - name: Require the PPA's KiCad again
+      ansible.builtin.assert:
+        that:
+          - kicad_staged_again.stdout == kicad_staged_version
+
+    - name: Tear KiCad down
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.kicad"
+      vars:
+        kicad_state: "teardown"
+
+    - name: Require that nothing is left after teardown
+      ansible.builtin.include_tasks: "tasks/removed.yml"

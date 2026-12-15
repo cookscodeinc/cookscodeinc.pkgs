@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Acceptance checks: every wanted package is installed, and kicad-cli (KiCad 7 and newer) reports the installed
+# version, of kicad_series where KiCad's own repository is used. kicad-cli may write to HOME, so the check runs
+# with a scratch HOME that is removed afterwards.
+- name: Gather target host package facts after installing
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Check for kicad-cli
+  ansible.builtin.stat:
+    path: "{{ kicad_cli }}"
+  register: kicad_verify_cli
+
+- name: Create a private scratch directory for the proof
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: ".kicad_verify"
+  changed_when: false
+  become: true
+  register: kicad_verify_dir
+
+- name: Prove the installation
+  become: true
+  block:
+    - name: Ask kicad-cli for its version
+      ansible.builtin.command:
+        argv: ["{{ kicad_cli }}", "version"]
+      environment:
+        HOME: "{{ kicad_verify_dir.path }}"
+        XDG_CONFIG_HOME: "{{ kicad_verify_dir.path }}/.config"
+        XDG_CACHE_HOME: "{{ kicad_verify_dir.path }}/.cache"
+      changed_when: false
+      failed_when: false
+      register: kicad_verify_run
+      when: kicad_verify_cli.stat.exists
+
+    - name: Require a working KiCad
+      ansible.builtin.assert:
+        that:
+          - kicad_wanted_pkgs | reject('in', ansible_facts.packages) | list | length == 0
+          - not kicad_verify_cli.stat.exists or kicad_verify_run.rc == 0
+          # Packagers may append their own build to the version kicad-cli prints (10.0.9-10.0.9~ubuntu22.04.1).
+          - >-
+            not kicad_verify_cli.stat.exists
+            or (kicad_upstream_version | length > 0
+                and (kicad_verify_run.stdout | trim).startswith(kicad_upstream_version))
+          - kicad_source != 'kicad' or kicad_upstream_version.startswith(kicad_series ~ '.')
+        fail_msg: >-
+          KiCad acceptance failed. Missing packages: {{ kicad_wanted_pkgs | reject('in', ansible_facts.packages)
+          | list }}; installed kicad '{{ kicad_installed_version }}' (series {{ kicad_series }} expected from
+          KiCad's repository: {{ kicad_source == 'kicad' }}); kicad-cli: {{ kicad_verify_run.stdout | default('none') }}
+          {{ kicad_verify_run.stderr | default('') }}
+        success_msg: >-
+          KiCad {{ kicad_installed_version }} installed ({{ kicad_wanted_pkgs | join(', ') }}); kicad-cli reports
+          '{{ kicad_verify_run.stdout | default('no kicad-cli') | trim }}'.
+      vars:
+        # 1:10.0.9~ubuntu22.04.1 -> 10.0.9; 9.0.2+dfsg-1 -> 9.0.2
+        kicad_upstream_version: >-
+          {{ kicad_installed_version | regex_replace('^[0-9]+:', '') | regex_replace('[~+-].*$', '') }}
+
+  always:
+    - name: Remove the scratch directory
+      ansible.builtin.file:
+        path: "{{ kicad_verify_dir.path }}"
+        state: absent
+      changed_when: false
