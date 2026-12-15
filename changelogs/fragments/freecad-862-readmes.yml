@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+bugfixes:
+  - >-
+    freecad - The launchers also clear QT_PLUGIN_PATH and QT_QPA_PLATFORM_PLUGIN_PATH, so a Qt built into
+    /usr/local cannot load its plugins into the AppImage's Qt (card 862, follow-up to the LD_LIBRARY_PATH fix).
+  - >-
+    freecad - The opt-in distribution package purge goes through cookscodeinc.utils.pkg_manager instead of
+    apt/package directly, and an OS family without vars is skipped with meta end_role instead of failing
+    (min_ansible_version 2.18), like the thunderbird, ultimaker_cura and kicad roles.
+trivial:
+  - >-
+    freecad, thunderbird, ultimaker_cura, kicad - READMEs completed: Requirements (ansible-core, cookscodeinc.utils,
+    architectures, systems, network, disk), the skip for unsupported systems, and what the tests check.

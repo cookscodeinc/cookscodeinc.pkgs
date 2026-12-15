@@ -146,7 +146,13 @@ def test_managed_files_carry_the_marker_and_paths_cover_every_command() -> None:
     launcher = (ROLE / "templates/launcher.sh.j2").read_text(encoding="utf-8")
     assert '{{ freecad_launcher.program }} "$@"' in launcher
     # A user's LD_LIBRARY_PATH (e.g. a Qt built into /usr/local) must not reach the AppImage.
-    assert launcher.index("unset LD_LIBRARY_PATH") < launcher.index("exec ")
+    unset = next(line for line in launcher.splitlines() if line.startswith("unset "))
+    assert set(unset.split()[1:]) == {
+        "LD_LIBRARY_PATH",
+        "QT_PLUGIN_PATH",
+        "QT_QPA_PLATFORM_PLUGIN_PATH",
+    }
+    assert launcher.index(unset) < launcher.index("exec ")
     assert marker == "Managed by cookscodeinc.pkgs.freecad"
     paths = render("{{ freecad_managed_paths }}", variables)
     assert paths == [
@@ -240,3 +246,37 @@ def test_every_loop_names_its_variable() -> None:
                 assert control.get("loop_var") and control.get(
                     "label"
                 ), f"{path}: {item.get('name')}"
+
+
+def test_packages_only_go_through_pkg_manager() -> None:
+    for path in sorted((ROLE / "tasks").rglob("*.yml")):
+        for task in tasks_of(str(path.relative_to(ROLE))):
+            for module in ("apt", "dnf", "yum", "pacman", "package"):
+                assert (
+                    f"ansible.builtin.{module}" not in task
+                ), f"{path}: {task.get('name')}"
+                assert (
+                    f"community.general.{module}" not in task
+                ), f"{path}: {task.get('name')}"
+    purge = next(
+        t
+        for t in tasks_of("tasks/configure/distro_package.yml")
+        if "ansible.builtin.include_role" in t
+    )
+    assert (
+        purge["ansible.builtin.include_role"]["name"]
+        == "cookscodeinc.utils.pkg_manager"
+    )
+    assert purge["vars"]["pkg_manager_remove_level"] == "purge"
+
+
+def test_an_os_family_without_vars_is_skipped_up_front() -> None:
+    main = load("tasks/main.yml")
+    loader = main[0]["with_first_found"][0]
+    assert loader["skip"] is True
+    skip = main[1]
+    assert skip["when"] == "freecad_os_distro_pkg_patterns is not defined"
+    assert skip["block"][-1]["ansible.builtin.meta"] == "end_role"
+    for name in ("debian", "redhat", "archlinux"):
+        assert "freecad_os_distro_pkg_patterns" in load(f"vars/{name}.yml"), name
+    assert load("meta/main.yml")["galaxy_info"]["min_ansible_version"] == ">=2.18"

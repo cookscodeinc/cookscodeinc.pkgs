@@ -67,6 +67,9 @@ Checked on 2026-12-14:
   profiles (`~/.thunderbird`) and the libraries Thunderbird pulled in (`apt autoremove` lists them) stay, and
   nothing is reinstalled. On Red Hat and Arch, `absent` and `teardown` remove the `thunderbird` packages the role
   installed (with `pkg_manager`); per-user profiles stay.
+* **Unsupported systems are skipped:** the role covers the Debian, Red Hat and Arch Linux families
+  (`vars/<os_family>.yml`). On any other family it says so and ends for that host with `meta: end_role`; the
+  host is reported as skipped, not failed, and later roles in the play still run.
 
 ## Role Variables
 
@@ -119,6 +122,17 @@ Checked on 2026-12-14:
       vars:
         thunderbird_state: "absent"
 ```
+
+## Requirements
+
+* **ansible-core 2.18 or newer** (`meta: end_role` for the skip above); tested with 2.19.
+* **`cookscodeinc.utils`** for `repo_add` (Mozilla's repository) and `pkg_manager` (every package step).
+* **Architecture:** x86_64 on Debian, Ubuntu and Arch Linux (Mozilla's APT repository has only amd64);
+  x86_64 or aarch64 on the Red Hat family. The run fails on others.
+* **Systems:** EL 8/9, Fedora, Debian, Ubuntu and Arch Linux (`meta/main.yml`); Ubuntu 22.04 is tested on the
+  test VM, the others by unit tests.
+* **Network:** `packages.mozilla.org` on Debian and Ubuntu; the distribution's mirrors elsewhere.
+* Privilege escalation (`become: true`).
 
 ## Testing
 
