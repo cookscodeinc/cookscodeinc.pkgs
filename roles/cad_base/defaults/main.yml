@@ -1,26 +1,12 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Lifecycle: present installs the lists for this host's OS family; absent removes every package on both lists;
-# teardown also purges their system-wide configuration. Files in home directories are never touched.
+# Lifecycle execution state for package installation or removal ('present', 'absent' or 'teardown')
 cad_base_state: present
-# Command-line packages, one list per OS family (ansible_facts['os_family'], lower case). Always installed. A family
-# missing here stops the role with a message; an empty list installs nothing. Packages that need more than the
-# distribution package (a vendor repository, an AppImage) get a role of their own. Red Hat family names are
-# Fedora's; on Enterprise Linux some of them come from EPEL.
-cad_base_packages:
-  debian: []
-  redhat: []
-  archlinux: []
-# Graphical programs, one list per OS family, installed only when cad_base_gui is true. A family missing here
-# installs no graphical program.
-cad_base_gui_packages:
-  debian: [openscad, librecad]
-  redhat: [openscad, librecad]
-  archlinux: [openscad, librecad]
-# Install the graphical programs too (desktops and workstations). false installs the command-line list only
-# (servers). Turning it off later does not remove graphical programs already installed; absent and teardown remove
-# both lists.
+
+# Install the graphical programs too (desktops and workstations); false installs the command-line packages only
+# (servers). The package names for each OS family are in vars/<os_family>.yml.
 cad_base_gui: true
-# Show the requested state and the lists for this host.
+
+# Control Ansible role debugging verbosity level
 cad_base_debug: false

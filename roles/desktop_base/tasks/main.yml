@@ -1,37 +1,35 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Display the desktop_base request
+- name: Display desktop_base role state
   ansible.builtin.debug:
-    msg: "{{ desktop_base_state }} (gui: {{ desktop_base_gui }}): {{ desktop_base_install_list }}"
+    msg: "{{ desktop_base_state }}"
   when: desktop_base_debug | bool
 
-- name: Require a package list for this OS family
-  ansible.builtin.assert:
-    that:
-      - desktop_base_family in desktop_base_packages
-    fail_msg: >-
-      desktop_base_packages has no list for {{ desktop_base_family }}: add one (an empty list installs nothing).
-    quiet: true
+- name: Load Desktop Base Packages OS-specific variables
+  ansible.builtin.include_vars: "{{ desktop_base_vars }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: desktop_base_vars
+    label: "Loading variables file: {{ desktop_base_vars }}"
 
-- name: Install the desktop_base packages
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.pkg_manager
-  vars:
-    pkg_manager_pkgs: "{{ desktop_base_install_list }}"
-    pkg_manager_state: "present"
-  when:
-    - desktop_base_state | default('present') == 'present'
-    - desktop_base_install_list | length > 0
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
 
-- name: Remove the desktop_base packages
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.pkg_manager
-  vars:
-    pkg_manager_pkgs: "{{ desktop_base_remove_list }}"
-    pkg_manager_state: "absent"
-    pkg_manager_remove_level: "{{ 'purge' if desktop_base_state == 'teardown' else 'standard' }}"
-    pkg_manager_update_cache: false
+- name: Install Desktop Base Packages
+  ansible.builtin.include_tasks: state/install.yml
+  when: desktop_base_state | default('present') == 'present'
+
+- name: Uninstall Desktop Base Packages
+  ansible.builtin.include_tasks: state/uninstall.yml
   when:
-    - desktop_base_state | default('present') in ['absent', 'teardown']
-    - desktop_base_remove_list | length > 0
+    - desktop_base_state | default('present') == 'absent'
+    - ansible_facts.packages is defined
+
+- name: Teardown Desktop Base Packages
+  ansible.builtin.include_tasks: state/teardown.yml
+  when:
+    - desktop_base_state | default('present') == 'teardown'
+    - ansible_facts.packages is defined

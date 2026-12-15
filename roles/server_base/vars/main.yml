@@ -1,9 +1,13 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-server_base_family: "{{ ansible_facts['os_family'] | lower }}"
-server_base_install_list: >-
-  {{ server_base_packages[server_base_family]
-     + (server_base_gui_packages.get(server_base_family, []) if server_base_gui | bool else []) }}
-server_base_remove_list: >-
-  {{ server_base_packages[server_base_family] + server_base_gui_packages.get(server_base_family, []) }}
+# The primary list evaluated by the package tasks: the command-line packages, and the graphical programs when
+# server_base_gui is true. _server_base_pkg_names_override replaces the whole list.
+server_base_pkg_names: >-
+  {{
+    _server_base_pkg_names_override |
+      default(
+        (server_base_os_cli_pkg_names | default([]))
+          + (server_base_os_gui_pkg_names | default([]) if server_base_gui | bool else [])
+      )
+  }}

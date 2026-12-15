@@ -1,37 +1,35 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Display the media_base request
+- name: Display media_base role state
   ansible.builtin.debug:
-    msg: "{{ media_base_state }} (gui: {{ media_base_gui }}): {{ media_base_install_list }}"
+    msg: "{{ media_base_state }}"
   when: media_base_debug | bool
 
-- name: Require a package list for this OS family
-  ansible.builtin.assert:
-    that:
-      - media_base_family in media_base_packages
-    fail_msg: >-
-      media_base_packages has no list for {{ media_base_family }}: add one (an empty list installs nothing).
-    quiet: true
+- name: Load Media Base Packages OS-specific variables
+  ansible.builtin.include_vars: "{{ media_base_vars }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: media_base_vars
+    label: "Loading variables file: {{ media_base_vars }}"
 
-- name: Install the media_base packages
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.pkg_manager
-  vars:
-    pkg_manager_pkgs: "{{ media_base_install_list }}"
-    pkg_manager_state: "present"
-  when:
-    - media_base_state | default('present') == 'present'
-    - media_base_install_list | length > 0
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
 
-- name: Remove the media_base packages
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.pkg_manager
-  vars:
-    pkg_manager_pkgs: "{{ media_base_remove_list }}"
-    pkg_manager_state: "absent"
-    pkg_manager_remove_level: "{{ 'purge' if media_base_state == 'teardown' else 'standard' }}"
-    pkg_manager_update_cache: false
+- name: Install Media Base Packages
+  ansible.builtin.include_tasks: state/install.yml
+  when: media_base_state | default('present') == 'present'
+
+- name: Uninstall Media Base Packages
+  ansible.builtin.include_tasks: state/uninstall.yml
   when:
-    - media_base_state | default('present') in ['absent', 'teardown']
-    - media_base_remove_list | length > 0
+    - media_base_state | default('present') == 'absent'
+    - ansible_facts.packages is defined
+
+- name: Teardown Media Base Packages
+  ansible.builtin.include_tasks: state/teardown.yml
+  when:
+    - media_base_state | default('present') == 'teardown'
+    - ansible_facts.packages is defined

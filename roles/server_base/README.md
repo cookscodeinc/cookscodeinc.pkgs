@@ -8,37 +8,31 @@ vendor repository, an AppImage, a source build) get a role of their own; this ro
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `server_base_state` | str | `present` installs the list for this host's OS family; `absent` removes the listed packages; `teardown` also purges their system-wide configuration. Choices: `present`, `absent`, `teardown`. | `"present"` |
-| `server_base_packages` | dict | Distribution packages, one list per OS family (lower-case `ansible_facts['os_family']`). A family missing here stops the role; an empty list installs nothing. | See below |
-| `server_base_gui_packages` | dict | Graphical programs, one list per OS family, installed only when `server_base_gui` is true. | See below |
-| `server_base_gui` | bool | Install the graphical programs too; `false` installs the command-line list only (servers). Turning it off later does not remove programs already installed. | `true` |
-| `server_base_debug` | bool | Display the requested state and the list for this host. | `false` |
+| `server_base_state` | str | `present` installs; `absent` uninstalls the packages; `teardown` also purges their system-wide configuration. Choices: `present`, `absent`, `teardown`. | `"present"` |
+| `server_base_gui` | bool | Install the graphical programs too; `false` installs the command-line packages only (servers). | `true` |
+| `server_base_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
 
-Default lists (Red Hat family names are Fedora's; on Enterprise Linux some come from EPEL):
+The native package names for each OS family are in `vars/<os_family>.yml` (`server_base_os_cli_pkg_names` and
+`server_base_os_gui_pkg_names`). `vars/main.yml` builds `server_base_pkg_names` from them, adding the graphical programs when
+`server_base_gui` is true; `_server_base_pkg_names_override` replaces the whole list. Red Hat family names are Fedora's; on
+Enterprise Linux some come from EPEL.
 
-| OS family | `server_base_packages` (command line) | `server_base_gui_packages` (graphical) |
+| Vars file | `server_base_os_cli_pkg_names` | `server_base_os_gui_pkg_names` |
 | :--- | :--- | :--- |
-| `debian` | `smartmontools`, `lm-sensors`, `sysstat`, `iotop` | (none) |
-| `redhat` | `smartmontools`, `lm_sensors`, `sysstat`, `iotop` | (none) |
-| `archlinux` | `smartmontools`, `lm_sensors`, `sysstat`, `iotop` | (none) |
-
-Removal (`absent`, `teardown`) removes only the packages on both lists for the host, never packages that other software
-installed as dependencies, and never files in home directories. Packages that were installed before the role ran are
-removed too if they are on the list, so change the list rather than the state to keep one.
+| `vars/debian.yml` | `smartmontools`, `lm-sensors`, `sysstat`, `iotop`, `nvme-cli`, `hdparm`, `ethtool`, `iftop`, `nethogs`, `iperf3`, `lshw`, `dmidecode`, `pciutils`, `usbutils`, `logrotate` | (none) |
+| `vars/redhat.yml` | `smartmontools`, `lm_sensors`, `sysstat`, `iotop`, `nvme-cli`, `hdparm`, `ethtool`, `iftop`, `nethogs`, `iperf3`, `lshw`, `dmidecode`, `pciutils`, `usbutils`, `logrotate` | (none) |
+| `vars/archlinux.yml` | `smartmontools`, `lm_sensors`, `sysstat`, `iotop`, `nvme-cli`, `hdparm`, `ethtool`, `iftop`, `nethogs`, `iperf3`, `lshw`, `dmidecode`, `pciutils`, `usbutils`, `logrotate` | (none) |
 
 ## Example
 
 ```yaml
-- name: Server base packages
-  hosts: workstations
+- name: Server Base Packages
+  hosts: servers
   become: true
   roles:
     - role: cookscodeinc.pkgs.server_base
       vars:
-        server_base_packages:
-          debian: [smartmontools, lm-sensors]
-          redhat: [smartmontools, lm_sensors]
-          archlinux: [smartmontools, lm_sensors]
+        server_base_gui: false
 ```
 
 ## Author Information

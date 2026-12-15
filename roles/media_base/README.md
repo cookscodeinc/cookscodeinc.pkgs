@@ -8,37 +8,31 @@ vendor repository, an AppImage, a source build) get a role of their own; this ro
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `media_base_state` | str | `present` installs the list for this host's OS family; `absent` removes the listed packages; `teardown` also purges their system-wide configuration. Choices: `present`, `absent`, `teardown`. | `"present"` |
-| `media_base_packages` | dict | Distribution packages, one list per OS family (lower-case `ansible_facts['os_family']`). A family missing here stops the role; an empty list installs nothing. | See below |
-| `media_base_gui_packages` | dict | Graphical programs, one list per OS family, installed only when `media_base_gui` is true. | See below |
-| `media_base_gui` | bool | Install the graphical programs too; `false` installs the command-line list only (servers). Turning it off later does not remove programs already installed. | `true` |
-| `media_base_debug` | bool | Display the requested state and the list for this host. | `false` |
+| `media_base_state` | str | `present` installs; `absent` uninstalls the packages; `teardown` also purges their system-wide configuration. Choices: `present`, `absent`, `teardown`. | `"present"` |
+| `media_base_gui` | bool | Install the graphical programs too; `false` installs the command-line packages only (servers). | `true` |
+| `media_base_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
 
-Default lists (Red Hat family names are Fedora's; on Enterprise Linux some come from EPEL):
+The native package names for each OS family are in `vars/<os_family>.yml` (`media_base_os_cli_pkg_names` and
+`media_base_os_gui_pkg_names`). `vars/main.yml` builds `media_base_pkg_names` from them, adding the graphical programs when
+`media_base_gui` is true; `_media_base_pkg_names_override` replaces the whole list. Red Hat family names are Fedora's; on
+Enterprise Linux some come from EPEL.
 
-| OS family | `media_base_packages` (command line) | `media_base_gui_packages` (graphical) |
+| Vars file | `media_base_os_cli_pkg_names` | `media_base_os_gui_pkg_names` |
 | :--- | :--- | :--- |
-| `debian` | `ffmpeg` | `audacity` |
-| `redhat` | `ffmpeg-free` | `audacity` |
-| `archlinux` | `ffmpeg` | `audacity` |
-
-Removal (`absent`, `teardown`) removes only the packages on both lists for the host, never packages that other software
-installed as dependencies, and never files in home directories. Packages that were installed before the role ran are
-removed too if they are on the list, so change the list rather than the state to keep one.
+| `vars/debian.yml` | `ffmpeg`, `imagemagick`, `sox`, `mediainfo`, `flac`, `lame`, `libimage-exiftool-perl` | `audacity`, `mpv`, `obs-studio`, `kdenlive` |
+| `vars/redhat.yml` | `ffmpeg-free`, `ImageMagick`, `sox`, `mediainfo`, `flac`, `lame`, `perl-Image-ExifTool` | `audacity`, `mpv`, `obs-studio`, `kdenlive` |
+| `vars/archlinux.yml` | `ffmpeg`, `imagemagick`, `sox`, `mediainfo`, `flac`, `lame`, `perl-image-exiftool` | `audacity`, `mpv`, `obs-studio`, `kdenlive` |
 
 ## Example
 
 ```yaml
-- name: Media base packages
-  hosts: workstations
+- name: Media Base Packages
+  hosts: servers
   become: true
   roles:
     - role: cookscodeinc.pkgs.media_base
       vars:
-        media_base_packages:
-          debian: [ffmpeg, audacity]
-          redhat: [ffmpeg-free, audacity]
-          archlinux: [ffmpeg, audacity]
+        media_base_gui: false
 ```
 
 ## Author Information

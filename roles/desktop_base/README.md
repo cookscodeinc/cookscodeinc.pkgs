@@ -8,37 +8,31 @@ vendor repository, an AppImage, a source build) get a role of their own; this ro
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `desktop_base_state` | str | `present` installs the list for this host's OS family; `absent` removes the listed packages; `teardown` also purges their system-wide configuration. Choices: `present`, `absent`, `teardown`. | `"present"` |
-| `desktop_base_packages` | dict | Distribution packages, one list per OS family (lower-case `ansible_facts['os_family']`). A family missing here stops the role; an empty list installs nothing. | See below |
-| `desktop_base_gui_packages` | dict | Graphical programs, one list per OS family, installed only when `desktop_base_gui` is true. | See below |
-| `desktop_base_gui` | bool | Install the graphical programs too; `false` installs the command-line list only (servers). Turning it off later does not remove programs already installed. | `true` |
-| `desktop_base_debug` | bool | Display the requested state and the list for this host. | `false` |
+| `desktop_base_state` | str | `present` installs; `absent` uninstalls the packages; `teardown` also purges their system-wide configuration. Choices: `present`, `absent`, `teardown`. | `"present"` |
+| `desktop_base_gui` | bool | Install the graphical programs too; `false` installs the command-line packages only (servers). | `true` |
+| `desktop_base_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
 
-Default lists (Red Hat family names are Fedora's; on Enterprise Linux some come from EPEL):
+The native package names for each OS family are in `vars/<os_family>.yml` (`desktop_base_os_cli_pkg_names` and
+`desktop_base_os_gui_pkg_names`). `vars/main.yml` builds `desktop_base_pkg_names` from them, adding the graphical programs when
+`desktop_base_gui` is true; `_desktop_base_pkg_names_override` replaces the whole list. Red Hat family names are Fedora's; on
+Enterprise Linux some come from EPEL.
 
-| OS family | `desktop_base_packages` (command line) | `desktop_base_gui_packages` (graphical) |
+| Vars file | `desktop_base_os_cli_pkg_names` | `desktop_base_os_gui_pkg_names` |
 | :--- | :--- | :--- |
-| `debian` | (none) | `vlc`, `gimp`, `gthumb`, `simple-scan`, `okular`, `file-roller` |
-| `redhat` | (none) | `vlc`, `gimp`, `gthumb`, `simple-scan`, `okular`, `file-roller` |
-| `archlinux` | (none) | `vlc`, `gimp`, `gthumb`, `simple-scan`, `okular`, `file-roller` |
-
-Removal (`absent`, `teardown`) removes only the packages on both lists for the host, never packages that other software
-installed as dependencies, and never files in home directories. Packages that were installed before the role ran are
-removed too if they are on the list, so change the list rather than the state to keep one.
+| `vars/debian.yml` | (none) | `vlc`, `gimp`, `inkscape`, `gthumb`, `simple-scan`, `okular`, `file-roller`, `gparted`, `baobab`, `gnome-disk-utility`, `remmina`, `flameshot`, `transmission-gtk`, `filezilla` |
+| `vars/redhat.yml` | (none) | `vlc`, `gimp`, `inkscape`, `gthumb`, `simple-scan`, `okular`, `file-roller`, `gparted`, `baobab`, `gnome-disk-utility`, `remmina`, `flameshot`, `transmission-gtk`, `filezilla` |
+| `vars/archlinux.yml` | (none) | `vlc`, `gimp`, `inkscape`, `gthumb`, `simple-scan`, `okular`, `file-roller`, `gparted`, `baobab`, `gnome-disk-utility`, `remmina`, `flameshot`, `transmission-gtk`, `filezilla` |
 
 ## Example
 
 ```yaml
-- name: Desktop base packages
-  hosts: workstations
+- name: Desktop Base Packages
+  hosts: servers
   become: true
   roles:
     - role: cookscodeinc.pkgs.desktop_base
       vars:
-        desktop_base_packages:
-          debian: [vlc, gimp]
-          redhat: [vlc, gimp]
-          archlinux: [vlc, gimp]
+        desktop_base_gui: false
 ```
 
 ## Author Information

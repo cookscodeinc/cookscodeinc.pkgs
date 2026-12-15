@@ -1,9 +1,13 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-cad_base_family: "{{ ansible_facts['os_family'] | lower }}"
-cad_base_install_list: >-
-  {{ cad_base_packages[cad_base_family]
-     + (cad_base_gui_packages.get(cad_base_family, []) if cad_base_gui | bool else []) }}
-cad_base_remove_list: >-
-  {{ cad_base_packages[cad_base_family] + cad_base_gui_packages.get(cad_base_family, []) }}
+# The primary list evaluated by the package tasks: the command-line packages, and the graphical programs when
+# cad_base_gui is true. _cad_base_pkg_names_override replaces the whole list.
+cad_base_pkg_names: >-
+  {{
+    _cad_base_pkg_names_override |
+      default(
+        (cad_base_os_cli_pkg_names | default([]))
+          + (cad_base_os_gui_pkg_names | default([]) if cad_base_gui | bool else [])
+      )
+  }}
