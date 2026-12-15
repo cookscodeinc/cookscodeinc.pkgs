@@ -1,0 +1,32 @@
+# {{ ansible_managed }}
+# Virtual machine {{ quickemu_vm.name }} ({{ quickemu_vm_guest }}), run by quickemu (role cookscodeinc.pkgs.quickemu).
+# Display: SPICE without a window; `cat {{ quickemu_vm_path }}/{{ quickemu_vm_guest }}/{{ quickemu_vm_guest }}.ports`
+# shows the port.
+[Unit]
+Description=quickemu virtual machine {{ quickemu_vm.name }}
+Wants=network-online.target
+After=network-online.target
+{% if quickemu_vm_bridge | default('') | length > 0 %}
+Requires={{ quickemu_vm_bridge_unit }}
+After={{ quickemu_vm_bridge_unit }}
+{% endif %}
+
+[Service]
+Type=forking
+User={{ quickemu_vm_user }}
+Group={{ quickemu_vm_user }}
+WorkingDirectory={{ quickemu_vm_path }}
+{% if quickemu_vm_bridge | default('') | length > 0 %}
+# QEMU's bridge helper adds the VM's tap device to the bridge; it needs CAP_NET_ADMIN, nothing more.
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+{% endif %}
+PIDFile={{ quickemu_vm_path }}/{{ quickemu_vm_guest }}/{{ quickemu_vm_guest }}.pid
+ExecStart=/usr/bin/quickemu --vm {{ quickemu_vm_guest }}.conf --display none --access {{ quickemu_vm.access | default('local') }}{% if quickemu_vm.spice_port is defined %} --spice-port {{ quickemu_vm.spice_port }}{% endif %}
+
+# A clean shutdown: ACPI power button, then wait for QEMU to exit (systemd kills it after TimeoutStopSec).
+ExecStop=/bin/sh -c '/usr/bin/quickemu --vm {{ quickemu_vm_guest }}.conf --monitor-cmd system_powerdown; while kill -0 $MAINPID 2>/dev/null; do sleep 2; done'
+TimeoutStopSec=180
+
+[Install]
+WantedBy=multi-user.target

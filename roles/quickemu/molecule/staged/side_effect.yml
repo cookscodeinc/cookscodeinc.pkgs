@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Refuse an unknown guest, then delete with state absent
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Ask for a guest quickget does not finish
+      block:
+        - name: Apply the role with a guest the stand-in leaves unfinished
+          ansible.builtin.include_role:
+            name: "cookscodeinc.pkgs.quickemu"
+            tasks_from: "configure/02_guests.yml"
+          vars:
+            quickemu_guests:
+              - {name: "staged-broken", os: "windows", release: "11", edition: "missing"}
+        - name: Fail when that was accepted
+          ansible.builtin.fail:
+            msg: "An unfinished download was accepted."
+      rescue:
+        - name: Require the role's own refusal
+          ansible.builtin.assert:
+            that: "'quickget did not create' in (ansible_failed_result.msg | default(''))"
+      always:
+        - name: Remove what the refused run left
+          ansible.builtin.file:
+            path: /var/lib/quickemu-staged/staged-broken
+            state: absent
+
+    - name: Apply state absent
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.quickemu"
+        tasks_from: "configure/02_guests.yml"
+      vars:
+        quickemu_guests: ["{{ quickemu_staged_guest | combine({'state': 'absent'}) }}"]
+
+    - name: Check the folder after absent
+      ansible.builtin.stat:
+        path: /var/lib/quickemu-staged/staged-guest
+      register: quickemu_staged_gone
+
+    - name: Require it deleted
+      ansible.builtin.assert:
+        that: not quickemu_staged_gone.stat.exists
