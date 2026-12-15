@@ -4,7 +4,7 @@
 - name: Guard runtime test targets
   ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
 
-- name: Put the stand-in quickget and quickemu in place
+- name: Put the stand-in quickget in place
   hosts: molecule_targets
   gather_facts: false
   become: true
@@ -16,18 +16,10 @@
       changed_when: false
       failed_when: quickemu_staged_real.rc == 0
 
-    - name: Make sure the kvm group exists
-      ansible.builtin.group:
-        name: kvm
-        system: true
-
-    - name: Install the stand-ins
+    - name: Install the stand-in
       ansible.builtin.copy:
-        src: "files/{{ item.src }}"
-        dest: "{{ item.dest }}"
+        src: files/quickget
+        dest: /usr/local/bin/quickget
         owner: root
         group: root
         mode: "0755"
-      loop:
-        - {src: quickget, dest: /usr/local/bin/quickget}
-        - {src: quickemu, dest: /usr/bin/quickemu}

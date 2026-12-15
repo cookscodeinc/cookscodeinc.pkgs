@@ -1,13 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Stop and remove the virtual machine services (disks are kept)
-  ansible.builtin.include_tasks: "configure/vm.yml"
-  loop: "{{ quickemu_vms | map('combine', {'state': 'absent'}) | list }}"
-  loop_control:
-    loop_var: quickemu_vm
-    label: "{{ quickemu_vm.name }}"
-
 - name: Force deep purge of Quickemu packages
   ansible.builtin.include_role:
     name: cookscodeinc.utils.pkg_manager

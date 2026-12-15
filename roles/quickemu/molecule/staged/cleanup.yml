@@ -8,41 +8,11 @@
   hosts: molecule_targets
   gather_facts: false
   become: true
-  vars_files:
-    - "vars/staged.yml"
   tasks:
-    - name: Stop and disable the scenario's services if a failed stage left them
-      ansible.builtin.systemd_service:
-        name: "{{ item }}"
-        state: stopped
-        enabled: false
-      loop: [quickemu-staged-vm.service, quickemu-bridge-qbr-staged.service]
-      failed_when: false
-
     - name: Remove the scenario's files
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
       loop:
-        - /etc/systemd/system/quickemu-staged-vm.service
-        - /etc/systemd/system/quickemu-bridge-qbr-staged.service
         - /var/lib/quickemu-staged
         - /usr/local/bin/quickget
-        - /usr/bin/quickemu
-        - /etc/qemu/bridge.conf
-
-    - name: Remove the bridge if it is still there
-      ansible.builtin.command:
-        argv: ["ip", "link", "delete", "qbr-staged"]
-      register: quickemu_staged_del
-      changed_when: quickemu_staged_del.rc == 0
-      failed_when: false
-
-    - name: Remove the account
-      ansible.builtin.user:
-        name: quickemu
-        state: absent
-
-    - name: Reload systemd
-      ansible.builtin.systemd_service:
-        daemon_reload: true

@@ -4,7 +4,7 @@
 - name: Guard runtime test targets
   ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
 
-- name: Build and start the staged virtual machine
+- name: Download the staged guest
   hosts: molecule_targets
   gather_facts: true
   become: true
@@ -12,7 +12,7 @@
   vars_files:
     - "vars/staged.yml"
   tasks:
-    - name: Apply the role's virtual machine part
+    - name: Apply the role's guest download
       ansible.builtin.include_role:
         name: "cookscodeinc.pkgs.quickemu"
-        tasks_from: "configure/02_vms.yml"
+        tasks_from: "configure/02_guests.yml"

@@ -1,11 +1,10 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# The virtual machine part of the role on an explicitly supplied disposable Ubuntu target (MOLECULE_ALLOW_RUNTIME=1,
-# MOLECULE_TEST_INVENTORY) that cannot reach the internet: stand-in quickget and quickemu commands (files/) stand
-# for the real ones, which need the Quickemu PPA and Microsoft's download. Everything else is real: the account,
-# folders, .conf edits, the bridge and its systemd service, /etc/qemu/bridge.conf, the VM's systemd service with
-# its clean stop, and the absent and teardown states.
+# The guest download of the role on an explicitly supplied disposable Ubuntu target (MOLECULE_ALLOW_RUNTIME=1,
+# MOLECULE_TEST_INVENTORY) that cannot reach the internet: a stand-in quickget (files/) writes what the real one
+# would (the real one needs the Quickemu PPA and Microsoft's download). Real: folders, the run-once rule, the check
+# that quickget finished, and state absent.
 prerun: false
 ansible:
   executor:

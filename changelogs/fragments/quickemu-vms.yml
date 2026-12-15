@@ -1,8 +1,7 @@
 ---
 minor_changes:
   - >-
-    quickemu - builds and runs virtual machines from quickemu_vms: quickget downloads each guest once, cpus, ram,
-    disk, bridge and macaddr go into its .conf, and the systemd service quickemu-<name> runs it as the quickemu
-    account (starts at boot, stops with an ACPI power-off). A VM can have its own bridge (service
-    quickemu-bridge-<bridge>, host address, QEMU bridge helper allowed). States per VM: present, absent (disk kept),
-    teardown. New staged Molecule scenario on a disposable target.
+    quickemu - downloads guests for libvirt from quickemu_guests: quickget fetches each operating system once into
+    <quickemu_guest_dir>/<name> (for Windows 11 the ISO from Microsoft and the VirtIO driver ISO), stops the run when
+    a download is unfinished, and deletes it with state absent or the role's teardown. The role runs no virtual
+    machine; libvirt does (cookscodeinc.utils.libvirt_guest). New staged Molecule scenario on a disposable target.

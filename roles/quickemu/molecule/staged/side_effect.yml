@@ -4,7 +4,7 @@
 - name: Guard runtime test targets
   ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
 
-- name: Resize, then remove with state absent, then tear down
+- name: Refuse an unknown guest, then delete with state absent
   hosts: molecule_targets
   gather_facts: true
   become: true
@@ -12,89 +12,40 @@
   vars_files:
     - "vars/staged.yml"
   tasks:
-    - name: Change the memory, which restarts the VM
-      ansible.builtin.include_role:
-        name: "cookscodeinc.pkgs.quickemu"
-        tasks_from: "configure/02_vms.yml"
-      vars:
-        quickemu_vms: ["{{ quickemu_staged_vm | combine({'ram': '3G'}) }}"]
-
-    - name: Read what the VM was restarted with
-      ansible.builtin.slurp:
-        src: "/var/lib/quickemu-staged/staged-vm/windows-11/started.txt"
-      register: quickemu_staged_restarted
-
-    - name: Require the new memory
-      ansible.builtin.assert:
-        that:
-          - "'ram=3G' in (quickemu_staged_restarted.content | b64decode)"
-
-    - name: Read the VM process before removal
-      ansible.builtin.slurp:
-        src: "/var/lib/quickemu-staged/staged-vm/windows-11/windows-11.pid"
-      register: quickemu_staged_pid
+    - name: Ask for a guest quickget does not finish
+      block:
+        - name: Apply the role with a guest the stand-in leaves unfinished
+          ansible.builtin.include_role:
+            name: "cookscodeinc.pkgs.quickemu"
+            tasks_from: "configure/02_guests.yml"
+          vars:
+            quickemu_guests:
+              - {name: "staged-broken", os: "windows", release: "11", edition: "missing"}
+        - name: Fail when that was accepted
+          ansible.builtin.fail:
+            msg: "An unfinished download was accepted."
+      rescue:
+        - name: Require the role's own refusal
+          ansible.builtin.assert:
+            that: "'quickget did not create' in (ansible_failed_result.msg | default(''))"
+      always:
+        - name: Remove what the refused run left
+          ansible.builtin.file:
+            path: /var/lib/quickemu-staged/staged-broken
+            state: absent
 
     - name: Apply state absent
       ansible.builtin.include_role:
         name: "cookscodeinc.pkgs.quickemu"
-        tasks_from: "configure/02_vms.yml"
+        tasks_from: "configure/02_guests.yml"
       vars:
-        quickemu_vms: ["{{ quickemu_staged_vm | combine({'state': 'absent'}) }}"]
+        quickemu_guests: ["{{ quickemu_staged_guest | combine({'state': 'absent'}) }}"]
 
-    - name: Run the reload handler now
-      ansible.builtin.meta: flush_handlers
-
-    - name: Check what absent left
+    - name: Check the folder after absent
       ansible.builtin.stat:
-        path: "{{ item }}"
-      register: quickemu_staged_absent
-      loop:
-        - /etc/systemd/system/quickemu-staged-vm.service
-        - /etc/systemd/system/quickemu-bridge-qbr-staged.service
-        - /var/lib/quickemu-staged/staged-vm/windows-11.conf
+        path: /var/lib/quickemu-staged/staged-guest
+      register: quickemu_staged_gone
 
-    - name: Check whether the VM process ended (clean stop)
-      ansible.builtin.command:
-        argv: ["kill", "-0", "{{ quickemu_staged_pid.content | b64decode | trim }}"]
-      register: quickemu_staged_alive
-      changed_when: false
-      failed_when: false
-
-    - name: Check whether the bridge is gone
-      ansible.builtin.command:
-        argv: ["ip", "link", "show", "qbr-staged"]
-      register: quickemu_staged_link
-      changed_when: false
-      failed_when: false
-
-    - name: Read QEMU's bridge helper settings after absent
-      ansible.builtin.slurp:
-        src: /etc/qemu/bridge.conf
-      register: quickemu_staged_helper_absent
-
-    - name: Require services, bridge and permission gone, the disk folder kept
+    - name: Require it deleted
       ansible.builtin.assert:
-        that:
-          - not quickemu_staged_absent.results[0].stat.exists
-          - not quickemu_staged_absent.results[1].stat.exists
-          - quickemu_staged_absent.results[2].stat.exists
-          - quickemu_staged_alive.rc != 0
-          - quickemu_staged_link.rc != 0
-          - "'allow qbr-staged' not in (quickemu_staged_helper_absent.content | b64decode).splitlines()"
-
-    - name: Apply state teardown
-      ansible.builtin.include_role:
-        name: "cookscodeinc.pkgs.quickemu"
-        tasks_from: "configure/02_vms.yml"
-      vars:
-        quickemu_vms: ["{{ quickemu_staged_vm | combine({'state': 'teardown'}) }}"]
-
-    - name: Check the folder after teardown
-      ansible.builtin.stat:
-        path: /var/lib/quickemu-staged/staged-vm
-      register: quickemu_staged_torn
-
-    - name: Require the folder deleted
-      ansible.builtin.assert:
-        that:
-          - not quickemu_staged_torn.stat.exists
+        that: not quickemu_staged_gone.stat.exists
