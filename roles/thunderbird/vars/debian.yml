@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Debian and Ubuntu: Thunderbird comes from Mozilla's own APT repository. The distribution's thunderbird
+# package is the snap transitional package on Ubuntu 24.04 and newer (a real build, behind Mozilla, on Debian
+# and Ubuntu 22.04); an installed one is replaced by Mozilla's package of the same name.
+thunderbird_os_source: "mozilla"
+
+# Mozilla publishes Thunderbird .deb packages for amd64 only (Architectures: all amd64 in the Release file).
+thunderbird_os_architectures:
+  - "x86_64"
+
+# Channel -> main package, its command (Exec of the package's menu entry) and the language pack prefix in
+# Mozilla's repository. Each channel installs into its own /usr/lib/<package>, so channels can sit side by side.
+thunderbird_os_channels:
+  release:
+    package: "thunderbird"
+    command: "/usr/bin/thunderbird"
+    l10n_prefix: "thunderbird-l10n-"
+  esr:
+    package: "thunderbird-esr"
+    command: "/usr/bin/thunderbird-esr"
+    l10n_prefix: "thunderbird-esr-l10n-"
+  beta:
+    package: "thunderbird-beta"
+    command: "/usr/bin/thunderbird-beta"
+    l10n_prefix: "thunderbird-beta-l10n-"
+  nightly:
+    package: "thunderbird-nightly"
+    command: "/usr/bin/thunderbird-nightly"
+    l10n_prefix: "thunderbird-nightly-l10n-"
+
+# Every package name Mozilla's repository uses for Thunderbird (all channels and language packs).
+thunderbird_os_package_pattern: "^thunderbird(-esr|-beta|-nightly)?(-l10n-[a-z0-9-]+)?$"
+
+# How to ask which package owns a file.
+thunderbird_os_owner_query: ["dpkg-query", "--search"]
+
+# Repository Configuration for cookscodeinc.utils.repo_add
+thunderbird_os_repo_id: "mozilla-thunderbird"
+thunderbird_os_repo_name: "Mozilla Thunderbird"
+
+thunderbird_debian_uris: "{{ thunderbird_apt_url | regex_replace('/+$', '') }}"
+thunderbird_debian_suites: "thunderbird-deb"
+thunderbird_debian_component: "main"
+thunderbird_debian_signed_by: "{{ thunderbird_apt_key_url }}"

@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Lifecycle: present installs; absent and teardown remove everything the role created.
+freecad_state: present
+
+# FreeCAD release to install (https://github.com/FreeCAD/FreeCAD/releases). The role knows the SHA-256 of the
+# official Linux AppImages of the versions listed in vars/main.yml (freecad_known_checksums); for any other
+# version set freecad_appimage_checksum as well.
+freecad_version: "26.3"
+
+# Where the release assets are downloaded from: <url>/<version>/FreeCAD_<version>-Linux-<architecture>.AppImage.
+# A file:// URL on the host works too (for hosts without internet access).
+freecad_download_url: "https://github.com/FreeCAD/FreeCAD/releases/download"
+
+# Checksum of the AppImage for this host's architecture as "sha256:<hex>". Empty: use the role's own list.
+freecad_appimage_checksum: ""
+
+# Directory the role owns: one sub-directory per installed version (the extracted AppImage) and the role's
+# record. Other versions found there are removed when a new one is installed.
+freecad_install_dir: "/opt/freecad"
+
+# Directory for the freecad, FreeCAD, freecadcmd and FreeCADCmd commands. /usr/local/bin comes before /usr/bin
+# on the default PATH, so these win over a distribution package's commands of the same name.
+freecad_bin_dir: "/usr/local/bin"
+
+# Add a menu entry (FreeCAD <version>) in /usr/local/share/applications.
+freecad_desktop_entry: true
+
+# Purge the distribution's own FreeCAD packages (for example freecad 0.19 on Ubuntu 22.04). Off by default:
+# the role's commands already take precedence on PATH. absent and teardown never reinstall them.
+freecad_remove_distro_package: false
+
+# After installing, run freecadcmd headless (make a Part box, save it as .FCStd) and fail if that does not work.
+freecad_verify: true

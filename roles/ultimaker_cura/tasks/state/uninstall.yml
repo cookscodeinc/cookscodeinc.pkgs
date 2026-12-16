@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Removes everything state present created: the commands and the menu entry that carry the role's marker, the
+# install directory (every unpacked version and the role's record) and the directories the role created for the
+# commands or the menu entry, once they are empty. Files someone else put at the same paths, an install
+# directory the role did not create, the distribution's own UltiMaker Cura packages and per-user UltiMaker Cura settings
+# (~/.config/cura, ~/.local/share/cura) stay.
+- name: Find out which commands and menu entry are the role's own
+  ansible.builtin.include_tasks: configure/owned.yml
+
+- name: Remove the role's UltiMaker Cura commands and menu entry
+  ansible.builtin.file:
+    path: "{{ ultimaker_cura_owned_path }}"
+    state: absent
+  become: true
+  loop: "{{ ultimaker_cura_owned_paths }}"
+  loop_control:
+    loop_var: ultimaker_cura_owned_path
+    label: "{{ ultimaker_cura_owned_path }}"
+
+- name: Remove the UltiMaker Cura install directory the role created
+  ansible.builtin.file:
+    path: "{{ ultimaker_cura_install_dir }}"
+    state: absent
+  become: true
+  when: ultimaker_cura_record_stat.stat.exists
+
+- name: Look into the directories the role created
+  ansible.builtin.find:
+    paths: "{{ ultimaker_cura_created_dir }}"
+    file_type: any
+    hidden: true
+  register: ultimaker_cura_created_dir_contents
+  loop: "{{ ultimaker_cura_record.created_dirs | reverse | list }}"
+  loop_control:
+    loop_var: ultimaker_cura_created_dir
+    label: "{{ ultimaker_cura_created_dir }}"
+
+- name: Remove the directories the role created once they are empty
+  ansible.builtin.file:
+    path: "{{ ultimaker_cura_created_dir.ultimaker_cura_created_dir }}"
+    state: absent
+  become: true
+  loop: "{{ ultimaker_cura_created_dir_contents.results | selectattr('matched', 'equalto', 0) | list }}"
+  loop_control:
+    loop_var: ultimaker_cura_created_dir
+    label: "{{ ultimaker_cura_created_dir.ultimaker_cura_created_dir }}"

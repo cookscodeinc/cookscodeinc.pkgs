@@ -1,0 +1,13 @@
+{#
+# launcher.sh.j2 for cookscodeinc.pkgs
+#
+# SPDX-FileCopyrightText: Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#}
+#!/bin/sh
+# {{ freecad_marker }}: FreeCAD {{ freecad_version }}, runs {{ freecad_launcher.program }} from the unpacked AppImage.
+# The AppImage finds its own libraries (Qt included) through the binaries' RUNPATH and its own Qt plugins; a
+# LD_LIBRARY_PATH or Qt plugin path from the user's shell (for example a Qt built into /usr/local) would win
+# over them and load the wrong Qt, and AppRun does not reset them.
+unset LD_LIBRARY_PATH QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH
+exec "{{ freecad_apprun }}" {{ freecad_launcher.program }} "$@"

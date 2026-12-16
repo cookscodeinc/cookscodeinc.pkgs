@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Arch Linux ships Thunderbird in the extra repository, current with Mozilla, so the role installs the
+# distribution's package.
+thunderbird_os_source: "distribution"
+
+thunderbird_os_architectures:
+  - "x86_64"
+
+# Language packs are separate packages: thunderbird-i18n-<code> (for example thunderbird-i18n-de).
+thunderbird_os_channels:
+  release:
+    package: "thunderbird"
+    command: "/usr/bin/thunderbird"
+    l10n_prefix: "thunderbird-i18n-"
+
+thunderbird_os_package_pattern: "^thunderbird(-i18n-[a-z0-9-]+)?$"
+
+# How to ask which package owns a file (the package name alone).
+thunderbird_os_owner_query: ["pacman", "--query", "--quiet", "--owns"]

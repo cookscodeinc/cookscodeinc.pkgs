@@ -1,0 +1,92 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The version installed when ultimaker_cura_version is empty, by the host's release codename
+# (ansible_distribution_release), like ros2_distro_map. Each entry is the newest release in
+# ultimaker_cura_known_releases whose C library need the release meets. Adding a release is one line here.
+ultimaker_cura_version_map:
+  jammy: "5.13.0"     # Ubuntu 22.04, glibc 2.35
+  noble: "5.14.1"     # Ubuntu 24.04, glibc 2.39
+  bookworm: "5.13.0"  # Debian 12, glibc 2.36
+  trixie: "5.14.1"    # Debian 13, glibc 2.41
+
+# The releases the role knows: SHA-256 of the Linux AppImage as GitHub lists it on each release page
+# (https://github.com/Ultimaker/Cura/releases/tag/<version>), and the newest GLIBC symbol version its Python and
+# CuraEngine need (read from the unpacked AppImage with objdump -T on 2026-12-14). Cura 5.14.0 and newer are
+# built against glibc 2.38; the glibc 2.35 bundled in the AppImage's runtime/compat does not cover that.
+ultimaker_cura_known_releases:
+  "5.14.1":
+    checksum: "sha256:fd0979f43ae902caad727b39bd774d478138cb9aed95a8f2f011766d1daf94d8"
+    glibc: "2.38"
+  "5.13.0":
+    checksum: "sha256:100f068127b2598167f00ba4db0e0699ded45adf97bbab2d22ff171a1e1ecc40"
+    glibc: "2.35"
+
+# UltiMaker publishes the Linux AppImage for x86_64 only (named X64).
+ultimaker_cura_supported_architectures:
+  - "x86_64"
+
+# The version this run installs: ultimaker_cura_version, or the one for this host's release.
+ultimaker_cura_selected_version: >-
+  {{ ultimaker_cura_version | string
+     if ultimaker_cura_version | default('') | string | length > 0
+     else ultimaker_cura_version_map.get(ansible_facts['distribution_release'] | default(''), '') }}
+ultimaker_cura_release: "{{ ultimaker_cura_known_releases.get(ultimaker_cura_selected_version, {}) }}"
+
+ultimaker_cura_appimage_name: "UltiMaker-Cura-{{ ultimaker_cura_selected_version }}-linux-X64.AppImage"
+ultimaker_cura_release_url: >-
+  {{ ultimaker_cura_download_url | regex_replace('/+$', '') }}/{{ ultimaker_cura_selected_version }}
+ultimaker_cura_appimage_url: "{{ ultimaker_cura_release_url }}/{{ ultimaker_cura_appimage_name }}"
+ultimaker_cura_checksum: >-
+  {{ ultimaker_cura_appimage_checksum
+     if ultimaker_cura_appimage_checksum | default('') | length > 0
+     else ultimaker_cura_release.checksum | default('') }}
+
+# The extracted AppImage of the installed version and the role's files inside ultimaker_cura_install_dir.
+ultimaker_cura_version_dir: "{{ ultimaker_cura_install_dir }}/{{ ultimaker_cura_selected_version }}"
+ultimaker_cura_apprun: "{{ ultimaker_cura_version_dir }}/AppRun"
+ultimaker_cura_stamp_file: "{{ ultimaker_cura_version_dir }}/.installed.json"
+ultimaker_cura_record_file: "{{ ultimaker_cura_install_dir }}/role.json"
+ultimaker_cura_staging_dir: "{{ ultimaker_cura_install_dir }}/.staging"
+
+# Every file the role writes outside ultimaker_cura_install_dir carries this line; the role never replaces or
+# removes a file without it.
+ultimaker_cura_marker: "Managed by cookscodeinc.pkgs.ultimaker_cura"
+
+# Commands placed in ultimaker_cura_bin_dir. "gui" runs the AppImage's AppRun (it starts UltiMaker-Cura with the
+# AppImage's environment). "engine" runs the bundled CuraEngine through the host's dynamic loader with the
+# AppImage's library directories (AppRun only starts the GUI).
+ultimaker_cura_launchers:
+  - name: "cura"
+    kind: "gui"
+  - name: "ultimaker-cura"
+    kind: "gui"
+  - name: "CuraEngine"
+    kind: "engine"
+
+# Library directories inside the unpacked AppImage that CuraEngine needs (its own libraries and the newer
+# libstdc++ in runtime/compat), and the host's dynamic loader for x86_64.
+ultimaker_cura_engine_library_dirs:
+  - ""
+  - "runtime/compat"
+  - "usr/lib/x86_64-linux-gnu"
+  - "lib/x86_64-linux-gnu"
+  - "usr/lib"
+ultimaker_cura_dynamic_loader: "/lib64/ld-linux-x86-64.so.2"
+
+ultimaker_cura_applications_dir: "{{ ultimaker_cura_os_applications_dir | default('/usr/local/share/applications') }}"
+ultimaker_cura_desktop_file: "{{ ultimaker_cura_applications_dir }}/com.ultimaker.cura.desktop"
+
+# Files the role writes outside ultimaker_cura_install_dir (checked for ultimaker_cura_marker before any change).
+ultimaker_cura_managed_paths: >-
+  {{ ultimaker_cura_launchers | map(attribute='name') | map('regex_replace', '^', ultimaker_cura_bin_dir ~ '/') | list
+     + [ultimaker_cura_desktop_file] }}
+
+# Distribution packages purged when ultimaker_cura_remove_distro_package is true (full-name regular expressions).
+ultimaker_cura_distro_pkg_patterns: "{{ ultimaker_cura_os_distro_pkg_patterns | default(['^cura$']) }}"
+
+# Settings CuraEngine needs on the command line for the proof slice (Cura's GUI computes them; fdmprinter has no
+# value for them).
+ultimaker_cura_verify_settings:
+  roofing_layer_count: 0
+  flooring_layer_count: 0

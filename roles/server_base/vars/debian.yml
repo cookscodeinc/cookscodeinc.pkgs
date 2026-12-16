@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Native package names for this OS family.
+server_base_os_cli_pkg_names:
+  - smartmontools
+  - lm-sensors
+  - sysstat
+  - iotop
+  - nvme-cli
+  - hdparm
+  - ethtool
+  - iftop
+  - nethogs
+  - iperf3
+  - lshw
+  - dmidecode
+  - pciutils
+  - usbutils
+  - logrotate
+server_base_os_gui_pkg_names: []

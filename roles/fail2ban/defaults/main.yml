@@ -20,9 +20,12 @@ fail2ban_jail_conf:
     bantime: "4h"
     findtime: "15m"
     maxretry: 3
+  # sshd counts every refused key the client offers as a failure, as well as each wrong password. Five failures in
+  # ten minutes leaves room for at least three real tries; failures older than findtime are forgotten.
   sshd:
     enabled: "true"
-    maxretry: 2
+    maxretry: 5
+    findtime: "10m"
     level: 10
   nginx-http-auth:
     enabled: "true"

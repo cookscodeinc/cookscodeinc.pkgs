@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Red Hat family: RHEL (AppStream, Thunderbird ESR) and Fedora ship Thunderbird as a real RPM, kept up to date
+# by the distribution, so the role installs the distribution's package. Mozilla has no RPM repository.
+thunderbird_os_source: "distribution"
+
+thunderbird_os_architectures:
+  - "x86_64"
+  - "aarch64"
+
+# One package; its language packs are built into it (no separate language pack packages).
+thunderbird_os_channels:
+  release:
+    package: "thunderbird"
+    command: "/usr/bin/thunderbird"
+    l10n_prefix: ""
+
+thunderbird_os_package_pattern: "^thunderbird$"
+
+# How to ask which package owns a file (the package name alone).
+thunderbird_os_owner_query: ["rpm", "--query", "--file", "--queryformat", "%{NAME}\\n"]

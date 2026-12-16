@@ -1,0 +1,94 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Verify Thunderbird from the staged copy of Mozilla's repository
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Read the installed thunderbird package
+      ansible.builtin.command:
+        argv: ["dpkg-query", "--show", "--showformat=${Version}|${Maintainer}", "thunderbird"]
+      register: thunderbird_staged_pkg
+      changed_when: false
+
+    - name: Read apt's view of thunderbird
+      ansible.builtin.command:
+        argv: ["apt-cache", "policy", "thunderbird"]
+      register: thunderbird_staged_policy
+      changed_when: false
+
+    - name: Find thunderbird on an ordinary user's PATH
+      ansible.builtin.command:
+        argv: ["sh", "-c", "command -v thunderbird"]
+      environment:
+        PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
+      register: thunderbird_staged_which
+      changed_when: false
+
+    - name: Run thunderbird --version as an ordinary user
+      ansible.builtin.command:
+        argv: ["runuser", "-u", "{{ thunderbird_staged_user }}", "--", "env", "HOME=/tmp", "thunderbird", "--version"]
+      register: thunderbird_staged_run
+      changed_when: false
+
+    - name: Check the stand-in snap and the role's files
+      ansible.builtin.stat:
+        path: "{{ thunderbird_staged_path }}"
+        get_checksum: false
+      register: thunderbird_staged_files
+      loop:
+        - "/snap/bin/thunderbird"
+        - "/etc/apt/preferences.d/mozilla-thunderbird"
+        - "/etc/apt/sources.list.d/mozilla-thunderbird.sources"
+        - "/etc/apt/keyrings/mozilla-thunderbird.asc"
+        - "/etc/apt/apt.conf.d/51mozilla-thunderbird-unattended-upgrades"
+      loop_control:
+        loop_var: thunderbird_staged_path
+        label: "{{ thunderbird_staged_path }}"
+
+    - name: Read the pin and the repository file
+      ansible.builtin.slurp:
+        src: "{{ thunderbird_staged_path }}"
+      register: thunderbird_staged_content
+      loop:
+        - "/etc/apt/preferences.d/mozilla-thunderbird"
+        - "/etc/apt/sources.list.d/mozilla-thunderbird.sources"
+      loop_control:
+        loop_var: thunderbird_staged_path
+        label: "{{ thunderbird_staged_path }}"
+
+    - name: Require Mozilla's Thunderbird in place of the snap transitional package
+      ansible.builtin.assert:
+        that:
+          # Mozilla's build replaced the stand-in transitional package (2:1snap1, numbered higher).
+          - thunderbird_staged_pkg.stdout.split('|')[0] == thunderbird_staged_version
+          - "'tb-builds@thunderbird.net' in thunderbird_staged_pkg.stdout"
+          # apt: Mozilla's version is the candidate at 1001, the stand-in Ubuntu one is pinned to -1.
+          - >-
+            thunderbird_staged_policy.stdout is search('Candidate: ' ~ (thunderbird_staged_version | regex_escape))
+          - >-
+            thunderbird_staged_policy.stdout is search('(?m)^\s+' ~ (thunderbird_staged_transitional_version
+            | regex_escape) ~ ' -1$')
+          # The snap is left alone by default, and /usr/bin comes before /snap/bin.
+          - thunderbird_staged_files.results[0].stat.exists
+          - thunderbird_staged_which.stdout == '/usr/bin/thunderbird'
+          - thunderbird_staged_run.stdout is search('Thunderbird 162\.0')
+          # Pin, repository and key are in place; the unattended-upgrades file is off by default.
+          - thunderbird_staged_files.results[1:4] | map(attribute='stat.exists') | list == [true, true, true]
+          - not thunderbird_staged_files.results[4].stat.exists
+          - "'Managed by cookscodeinc.pkgs.thunderbird' in thunderbird_staged_pin"
+          - "'Pin: release o=thunderbird-deb' in thunderbird_staged_pin"
+          - "'Suites: thunderbird-deb' in thunderbird_staged_sources"
+          - "'Signed-By: /etc/apt/keyrings/mozilla-thunderbird.asc' in thunderbird_staged_sources"
+        fail_msg: >-
+          package: {{ thunderbird_staged_pkg.stdout }}; which: {{ thunderbird_staged_which.stdout }};
+          run: {{ thunderbird_staged_run.stdout }}; policy: {{ thunderbird_staged_policy.stdout }}
+      vars:
+        thunderbird_staged_pin: "{{ thunderbird_staged_content.results[0].content | b64decode }}"
+        thunderbird_staged_sources: "{{ thunderbird_staged_content.results[1].content | b64decode }}"

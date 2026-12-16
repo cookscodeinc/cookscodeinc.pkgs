@@ -1,0 +1,197 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# One virtual machine (quickemu_vm, an entry of quickemu_vms). quickget names the .conf and the guest folder
+# after the system, release and edition (windows-11.conf, windows-11/); quickemu writes its pid file there.
+- name: "Work out the paths of {{ quickemu_vm.name }}"
+  ansible.builtin.set_fact:
+    quickemu_vm_path: "{{ quickemu_vm_dir }}/{{ quickemu_vm.name }}"
+    quickemu_vm_guest: >-
+      {{ [quickemu_vm.os, quickemu_vm.release, quickemu_vm.edition | default('')] | select | join('-') }}
+    quickemu_vm_unit: "quickemu-{{ quickemu_vm.name }}.service"
+    quickemu_vm_wanted: "{{ quickemu_vm.state | default('present') }}"
+    quickemu_vm_bridge: "{{ quickemu_vm.bridge | default('') }}"
+    quickemu_vm_bridge_unit: "quickemu-bridge-{{ quickemu_vm.bridge | default('') }}.service"
+
+- name: "Check the network settings of {{ quickemu_vm.name }}"
+  ansible.builtin.assert:
+    that:
+      - quickemu_vm_bridge | length <= 15
+      - quickemu_vm_bridge is match('^[a-z0-9][a-z0-9-]*$') or quickemu_vm_bridge | length == 0
+      - quickemu_vm.bridge_address is not defined or quickemu_vm_bridge | length > 0
+      - quickemu_vm.bridge_address is not defined or
+        quickemu_vm.bridge_address is match('^([0-9]{1,3}[.]){3}[0-9]{1,3}/[0-9]{1,2}$')
+      - quickemu_vm.macaddr is not defined or
+        quickemu_vm.macaddr | lower is match('^52:54:00:ab:[0-9a-f]{2}:[0-9a-f]{2}$')
+    fail_msg: >-
+      {{ quickemu_vm.name }}: bridge is at most 15 characters (a-z, 0-9, -), bridge_address needs bridge and is
+      address/prefix, macaddr is between 52:54:00:ab:00:00 and 52:54:00:ab:ff:ff.
+
+- name: "Stop and remove the service of {{ quickemu_vm.name }}"
+  when: quickemu_vm_wanted in ['absent', 'teardown']
+  block:
+    - name: "Check for the service of {{ quickemu_vm.name }}"
+      ansible.builtin.stat:
+        path: "/etc/systemd/system/{{ quickemu_vm_unit }}"
+      register: quickemu_vm_unit_file
+
+    - name: "Stop the service of {{ quickemu_vm.name }}"
+      ansible.builtin.systemd_service:
+        name: "{{ quickemu_vm_unit }}"
+        state: stopped
+        enabled: false
+      when: quickemu_vm_unit_file.stat.exists
+
+    - name: "Remove the service of {{ quickemu_vm.name }}"
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ quickemu_vm_unit }}"
+        state: absent
+      notify: "Reload systemd for quickemu"
+
+    - name: "Check for the bridge service of {{ quickemu_vm.name }}"
+      ansible.builtin.stat:
+        path: "/etc/systemd/system/{{ quickemu_vm_bridge_unit }}"
+      register: quickemu_vm_bridge_file
+      when: quickemu_vm_bridge | length > 0
+
+    - name: "Stop the bridge of {{ quickemu_vm.name }}"
+      ansible.builtin.systemd_service:
+        name: "{{ quickemu_vm_bridge_unit }}"
+        state: stopped
+        enabled: false
+      when:
+        - quickemu_vm_bridge | length > 0
+        - quickemu_vm_bridge_file.stat.exists
+
+    - name: "Remove the bridge service of {{ quickemu_vm.name }}"
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ quickemu_vm_bridge_unit }}"
+        state: absent
+      when: quickemu_vm_bridge | length > 0
+      notify: "Reload systemd for quickemu"
+
+    - name: "Stop allowing QEMU onto the bridge of {{ quickemu_vm.name }}"
+      ansible.builtin.lineinfile:
+        path: "/etc/qemu/bridge.conf"
+        line: "allow {{ quickemu_vm_bridge }}"
+        state: absent
+      when: quickemu_vm_bridge | length > 0
+
+    - name: "Delete the folder of {{ quickemu_vm.name }} (disk included)"
+      ansible.builtin.file:
+        path: "{{ quickemu_vm_path }}"
+        state: absent
+      when: quickemu_vm_wanted == 'teardown'
+
+- name: "Build and run {{ quickemu_vm.name }}"
+  when: quickemu_vm_wanted == 'present'
+  block:
+    - name: "Create the folder of {{ quickemu_vm.name }}"
+      ansible.builtin.file:
+        path: "{{ quickemu_vm_path }}"
+        state: directory
+        owner: "{{ quickemu_vm_user }}"
+        group: "{{ quickemu_vm_user }}"
+        mode: "0750"
+
+    - name: "Download {{ quickemu_vm_guest }} with quickget (first run only)"
+      ansible.builtin.command:
+        argv: "{{ ['quickget', quickemu_vm.os, quickemu_vm.release | string]
+          + ([quickemu_vm.edition] if quickemu_vm.edition | default('') | length > 0 else []) }}"
+        chdir: "{{ quickemu_vm_path }}"
+        creates: "{{ quickemu_vm_path }}/{{ quickemu_vm_guest }}.conf"
+      async: "{{ quickemu_vm_download_timeout }}"
+      poll: 30
+
+    - name: "Check that quickget wrote {{ quickemu_vm_guest }}.conf"
+      ansible.builtin.stat:
+        path: "{{ quickemu_vm_path }}/{{ quickemu_vm_guest }}.conf"
+      register: quickemu_vm_conf
+
+    - name: "Stop when quickget did not write {{ quickemu_vm_guest }}.conf"
+      ansible.builtin.assert:
+        that: quickemu_vm_conf.stat.exists
+        fail_msg: >-
+          quickget did not create {{ quickemu_vm_path }}/{{ quickemu_vm_guest }}.conf. Check os, release and
+          edition for {{ quickemu_vm.name }} against `quickget --list`.
+
+    - name: "Install the bridge service of {{ quickemu_vm.name }}"
+      ansible.builtin.template:
+        src: "quickemu-bridge.service.j2"
+        dest: "/etc/systemd/system/{{ quickemu_vm_bridge_unit }}"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+      register: quickemu_vm_bridge_service
+      when: quickemu_vm_bridge | length > 0
+
+    - name: "Start the bridge of {{ quickemu_vm.name }}"
+      ansible.builtin.systemd_service:
+        name: "{{ quickemu_vm_bridge_unit }}"
+        daemon_reload: "{{ quickemu_vm_bridge_service is changed }}"
+        enabled: true
+        state: "{{ 'restarted' if quickemu_vm_bridge_service is changed else 'started' }}"
+      when: quickemu_vm_bridge | length > 0
+
+    - name: "Create QEMU's bridge helper settings folder"
+      ansible.builtin.file:
+        path: "/etc/qemu"
+        state: directory
+        owner: "root"
+        group: "root"
+        mode: "0755"
+      when: quickemu_vm_bridge | length > 0
+
+    - name: "Allow QEMU onto the bridge of {{ quickemu_vm.name }}"
+      ansible.builtin.lineinfile:
+        path: "/etc/qemu/bridge.conf"
+        line: "allow {{ quickemu_vm_bridge }}"
+        create: true
+        owner: "root"
+        group: "root"
+        mode: "0644"
+      when: quickemu_vm_bridge | length > 0
+
+    - name: "Set the size and network of {{ quickemu_vm.name }}"
+      ansible.builtin.lineinfile:
+        path: "{{ quickemu_vm_path }}/{{ quickemu_vm_guest }}.conf"
+        regexp: "^{{ quickemu_vm_setting.key }}="
+        line: "{{ quickemu_vm_setting.key }}=\"{{ quickemu_vm_setting.value }}\""
+      loop: "{{ quickemu_vm_settings | dict2items }}"
+      loop_control:
+        loop_var: quickemu_vm_setting
+        label: "{{ quickemu_vm_setting.key }}={{ quickemu_vm_setting.value }}"
+      vars:
+        quickemu_vm_settings: >-
+          {{ {}
+             | combine({'cpu_cores': quickemu_vm.cpus} if quickemu_vm.cpus is defined else {})
+             | combine({'ram': quickemu_vm.ram} if quickemu_vm.ram is defined else {})
+             | combine({'disk_size': quickemu_vm.disk} if quickemu_vm.disk is defined else {})
+             | combine({'network': quickemu_vm_bridge} if quickemu_vm_bridge | length > 0 else {})
+             | combine({'macaddr': quickemu_vm.macaddr | lower} if quickemu_vm.macaddr is defined else {}) }}
+      register: quickemu_vm_size
+
+    - name: "Give {{ quickemu_vm.name }} to {{ quickemu_vm_user }}"
+      ansible.builtin.file:
+        path: "{{ quickemu_vm_path }}"
+        state: directory
+        recurse: true
+        owner: "{{ quickemu_vm_user }}"
+        group: "{{ quickemu_vm_user }}"
+
+    - name: "Install the service of {{ quickemu_vm.name }}"
+      ansible.builtin.template:
+        src: "quickemu-vm.service.j2"
+        dest: "/etc/systemd/system/{{ quickemu_vm_unit }}"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+      register: quickemu_vm_service
+
+    - name: "Start {{ quickemu_vm.name }}"
+      ansible.builtin.systemd_service:
+        name: "{{ quickemu_vm_unit }}"
+        daemon_reload: "{{ quickemu_vm_service is changed }}"
+        enabled: "{{ quickemu_vm.boot | default(true) | bool }}"
+        state: >-
+          {{ 'restarted' if (quickemu_vm_service is changed or quickemu_vm_size is changed) else 'started' }}

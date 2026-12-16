@@ -1,0 +1,70 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Verify KiCad from the staged copy of KiCad's PPA
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Read the installed KiCad packages
+      ansible.builtin.command:
+        argv:
+          - "dpkg-query"
+          - "--show"
+          - "--showformat=${Package}|${Version}\n"
+          - "kicad"
+          - "kicad-symbols"
+          - "kicad-footprints"
+          - "kicad-templates"
+      register: kicad_staged_pkgs
+      changed_when: false
+
+    - name: List every installed KiCad package
+      ansible.builtin.shell:
+        cmd: |
+          set -uo pipefail
+          dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'kicad*' 2>/dev/null \
+            | awk '$1 ~ /^.i/ {print $2}' | sort || true
+        executable: /bin/bash
+      changed_when: false
+      register: kicad_staged_all
+
+    - name: Read the repository file repo_add wrote
+      ansible.builtin.slurp:
+        src: "/etc/apt/sources.list.d/kicad.sources"
+      register: kicad_staged_sources
+
+    - name: Export a symbol from the installed library as an ordinary user
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          out=$(mktemp -d)
+          chown {{ kicad_staged_user }} "$out"
+          runuser -u {{ kicad_staged_user }} -- env HOME="$out" \
+            kicad-cli sym export svg --symbol R --output "$out" /usr/share/kicad/symbols/Device.kicad_sym >/dev/null
+          find "$out" -maxdepth 1 -name '*.svg' | wc -l
+          rm -rf "$out"
+        executable: /bin/bash
+      register: kicad_staged_svg
+      changed_when: false
+
+    - name: Require the PPA's KiCad 10.0 in place of the older Ubuntu series
+      ansible.builtin.assert:
+        that:
+          - kicad_staged_versions | length == 4
+          - kicad_staged_versions | unique == [kicad_staged_version]
+          - kicad_staged_repo is search('ppa.launchpadcontent.net/kicad/kicad-10.0-releases/ubuntu')
+            or kicad_staged_repo is search(kicad_staged_dir ~ '/ppa/kicad/kicad-10.0-releases/ubuntu')
+          - kicad_staged_repo is search('Signed-By:')
+          - kicad_staged_svg.stdout | int >= 1
+          # Recommends off: no kicad-libraries, 3D models or demos, only what the role asked for.
+          - kicad_staged_all.stdout_lines == ['kicad', 'kicad-footprints', 'kicad-symbols', 'kicad-templates']
+        fail_msg: "Packages {{ kicad_staged_all.stdout_lines }}; sources {{ kicad_staged_repo }}"
+      vars:
+        kicad_staged_versions: "{{ kicad_staged_pkgs.stdout_lines | map('split', '|') | map('last') | list }}"
+        kicad_staged_repo: "{{ kicad_staged_sources.content | b64decode }}"

@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Arch Linux packages Cura as cura and its engine as curaengine.
+ultimaker_cura_os_distro_pkg_patterns:
+  - "^cura$"
+  - "^curaengine$"
+
+ultimaker_cura_os_applications_dir: "/usr/local/share/applications"

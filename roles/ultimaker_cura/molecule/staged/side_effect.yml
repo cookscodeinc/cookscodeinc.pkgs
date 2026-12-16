@@ -1,0 +1,189 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Remove, refuse a version too new for the C library, a wrong checksum and a foreign command, replace, tear down
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Apply the role with state absent
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.ultimaker_cura"
+      vars:
+        ultimaker_cura_state: "absent"
+
+    - name: Require that absent removed everything present created
+      ansible.builtin.include_tasks: "tasks/removed.yml"
+
+    - name: Refuse a release this host's C library cannot run
+      block:
+        - name: Apply the role with a release that needs glibc 2.38
+          ansible.builtin.include_role:
+            name: "cookscodeinc.pkgs.ultimaker_cura"
+          vars:
+            ultimaker_cura_state: "present"
+            ultimaker_cura_version: "{{ ultimaker_cura_staged_too_new }}"
+
+        - name: The run must not get here
+          ansible.builtin.fail:
+            msg: "The role accepted a release the host's C library cannot run."
+      rescue:
+        - name: Require that the failure was the C library check, naming the version that runs
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result.msg is search('needs glibc 2\.38 or newer')
+              - ansible_failed_result.msg is search(ultimaker_cura_staged_version | regex_escape)
+
+    - name: Require that the refused run changed nothing
+      ansible.builtin.include_tasks: "tasks/removed.yml"
+
+    - name: Refuse an AppImage whose checksum differs
+      block:
+        - name: Apply the role with an unexpected checksum
+          ansible.builtin.include_role:
+            name: "cookscodeinc.pkgs.ultimaker_cura"
+          vars:
+            ultimaker_cura_state: "present"
+            ultimaker_cura_appimage_checksum: "sha256:{{ '0' * 64 }}"
+
+        - name: The run must not get here
+          ansible.builtin.fail:
+            msg: "The role installed an AppImage with an unexpected checksum."
+      rescue:
+        - name: Require that the failure was the checksum check
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result.msg is search('checksum', ignorecase=true)
+
+    - name: Inspect what the refused run left
+      ansible.builtin.stat:
+        path: "{{ ultimaker_cura_staged_path }}"
+        get_checksum: false
+      register: ultimaker_cura_staged_refused
+      loop:
+        - "/opt/ultimaker-cura/.staging"
+        - "/opt/ultimaker-cura/{{ ultimaker_cura_staged_version }}"
+        - /usr/local/bin/CuraEngine
+      loop_control:
+        loop_var: ultimaker_cura_staged_path
+        label: "{{ ultimaker_cura_staged_path }}"
+
+    - name: Require that nothing was unpacked or put on PATH
+      ansible.builtin.assert:
+        that:
+          - ultimaker_cura_staged_refused.results | selectattr('stat.exists') | list | length == 0
+
+    - name: Clean up after the refused run
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.ultimaker_cura"
+      vars:
+        ultimaker_cura_state: "absent"
+
+    - name: Require that absent removed what the refused run created
+      ansible.builtin.include_tasks: "tasks/removed.yml"
+
+    - name: Put a command the role did not write where it would put CuraEngine
+      ansible.builtin.copy:
+        content: |
+          #!/bin/sh
+          echo "someone else's CuraEngine"
+        dest: /usr/local/bin/CuraEngine
+        mode: "0755"
+
+    - name: Refuse to replace it
+      block:
+        - name: Apply the role with state present
+          ansible.builtin.include_role:
+            name: "cookscodeinc.pkgs.ultimaker_cura"
+          vars:
+            ultimaker_cura_state: "present"
+
+        - name: The run must not get here
+          ansible.builtin.fail:
+            msg: "The role replaced a command it did not write."
+      rescue:
+        - name: Require that the failure was the ownership check
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result.msg is search('were not written by this role')
+
+    - name: Read the foreign command and the install directory
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          /usr/local/bin/CuraEngine
+          if [ ! -e /opt/ultimaker-cura ]; then echo "no install directory"; fi
+        executable: /bin/bash
+      changed_when: false
+      register: ultimaker_cura_staged_foreign
+
+    - name: Require that nothing was changed
+      ansible.builtin.assert:
+        that:
+          - ultimaker_cura_staged_foreign.stdout_lines == ["someone else's CuraEngine", "no install directory"]
+
+    - name: Remove the foreign command
+      ansible.builtin.file:
+        path: /usr/local/bin/CuraEngine
+        state: absent
+
+    - name: Install, then leave an older version behind in the install directory
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.ultimaker_cura"
+      vars:
+        ultimaker_cura_state: "present"
+        ultimaker_cura_verify: false
+
+    - name: Create an older version directory
+      ansible.builtin.file:
+        path: /opt/ultimaker-cura/5.12.1
+        state: directory
+        mode: "0755"
+
+    - name: Put a file in it
+      ansible.builtin.copy:
+        content: "older version\n"
+        dest: /opt/ultimaker-cura/5.12.1/AppRun
+        mode: "0755"
+
+    - name: Apply the role again, purging the distribution's package
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.ultimaker_cura"
+      vars:
+        ultimaker_cura_state: "present"
+        ultimaker_cura_remove_distro_package: true
+
+    - name: Read what is left of the older version and the distribution's package
+      ansible.builtin.shell:
+        cmd: |
+          set -u
+          test -e /opt/ultimaker-cura/5.12.1 && echo "older version left" || echo "older version removed"
+          dpkg-query -W -f='${Status}\n' cura 2>/dev/null || echo "cura not installed"
+          test -e /usr/bin/CuraEngine && echo "/usr/bin/CuraEngine left" || echo "/usr/bin/CuraEngine removed"
+        executable: /bin/bash
+      changed_when: false
+      register: ultimaker_cura_staged_replaced
+
+    - name: Require that the older version and the distribution's package are gone
+      ansible.builtin.assert:
+        that:
+          - ultimaker_cura_staged_replaced.stdout_lines[0] == "older version removed"
+          - >-
+            ultimaker_cura_staged_replaced.stdout_lines[1] in ["cura not installed", "deinstall ok config-files",
+            "unknown ok not-installed"]
+          - ultimaker_cura_staged_replaced.stdout_lines[2] == "/usr/bin/CuraEngine removed"
+
+    - name: Apply the role with state teardown
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.ultimaker_cura"
+      vars:
+        ultimaker_cura_state: "teardown"
+
+    - name: Require that teardown removed everything present created
+      ansible.builtin.include_tasks: "tasks/removed.yml"

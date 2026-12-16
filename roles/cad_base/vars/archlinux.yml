@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Native package names for this OS family.
+cad_base_os_cli_pkg_names: []
+cad_base_os_gui_pkg_names:
+  - openscad
+  - librecad
+  - prusa-slicer
+  - blender

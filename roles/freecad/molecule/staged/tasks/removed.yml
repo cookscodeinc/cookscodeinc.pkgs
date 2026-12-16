@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Read which directories existed before the test
+  ansible.builtin.slurp:
+    src: "{{ freecad_staged_note }}"
+  register: freecad_staged_before_raw
+
+- name: Inspect the paths the role manages
+  ansible.builtin.stat:
+    path: "{{ freecad_staged_path }}"
+    get_checksum: false
+  register: freecad_staged_removed
+  loop:
+    - /opt/freecad
+    - /usr/local/bin/freecad
+    - /usr/local/bin/FreeCAD
+    - /usr/local/bin/freecadcmd
+    - /usr/local/bin/FreeCADCmd
+    - /usr/local/share/applications/org.freecad.FreeCAD.desktop
+    - /usr/local/bin
+    - /usr/local/share/applications
+  loop_control:
+    loop_var: freecad_staged_path
+    label: "{{ freecad_staged_path }}"
+
+- name: Require that nothing the role adds is left and nothing else went
+  ansible.builtin.assert:
+    that:
+      - freecad_staged_left | length == 0
+      - freecad_staged_dirs_now == freecad_staged_dirs_before
+    fail_msg: "Left behind: {{ freecad_staged_left }}; directories now {{ freecad_staged_dirs_now }}"
+  vars:
+    freecad_staged_left: >-
+      {{ freecad_staged_removed.results[:-2] | selectattr('stat.exists')
+         | map(attribute='freecad_staged_path') | list }}
+    # The shared directories are back to how prepare found them.
+    freecad_staged_dirs_now: >-
+      {{ dict(freecad_staged_removed.results[-2:] | map(attribute='freecad_staged_path')
+              | zip(freecad_staged_removed.results[-2:] | map(attribute='stat.exists'))) }}
+    freecad_staged_dirs_before: >-
+      {{ freecad_staged_before_raw.content | b64decode | from_json
+         | dict2items | rejectattr('key', 'equalto', '/opt/freecad') | items2dict }}

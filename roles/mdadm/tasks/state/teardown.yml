@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Teardown is uninstall plus mdadm's own configuration. Like uninstall, it stops (changing nothing) while any array
+# is active; arrays and their data are never removed by this role.
+- name: Uninstall mdadm (stops while an array is active)
+  ansible.builtin.include_tasks: state/uninstall.yml
+
+- name: Remove the mdadm configuration
+  ansible.builtin.file:
+    path: "{{ mdadm_file.conf }}"
+    state: absent
+  become: true

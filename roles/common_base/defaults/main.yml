@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Lifecycle execution state for package installation or removal ('present', 'absent' or 'teardown')
+common_base_state: present
+
+# Install the graphical programs too (desktops and workstations); false installs the command-line packages only
+# (servers). The package names for each OS family are in vars/<os_family>.yml.
+common_base_gui: true
+
+# Control Ansible role debugging verbosity level
+common_base_debug: false

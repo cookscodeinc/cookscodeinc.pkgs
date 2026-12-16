@@ -12,6 +12,14 @@ Installs fail2ban and writes its settings, jails and extra filters as drop-in fi
 | **`fail2ban_extra_jails`** | `dict` | `{}` | Jails merged over `fail2ban_jail_conf`, so one host or group can add a jail without repeating the shared settings. |
 | **`fail2ban_filters`** | `dict` | `{}` | Extra filters, name -> `{failregex, ignoreregex, datepattern}`, written to `filter.d/<name>.conf`. |
 
+## How many tries the sshd jail allows
+
+The default sshd jail blocks an address after 5 failures within 10 minutes (`maxretry: 5`, `findtime: "10m"`).
+sshd logs a failure for every key it refuses as well as for each wrong password, so a lower number can block someone
+after a single mistyped password. Failures older than `findtime` are forgotten, so the count starts again by itself.
+A blocked address is let back in after `bantime` (default `4h`), or at once with
+`fail2ban-client set sshd unbanip <address>`.
+
 ## Example: a jail for a container's access log
 
 Two things to know:

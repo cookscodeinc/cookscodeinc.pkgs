@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Source Settings ('mozilla': Mozilla's APT repository; 'distribution': the distribution's own package)
+thunderbird_source: "{{ thunderbird_os_source | default('distribution') }}"
+thunderbird_architectures: "{{ thunderbird_os_architectures | default(['x86_64']) }}"
+
+# Package Settings
+thunderbird_channels: >-
+  {{ thunderbird_os_channels
+     | default({'release': {'package': 'thunderbird', 'command': '/usr/bin/thunderbird', 'l10n_prefix': ''}}) }}
+thunderbird_package: "{{ thunderbird_channels[thunderbird_channel].package }}"
+thunderbird_command: "{{ thunderbird_channels[thunderbird_channel].command }}"
+# The channel's package and, where the distribution packages them separately, its language packs.
+thunderbird_pkg_names: >-
+  {{ [thunderbird_package]
+     + ((thunderbird_language_packs | map('lower')
+         | map('regex_replace', '^', thunderbird_channels[thunderbird_channel].l10n_prefix) | list)
+        if thunderbird_channels[thunderbird_channel].l10n_prefix | length > 0 else []) }}
+thunderbird_package_pattern: "{{ thunderbird_os_package_pattern | default('^thunderbird$') }}"
+thunderbird_owner_query: "{{ thunderbird_os_owner_query | default(['rpm', '--query', '--file']) }}"
+
+# Repository Specifics (Debian family: Mozilla's repository through cookscodeinc.utils.repo_add)
+thunderbird_repo_id: "{{ thunderbird_os_repo_id | default('mozilla-thunderbird') }}"
+thunderbird_repo_name: "{{ thunderbird_os_repo_name | default('Mozilla Thunderbird') }}"
+# Origin field of Mozilla's Release file (also matches a mirror of it, unlike the host name).
+thunderbird_repo_origin: "thunderbird-deb"
+
+# Mozilla's packages say who built them; on the Debian family the role replaces and removes packages by this
+# field, so it never removes a distribution's Thunderbird it did not install.
+thunderbird_mozilla_maintainer: "tb-builds@thunderbird.net"
+
+# Files the role writes itself on the Debian family; each carries thunderbird_marker and the role never
+# replaces or removes a file without it.
+thunderbird_marker: "Managed by cookscodeinc.pkgs.thunderbird"
+thunderbird_file:
+  preferences: "/etc/apt/preferences.d/mozilla-thunderbird"
+  unattended: "/etc/apt/apt.conf.d/51mozilla-thunderbird-unattended-upgrades"
+thunderbird_managed_paths:
+  - "{{ thunderbird_file.preferences }}"
+  - "{{ thunderbird_file.unattended }}"
+
+# Above 1000, so Mozilla's version wins even over a higher-numbered distribution package (Ubuntu's snap
+# transitional package is 2:1snap1, Mozilla's are 1:<version>).
+thunderbird_pin_priority: 1001
+
+# Origins of the distribution's own Thunderbird packages, pinned to -1 so apt never brings back Ubuntu's
+# snap transitional package (or mixes in a distribution language pack) while the role is in place.
+thunderbird_distro_origins:
+  - "Ubuntu"
+  - "Debian"

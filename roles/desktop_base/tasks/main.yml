@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display desktop_base role state
+  ansible.builtin.debug:
+    msg: "{{ desktop_base_state }}"
+  when: desktop_base_debug | bool
+
+- name: Load Desktop Base Packages OS-specific variables
+  ansible.builtin.include_vars: "{{ desktop_base_vars }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: desktop_base_vars
+    label: "Loading variables file: {{ desktop_base_vars }}"
+
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Install Desktop Base Packages
+  ansible.builtin.include_tasks: state/install.yml
+  when: desktop_base_state | default('present') == 'present'
+
+- name: Uninstall Desktop Base Packages
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when:
+    - desktop_base_state | default('present') == 'absent'
+    - ansible_facts.packages is defined
+
+- name: Teardown Desktop Base Packages
+  ansible.builtin.include_tasks: state/teardown.yml
+  when:
+    - desktop_base_state | default('present') == 'teardown'
+    - ansible_facts.packages is defined

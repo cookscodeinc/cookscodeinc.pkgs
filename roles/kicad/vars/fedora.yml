@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Fedora: KiCad's own COPR (@kicad/kicad-stable), current stable release. Its kicad package includes the
+# symbol, footprint and template libraries. KiCad has no repository for RHEL and its rebuilds, so the role has no
+# redhat.yml and skips those hosts.
+kicad_os_source: "kicad"
+
+kicad_os_pkg_names:
+  - kicad
+kicad_os_library_pkg_names: []
+kicad_os_packages3d_pkg_names:
+  - kicad-packages3d
+
+# Repository Configuration for cookscodeinc.utils.repo_add
+kicad_os_repo_id: "kicad"
+kicad_os_repo_name: "KiCad stable COPR"
+
+kicad_redhat_baseurl: "{{ kicad_copr_download_url }}/fedora-$releasever-$basearch/"
+kicad_redhat_gpgkey: "{{ kicad_copr_download_url }}/pubkey.gpg"
+# COPR signs the packages (gpgcheck) but not the repository metadata (no repomd.xml.asc), as its own .repo
+# files say with repo_gpgcheck=0.
+kicad_redhat_repo_gpgcheck: false

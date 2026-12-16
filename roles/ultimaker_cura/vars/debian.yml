@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Debian and Ubuntu split Cura into several packages (Ubuntu 22.04: cura 4.13 with its engine and Uranium).
+ultimaker_cura_os_distro_pkg_patterns:
+  - "^cura$"
+  - "^cura-engine$"
+  - "^python3-uranium$"
+  - "^uranium-plugins$"
+  - "^uranium-tools$"
+
+ultimaker_cura_os_applications_dir: "/usr/local/share/applications"

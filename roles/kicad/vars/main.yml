@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Source Settings ('kicad': KiCad's own repository; 'distribution': the distribution's own package)
+kicad_source: "{{ kicad_os_source | default('distribution') }}"
+
+# The installed kicad version (from package facts), and whether it is of another series than kicad_series while
+# KiCad's own repository is used (then the role upgrades it to the repository's).
+kicad_installed_version: >-
+  {{ ((ansible_facts.packages | default({}))[kicad_pkg_names[0]] | default([{}]) | first).version | default('') }}
+kicad_other_series_installed: >-
+  {{ kicad_source == 'kicad'
+     and kicad_installed_version | length > 0
+     and kicad_installed_version is not match('^([0-9]+:)?' ~ (kicad_series | regex_escape) ~ '([.~+-]|$)') }}
+
+# Package Settings
+kicad_pkg_names: "{{ kicad_os_pkg_names | default(['kicad']) }}"
+kicad_library_pkg_names: "{{ kicad_os_library_pkg_names | default([]) }}"
+kicad_packages3d_pkg_names: "{{ kicad_os_packages3d_pkg_names | default([]) }}"
+kicad_wanted_pkgs: >-
+  {{ kicad_pkg_names
+     + (kicad_library_pkg_names if kicad_libraries | bool else [])
+     + (kicad_packages3d_pkg_names if kicad_packages3d | bool else []) }}
+# Packages the package manager adds as Recommends of kicad (Debian and Ubuntu).
+kicad_recommended_pkg_names: "{{ kicad_os_recommended_pkg_names | default([]) }}"
+# Every package the role may have installed (removed by absent and teardown).
+kicad_all_pkgs: >-
+  {{ kicad_pkg_names + kicad_library_pkg_names + kicad_packages3d_pkg_names + kicad_recommended_pkg_names }}
+
+# Repository Specifics (empty: no repository, the distribution's package)
+kicad_repo_id: "{{ kicad_os_repo_id | default('') }}"
+kicad_repo_name: "{{ kicad_os_repo_name | default('') }}"
+
+# The command the proof runs (KiCad 7 and newer; Debian 12's KiCad 6 has none).
+kicad_cli: "/usr/bin/kicad-cli"

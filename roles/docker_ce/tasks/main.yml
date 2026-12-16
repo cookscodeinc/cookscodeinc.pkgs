@@ -20,6 +20,16 @@
     - ansible_facts.packages is defined
     - docker_ce_pkg_names[0] not in ansible_facts.packages
 
+# Runs on every present run, also where Docker was already installed (install.yml is skipped there).
+- name: "Keep or remove the daily Docker cleanup timer"
+  ansible.builtin.include_tasks: configure/04_cleanup.yml
+  vars:
+    __docker_ce_cleanup_state: "{{ 'present' if docker_ce_cleanup | bool else 'absent' }}"
+    __docker_ce_cleanup_units:
+      - "cookscodeinc-docker-cleanup.service"
+      - "cookscodeinc-docker-cleanup.timer"
+  when: docker_ce_state | default('present') == 'present'
+
 - name: Ensure Docker Community Edition is uninstalled
   ansible.builtin.include_tasks: state/uninstall.yml
   when: docker_ce_state | default('present') == 'absent'

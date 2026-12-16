@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Verify the staged guest
+  hosts: molecule_targets
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Inspect the files quickget wrote
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: quickemu_staged_files
+      loop:
+        - /var/lib/quickemu-staged/staged-guest/windows-11.conf
+        - /var/lib/quickemu-staged/staged-guest/windows-11/windows-11.iso
+        - /var/lib/quickemu-staged/staged-guest/windows-11/virtio-win.iso
+
+    - name: Require them
+      ansible.builtin.assert:
+        that: quickemu_staged_files.results | map(attribute='stat.exists') | list == [true, true, true]

@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display business_base role state
+  ansible.builtin.debug:
+    msg: "{{ business_base_state }}"
+  when: business_base_debug | bool
+
+- name: Load Business Base Packages OS-specific variables
+  ansible.builtin.include_vars: "{{ business_base_vars }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: business_base_vars
+    label: "Loading variables file: {{ business_base_vars }}"
+
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Install Business Base Packages
+  ansible.builtin.include_tasks: state/install.yml
+  when: business_base_state | default('present') == 'present'
+
+- name: Uninstall Business Base Packages
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when:
+    - business_base_state | default('present') == 'absent'
+    - ansible_facts.packages is defined
+
+- name: Teardown Business Base Packages
+  ansible.builtin.include_tasks: state/teardown.yml
+  when:
+    - business_base_state | default('present') == 'teardown'
+    - ansible_facts.packages is defined

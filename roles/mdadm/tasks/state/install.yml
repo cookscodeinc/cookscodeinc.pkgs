@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Install mdadm package and dependencies.
+  ansible.builtin.package:
+    name: "{{ mdadm_pkg_names }}"
+    state: present
+  become: true
+
+- name: Keep each listed array
+  ansible.builtin.include_tasks: configure/01_array.yml
+  loop: "{{ mdadm_arrays }}"
+  loop_control:
+    loop_var: mdadm_array
+    label: "{{ mdadm_array.name }}"
+
+# The monitor needs an array to watch; with none listed it is left as the package set it up.
+- name: Keep the mdadm monitor started and enabled
+  ansible.builtin.service:
+    name: "{{ mdadm_service }}"
+    state: started
+    enabled: true
+  become: true
+  when: mdadm_arrays | length > 0

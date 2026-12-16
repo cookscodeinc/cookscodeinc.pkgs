@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Opt-in (thunderbird_remove_snap): removes the thunderbird snap that Ubuntu's apt package installs. Without
+# --purge, so snapd keeps its automatic snapshot of the snap's data (snap saved / snap restore). Profiles under
+# ~/snap/thunderbird/common/.thunderbird are not moved to ~/.thunderbird.
+- name: Check for snapd
+  ansible.builtin.stat:
+    path: "/usr/bin/snap"
+  register: thunderbird_snap_binary
+
+- name: List the Thunderbird snap
+  ansible.builtin.command:
+    argv: ["snap", "list", "thunderbird"]
+  changed_when: false
+  failed_when: false
+  register: thunderbird_snap_list
+  when: thunderbird_snap_binary.stat.exists
+
+- name: Remove the Thunderbird snap
+  community.general.snap:
+    name: "thunderbird"
+    state: absent
+  become: true
+  when:
+    - thunderbird_snap_binary.stat.exists
+    - thunderbird_snap_list.rc == 0

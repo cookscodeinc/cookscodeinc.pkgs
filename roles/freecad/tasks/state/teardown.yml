@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# FreeCAD keeps no system-wide data or service of its own, so teardown removes exactly what absent removes.
+# Per-user settings (~/.config/FreeCAD, ~/.local/share/FreeCAD) are never touched: they belong to each user.
+- name: Ensure FreeCAD, its commands and menu entry are removed
+  ansible.builtin.include_tasks: uninstall.yml

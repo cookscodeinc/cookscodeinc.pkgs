@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Native package names for this OS family.
+desktop_base_os_cli_pkg_names: []
+desktop_base_os_gui_pkg_names:
+  - vlc
+  - gimp
+  - inkscape
+  - gthumb
+  - simple-scan
+  - okular
+  - file-roller
+  - gparted
+  - baobab
+  - gnome-disk-utility
+  - remmina
+  - flameshot
+  - transmission-gtk
+  - filezilla

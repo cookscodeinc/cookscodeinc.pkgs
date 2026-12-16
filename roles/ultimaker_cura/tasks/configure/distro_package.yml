@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Opt-in (ultimaker_cura_remove_distro_package): the distribution's Cura packages are purged by name through
+# cookscodeinc.utils.pkg_manager. Libraries they pulled in stay installed (apt autoremove lists them); absent and
+# teardown never reinstall anything.
+- name: Gather installed packages
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Find the distribution's UltiMaker Cura packages
+  ansible.builtin.set_fact:
+    ultimaker_cura_distro_pkgs_found: >-
+      {{ ansible_facts.packages.keys()
+         | select('match', '(' ~ (ultimaker_cura_distro_pkg_patterns | join(')|(')) ~ ')')
+         | list | sort }}
+
+- name: Purge the distribution's UltiMaker Cura packages
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ ultimaker_cura_distro_pkgs_found }}"
+    pkg_manager_state: absent
+    pkg_manager_remove_level: purge
+    pkg_manager_update_cache: false
+  when: ultimaker_cura_distro_pkgs_found | length > 0

@@ -1,0 +1,111 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Require the release AppImage on the controller
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Check the controller copy
+      ansible.builtin.stat:
+        path: "{{ freecad_staged_appimage }}"
+        get_checksum: false
+      register: freecad_staged_file
+
+    - name: Require it
+      ansible.builtin.assert:
+        that:
+          - freecad_staged_appimage | length > 0
+          - freecad_staged_file.stat.exists
+          - >-
+            freecad_staged_appimage | basename
+            is match('FreeCAD_' ~ (freecad_staged_version | regex_escape) ~ '-Linux-')
+        fail_msg: "Set FREECAD_STAGED_APPIMAGE to the FreeCAD {{ freecad_staged_version }} Linux AppImage."
+
+- name: Stage the AppImage, a test account and a stand-in distribution package on the target
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Require a Debian-family target (the stand-in package is a .deb)
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['os_family'] == 'Debian'
+
+    - name: Note which directories existed before the test
+      ansible.builtin.stat:
+        path: "{{ freecad_staged_path }}"
+        get_checksum: false
+      register: freecad_staged_before
+      loop: ["/usr/local/bin", "/usr/local/share/applications", "/opt/freecad"]
+      loop_control:
+        loop_var: freecad_staged_path
+        label: "{{ freecad_staged_path }}"
+
+    - name: Keep that for the removal checks and cleanup
+      ansible.builtin.copy:
+        content: >-
+          {{ dict(freecad_staged_before.results | map(attribute='freecad_staged_path')
+                  | zip(freecad_staged_before.results | map(attribute='stat.exists'))) | to_nice_json }}
+        dest: "{{ freecad_staged_note }}"
+        mode: "0644"
+
+    - name: Require that the role's install directory is not there yet
+      ansible.builtin.assert:
+        that:
+          - not freecad_staged_before.results[2].stat.exists
+
+    - name: Create the release layout
+      ansible.builtin.file:
+        path: "{{ freecad_staged_dir }}/{{ freecad_staged_version }}"
+        state: directory
+        mode: "0755"
+
+    - name: Copy the AppImage under its release name for this architecture
+      ansible.builtin.copy:
+        src: "{{ freecad_staged_appimage }}"
+        dest: >-
+          {{ freecad_staged_dir }}/{{ freecad_staged_version }}/FreeCAD_{{ freecad_staged_version
+          }}-Linux-{{ ansible_facts['architecture'] }}.AppImage
+        mode: "0644"
+
+    - name: Create the test account
+      ansible.builtin.user:
+        name: "{{ freecad_staged_user }}"
+        create_home: false
+        shell: /usr/sbin/nologin
+
+    - name: Build the stand-in distribution package
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          root={{ freecad_staged_dir }}/distro/freecad
+          rm -rf "$root"
+          mkdir -p "$root/DEBIAN" "$root/usr/bin"
+          cat > "$root/DEBIAN/control" <<'CONTROL'
+          Package: freecad
+          Version: 0.19.2+mock
+          Architecture: all
+          Maintainer: cookscodeinc.pkgs tests <tests@invalid>
+          Description: Stand-in for the FreeCAD 0.19 distribution package (role tests)
+          CONTROL
+          for cmd in freecad freecadcmd; do
+            printf '#!/bin/sh\necho "FreeCAD 0.19 distribution stand-in"\n' > "$root/usr/bin/$cmd"
+            chmod 0755 "$root/usr/bin/$cmd"
+          done
+          chmod -R u=rwX,go=rX "$root"
+          dpkg-deb --root-owner-group --build "$root" {{ freecad_staged_dir }}/distro/freecad.deb
+        executable: /bin/bash
+      changed_when: true
+
+    - name: Install the stand-in distribution package
+      ansible.builtin.apt:
+        deb: "{{ freecad_staged_dir }}/distro/freecad.deb"
