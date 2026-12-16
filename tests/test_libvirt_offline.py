@@ -62,7 +62,7 @@ def bundle(root: Path) -> tuple[Path, dict[str, Any], str]:
 def test_offline_is_explicit_and_identity_bound() -> None:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
     assert defaults["libvirt_offline"] is False
-    validate = yaml.safe_load((ROLE / "tasks/configure/00_validate.yml").read_text())
+    validate = yaml.safe_load((ROLE / "tasks/preflight/02_platform.yml").read_text())
     conditions = validate[-1]["ansible.builtin.assert"]["that"]
     assert any("product_uuid" in condition for condition in conditions)
     assert any("virtualization_role" in condition for condition in conditions)

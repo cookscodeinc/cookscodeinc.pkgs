@@ -8,11 +8,17 @@
    openldap_os_*_pkg_names); every <role>_os_* name a vars file sets is used there.
 3. tasks/main.yml loads vars/<os_family>.yml with include_vars and with_first_found on ansible_facts['os_family'].
 4. The lifecycle lives in tasks/state/install.yml, uninstall.yml and teardown.yml, included from tasks/main.yml.
+5. Preflight (decided): the checks that guard every state live in tasks/preflight/. Its main.yml includes
+   numbered steps, 01_state.yml first (the <role>_state check every role has), then the role's own input checks
+   (02_inputs.yml, ...). tasks/main.yml includes preflight/main.yml, with no when, before every state include, so a
+   wrong input stops install, uninstall and teardown alike before anything changes. Preflight is not a configure
+   step: nothing named 00_validate lives under tasks/configure (no exception).
 
 Roles written before this check that do not follow it yet are listed in tests/data/role_pattern_exceptions.txt,
 one "role: rule" per line. That list only shrinks: never add a line; bring the role to the pattern instead.
 """
 
+import re
 from pathlib import Path
 
 import yaml
@@ -47,6 +53,55 @@ def keyed_by_family(value: object) -> bool:
     if isinstance(value, list):
         return any(keyed_by_family(item) for item in value)
     return False
+
+
+INCLUDES = (
+    "ansible.builtin.include_tasks",
+    "ansible.builtin.import_tasks",
+    "include_tasks",
+    "import_tasks",
+)
+STEP = re.compile(r"^0[1-9]_[a-z0-9_]+\.yml$")
+
+
+def included(task: object) -> str | None:
+    """The file a top-level task includes (include_tasks or import_tasks, plain or with file:)."""
+    if not isinstance(task, dict):
+        return None
+    for key in INCLUDES:
+        value = task.get(key)
+        if isinstance(value, dict):
+            value = value.get("file")
+        if isinstance(value, str):
+            return value
+    return None
+
+
+def preflight_problems(role: Path) -> set[str]:
+    """Rule 5; empty when tasks/preflight is in place and runs before every state."""
+    name = role.name
+    if not (role / "tasks/preflight/main.yml").is_file():
+        return {f"{name}: no tasks/preflight"}
+    found: set[str] = set()
+    steps = [included(task) for task in load(role / "tasks/preflight/main.yml") or []]
+    if (
+        not steps
+        or steps[0] != "01_state.yml"
+        or not all(step and STEP.match(step) for step in steps)
+        or steps != sorted(steps)
+        or not all((role / "tasks/preflight" / step).is_file() for step in steps if step)
+    ):
+        found.add(f"{name}: tasks/preflight steps are not numbered from 01_state.yml")
+    tasks = load(role / "tasks/main.yml") or []
+    files = [included(task) for task in tasks]
+    states = [i for i, file in enumerate(files) if file and file.startswith("state/")]
+    if "preflight/main.yml" not in files:
+        found.add(f"{name}: tasks/main.yml does not include preflight/main.yml")
+    else:
+        at = files.index("preflight/main.yml")
+        if "when" in tasks[at] or (states and at > min(states)):
+            found.add(f"{name}: preflight/main.yml is not run before every state")
+    return found
 
 
 def broken() -> set[str]:
@@ -85,6 +140,7 @@ def broken() -> set[str]:
                 or f"state/{state}.yml" not in main
             ):
                 found.add(f"{name}: no tasks/state/{state}.yml")
+        found |= preflight_problems(role)
     return found
 
 
@@ -107,6 +163,15 @@ def test_no_defaults_hold_an_os_family_mapping() -> None:
         line for line in broken() if line.endswith("os-family mapping in defaults")
     )
     assert not mappings, mappings
+
+
+def test_no_validation_is_a_configure_step() -> None:
+    """No exception for this one: the checks that guard every state live in tasks/preflight, not configure."""
+    left = sorted(
+        str(path.relative_to(ROOT))
+        for path in ROLES.glob("*/tasks/configure/00_validate*.yml")
+    )
+    assert not left, f"Move these to tasks/preflight (01_state.yml, 02_inputs.yml, ...): {left}"
 
 
 def test_the_exception_list_only_shrinks() -> None:

@@ -12,6 +12,9 @@
 - name: Load platform package variables
   ansible.builtin.include_vars: "debian.yml"
 
+- name: Run the preflight checks
+  ansible.builtin.include_tasks: "preflight/main.yml"
+
 - name: Inspect existing mail configuration
   ansible.builtin.stat:
     path: "{{ dovecot_config_path }}"
