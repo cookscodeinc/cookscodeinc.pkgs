@@ -104,56 +104,58 @@
 {%- endmacro -%}
 
 
+{%- macro build_location(location) -%}
+    {% if location.restricted | default(false) %}
+{{ build_restricted_location(location) }}
+    {% elif location.proxy_pass is defined %}
+{{ build_proxy_location(location) }}
+    {% elif location.redirect_target is defined %}
+{{ build_redirect_location(location) }}
+    {% else %}
+{{ build_static_location(location) }}
+    {% endif %}
+{%- endmacro -%}
+
+
 {%- macro build_nginx_site(site) -%}
     {#
     # build_nginx_site macro
     #
-    # A universal macro for generating NGINX server blocks across different
-    # service types (PXE, Media, Web, etc.) within the jcook3701 environment.
+    # One server block per site (role cookscodeinc.pkgs.nginx, entries of nginx_sites).
     #
     # Parameters:
-    #   site (dict): A configuration object containing the following keys:
+    #   site (dict): one entry of nginx_sites:
     #     - listen (int): Port to bind the server to (Default: 80).
-    #     - server_name (str): The domain or catch-all name (Default: _).
+    #     - server_name (str): "_" or a name with a dot as given, otherwise "<name>.<nginx_domain_name>".
     #     - root (str): Absolute filesystem path to the site root (Default: /var/www/html).
-    #     - location_path (str): The base URI path for the location block (Default: /).
-    #     - autoindex (str): Directory listing toggle (Default: on).
-    #     - autoindex_exact_size (str): File size formatting toggle (Default: off).
-    #     - autoindex_localtime (str): Timestamp formatting toggle (Default: on).
+    #     - location_path, autoindex*, proxy_pass, restricted, redirect_*, fastcgi_pass: the single location.
+    #     - locations (list): several locations instead, each with location_path and the location keys.
     #
     # Returns:
     #   A rendered NGINX server configuration block.
     #}
+{% set name = site.server_name | default('_') | string %}
 server {
     listen {{ site.listen | default(80) }};
-    server_name {{ site.server_name ~ "." ~ nginx_domain_name | default('_') }};
-
-    {# 1. Check if this is a restricted firewall zone #}
-    {% if site.restricted | default(false) %}
-        {{ build_restricted_location(site) | indent(4) }}
-
-    {# 2. Check if this is a reverse proxy target #}
-    {% elif site.proxy_pass is defined %}
-        {{ build_proxy_location(site) | indent(4) }}
-
-    {# 3. Check if this is an external redirect / forward #}
-    {% elif site.redirect_target is defined %}
-        {{ build_redirect_location(site) | indent(4) }}
-
-    {# 4. Check if this is a PHP application running FastCGI #}
-    {% elif site.fastcgi_pass is defined %}
-        root {{ site.root | default('/var/www/html') }};
-        {{ build_fastcgi_location(site) | indent(4) }}
-
-    {# 5. Default fallback to standard static files (PXE, etc.) #}
-    {% else %}
-        root {{ site.root | default('/var/www/html') }};
-        {{ build_static_location(site) | indent(4) }}
-    {% endif %}
+    server_name {{ name if (name == '_' or '.' in name or nginx_domain_name | length == 0) else name ~ '.' ~ nginx_domain_name }};
+{% if site.fastcgi_pass is defined %}
+    root {{ site.root | default('/var/www/html') }};
+{{ build_fastcgi_location(site) | indent(4, true) }}
+{% elif site.locations is defined %}
+{% if site.root is defined %}
+    root {{ site.root }};
+{% endif %}
+{% for location in site.locations %}
+{{ build_location(location) | indent(4, true) }}
+{% endfor %}
+{% else %}
+{% if site.proxy_pass is not defined and site.redirect_target is not defined %}
+    root {{ site.root | default('/var/www/html') }};
+{% endif %}
+{{ build_location(site) | indent(4, true) }}
+{% endif %}
 }
 {%- endmacro -%}
-
-{# Call the macro for the specific item being looped by Ansible #}
-{% for site in nginx_sites %}
-{{ build_nginx_site(site) }}
-{% endfor %}
+{{ nginx_marker }}
+# Site "{{ nginx_site.name }}"; edit nginx_sites in the inventory, not this file.
+{{ build_nginx_site(nginx_site) }}

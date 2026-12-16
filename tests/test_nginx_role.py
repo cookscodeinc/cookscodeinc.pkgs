@@ -1,0 +1,127 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""cookscodeinc.pkgs.nginx follows the role standards and takes its sites from the inventory (decided)."""
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+
+ROLE = Path(__file__).resolve().parents[1] / "roles/nginx"
+
+
+def load(relative: str) -> Any:
+    return yaml.safe_load((ROLE / relative).read_text(encoding="utf-8"))
+
+
+def render(template: str, family: str = "debian", **values: Any) -> str:
+    env = Environment(loader=FileSystemLoader(ROLE / "templates"), undefined=StrictUndefined, trim_blocks=True)
+    context = {**load("defaults/main.yml"), **load(f"vars/{family}.yml")}
+    context.update(
+        nginx_domain_name="example.test",
+        nginx_marker="# Managed by cookscodeinc.pkgs.nginx",
+        nginx_user=context["nginx_os_user"],
+        nginx_sites_include=context["nginx_os_sites_include"],
+        nginx_modules_include=context["nginx_os_modules_include"],
+    )
+    context.update(values)
+    return env.get_template(template).render(**context)
+
+
+def site(**entry: Any) -> str:
+    return render("nginx_site.j2", nginx_site={"name": "s", **entry})
+
+
+def test_sites_come_from_the_inventory_not_the_role() -> None:
+    assert load("defaults/main.yml")["nginx_sites"] == []
+    assert not (ROLE / "vars/sites").exists()
+    assert "nginx_sites" not in load("vars/main.yml")
+
+
+@pytest.mark.parametrize("family", ["debian", "redhat", "archlinux"])
+def test_os_family_names(family: str) -> None:
+    names = load(f"vars/{family}.yml")
+    assert all(name.startswith("nginx_os_") for name in names)
+    combined = (ROLE / "vars/main.yml").read_text(encoding="utf-8")
+    assert all(name in combined for name in names)
+    conf = render("nginx.conf.j2", family)
+    assert f"user {names['nginx_os_user']};" in conf
+    assert conf.startswith("# Managed by cookscodeinc.pkgs.nginx")
+    if names["nginx_os_sites_include"]:
+        assert f"include {names['nginx_os_sites_include']};" in conf
+    else:
+        assert "sites-enabled" not in conf
+
+
+def test_packages_go_through_pkg_manager() -> None:
+    for state in ("install", "uninstall", "teardown"):
+        text = (ROLE / f"tasks/state/{state}.yml").read_text(encoding="utf-8")
+        assert "cookscodeinc.utils.pkg_manager" in text
+        assert "ansible.builtin.package:" not in text
+    assert "pkg_manager_remove_level: purge" in (ROLE / "tasks/state/teardown.yml").read_text(encoding="utf-8")
+
+
+def test_configuration_is_checked_before_nginx_starts() -> None:
+    tasks = [t["name"] for t in load("tasks/state/install.yml")]
+    assert tasks.index("Check the whole configuration before nginx loads it") < tasks.index(
+        "Ensure nginx is started and enabled at boot")
+
+
+def test_unlisted_sites_the_role_wrote_are_removed_and_others_kept() -> None:
+    tasks = {t["name"]: t for t in load("tasks/configure/sites.yml")}
+    found = tasks["Find the site files the role wrote before"]["ansible.builtin.find"]
+    assert found["contains"] == "^{{ nginx_marker }}$"
+    stale = tasks["Remove sites the role wrote that are no longer listed"]["vars"]["nginx_stale_sites"]
+    assert "nginx_managed_sites.files" in stale and "reject('in'" in stale
+    teardown = (ROLE / "tasks/state/teardown.yml").read_text(encoding="utf-8")
+    assert 'contains: "^{{ nginx_marker }}$"' in teardown
+
+
+@pytest.mark.parametrize(
+    ("server_name", "expected"),
+    [("_", "server_name _;"), ("cockpit", "server_name cockpit.example.test;"),
+     ("files.example.org", "server_name files.example.org;")],
+)
+def test_server_names(server_name: str, expected: str) -> None:
+    assert expected in site(server_name=server_name)
+
+
+def test_static_and_proxy_sites() -> None:
+    static = site(root="/var/www/html/pxe", autoindex="on")
+    assert "root /var/www/html/pxe;" in static and "autoindex on;" in static
+    proxy = site(server_name="cockpit", proxy_pass="https://127.0.0.1:9090", is_websocket=True)
+    assert "proxy_pass https://127.0.0.1:9090;" in proxy
+    assert 'proxy_set_header Connection "upgrade";' in proxy
+    assert "root " not in proxy
+
+
+def test_restricted_location_inside_a_public_site() -> None:
+    """The case pxe_windows needs: a public folder with a few files only the install subnet may read."""
+    text = site(
+        root="/var/www/html",
+        locations=[
+            {"location_path": "/pub/", "autoindex": "on"},
+            {"location_path": "~ ^/pub/(start\\.cmd|autounattend.*\\.xml)$", "restricted": True,
+             "allowed_ips": ["10.0.0.0/24"]},
+        ],
+    )
+    assert "location /pub/ {" in text
+    secret = text.split("location ~ ^/pub/", 1)[1]
+    assert "allow 10.0.0.0/24;" in secret and "deny all;" in secret
+    assert text.count("server {") == 1
+
+
+def test_site_files_carry_the_marker() -> None:
+    assert site(root="/srv").startswith("# Managed by cookscodeinc.pkgs.nginx")
+
+
+def test_every_default_is_specified_and_documented() -> None:
+    defaults = load("defaults/main.yml")
+    options = load("meta/argument_specs.yml")["argument_specs"]["main"]["options"]
+    readme = (ROLE / "README.md").read_text(encoding="utf-8")
+    assert set(defaults) == set(options)
+    for name, value in defaults.items():
+        assert options[name]["default"] == value, name
+        assert f"`{name}`" in readme, name

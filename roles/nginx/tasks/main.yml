@@ -3,7 +3,9 @@
 ---
 - name: Display nginx role state
   ansible.builtin.debug:
-    msg: "{{ nginx_state }}"
+    msg:
+      - "nginx_state: {{ nginx_state }}"
+      - "nginx_sites: {{ nginx_sites | map(attribute='name') | list }}"
   when: nginx_debug | bool
 
 - name: Load Nginx OS-specific variables
@@ -12,13 +14,32 @@
     - "{{ ansible_facts['os_family'] | lower }}.yml"
   loop_control:
     loop_var: nginx_vars_file
-    label: "{{ nginx_vars_file }}"
+    label: "Loading variables file: {{ nginx_vars_file }}"
 
+- name: Validate the sites
+  ansible.builtin.assert:
+    that:
+      - nginx_sites | map(attribute='name', default='') | select('match', '^[a-z0-9][a-z0-9._-]*$') | list | length
+        == nginx_sites | length
+      - nginx_sites | map(attribute='name') | unique | list | length == nginx_sites | length
+    fail_msg: "Every entry of nginx_sites needs a unique name made of a-z, 0-9, '.', '_' and '-'."
+  when: nginx_state | default('present') == 'present'
 
-- name: Install Nginx binaries
-  ansible.builtin.import_tasks: install.yml
+- name: Gather target host package facts before removing
+  ansible.builtin.package_facts:
+    manager: auto
+  when: nginx_state | default('present') in ['absent', 'teardown']
+
+- name: Install Nginx
+  ansible.builtin.include_tasks: state/install.yml
   when: nginx_state | default('present') == 'present'
 
 - name: Uninstall Nginx
-  ansible.builtin.include_tasks: uninstall.yml
-  when: nginx_state | default('present') in ['absent', 'teardown']
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when:
+    - nginx_state | default('present') == 'absent'
+    - nginx_pkg_names[0] in ansible_facts.packages | default({})
+
+- name: Teardown Nginx
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: nginx_state | default('present') == 'teardown'

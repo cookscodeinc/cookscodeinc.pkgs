@@ -1,27 +1,18 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-nginx_sites_available_dir: /etc/nginx/sites-available
-nginx_sites_enabled_dir: /etc/nginx/sites-enabled
-
-# A master list of all sites your role knows how to build
-nginx_sites:
-  - { server_vars: default.yml }
-  - { server_vars: pxeboot.yml }
-  - { server_vars: plex.yml }
-  - { server_vars: mixxx.yml }
-
-nginx_main_config:
-  user: www-data
-  worker_processes: auto
-  pid: /run/nginx.pid
-  error_log: /var/log/nginx/error.log
-  events:
-    worker_connections: 768
-    multi_accept: "off"
-  http:
-    sendfile: "on"
-    tcp_nopush: "on"
-    ssl_protocols: "TLSv1.2 TLSv1.3"
-    gzip: "on"
-    access_log: "/var/log/nginx/access.log"
+nginx_pkg_names: >-
+  {{ _nginx_pkg_names_override | default(nginx_os_pkg_names | default(['nginx']), true) }}
+nginx_service: "{{ nginx_os_service | default('nginx') }}"
+nginx_user: "{{ nginx_os_user | default('www-data') }}"
+# Where site files are written, where they are linked to be enabled ('' = no links), and what nginx.conf includes
+# for them ('' = already included through conf.d).
+nginx_site_dir: "{{ nginx_os_site_dir | default('/etc/nginx/conf.d') }}"
+nginx_site_link_dir: "{{ nginx_os_site_link_dir | default('') }}"
+nginx_sites_include: "{{ nginx_os_sites_include | default('') }}"
+nginx_modules_include: "{{ nginx_os_modules_include | default('') }}"
+# The package's own example site, removed while nginx_remove_default_site is true ('' = none).
+nginx_default_site: "{{ nginx_os_default_site | default('') }}"
+nginx_main_conf: "/etc/nginx/nginx.conf"
+# First line of every file the role writes; the role only replaces or removes site files that carry it.
+nginx_marker: "# Managed by cookscodeinc.pkgs.nginx"

@@ -1,0 +1,11 @@
+---
+breaking_changes:
+  - >-
+    nginx - sites are passed in nginx_sites (one entry per site, see the README) instead of picking built-in site
+    files with nginx_enabled_sites; the built-in vars/sites files are gone and their values belong in the inventory.
+minor_changes:
+  - >-
+    nginx - brought to the role standards: OS-family names in vars/<os_family>.yml (Debian, EL, Arch), lifecycle in
+    tasks/state, packages through cookscodeinc.utils.pkg_manager, nginx -t before nginx loads a change, several
+    locations per site with client limits, and removal of sites the role wrote that are no longer listed. teardown
+    purges the package and removes the role's site files.

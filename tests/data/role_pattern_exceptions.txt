@@ -122,11 +122,6 @@ naps: vars/debian.yml name without naps_os_
 nfs_utils: vars/archlinux.yml name without nfs_utils_os_
 nfs_utils: vars/debian.yml name without nfs_utils_os_
 nfs_utils: vars/redhat.yml name without nfs_utils_os_
-nginx: no tasks/state/install.yml
-nginx: no tasks/state/teardown.yml
-nginx: no tasks/state/uninstall.yml
-nginx: vars/debian.yml name without nginx_os_
-nginx: vars/redhat.yml name without nginx_os_
 nvidia: vars/debian.yml name without nvidia_os_
 nvidia_container_toolkit: vars/debian.yml name without nvidia_container_toolkit_os_
 openldap: vars/archlinux.yml name without openldap_os_

@@ -3,7 +3,7 @@
 ---
 argument_specs:
   main:
-    short_description: "Configure nginx role inputs."
+    short_description: "Install nginx, write nginx.conf and the sites passed in nginx_sites."
     options:
       nginx_state:
         type: "str"
@@ -12,7 +12,13 @@ argument_specs:
           - "present"
           - "absent"
           - "teardown"
-        description: "`present` installs; `absent` and `teardown` uninstall the packages."
+        description: >-
+          `present` installs and configures; `absent` removes the package (configuration stays); `teardown` purges
+          the package and removes the site files the role wrote.
+      nginx_debug:
+        type: "bool"
+        description: "Display the requested role state and site names."
+        default: false
       nginx_top_level_domain:
         type: "str"
         description: "Top-level domain component."
@@ -23,11 +29,32 @@ argument_specs:
         default: "example"
       nginx_domain_name:
         type: "str"
-        description: "DNS domain used by the service."
-      nginx_enabled_sites:
-        type: "list"
-        description: "Site configuration list."
-      nginx_debug:
+        description: "Domain appended to a site's server_name that has no dot."
+        default: "{{ nginx_second_level_domain }}.{{ nginx_top_level_domain }}"
+      nginx_remove_default_site:
         type: "bool"
-        description: "Display the requested role state without exposing configuration secrets."
-        default: false
+        description: "Remove the package's own example site (Debian's sites-enabled/default)."
+        default: true
+      nginx_main_config:
+        type: "dict"
+        description: "Global nginx.conf settings: worker_processes, pid, error_log, events and http blocks."
+        default:
+          worker_processes: "auto"
+          pid: "/run/nginx.pid"
+          error_log: "/var/log/nginx/error.log"
+          events:
+            worker_connections: 768
+            multi_accept: "off"
+          http:
+            sendfile: "on"
+            tcp_nopush: "on"
+            ssl_protocols: "TLSv1.2 TLSv1.3"
+            gzip: "on"
+            access_log: "/var/log/nginx/access.log"
+      nginx_sites:
+        type: "list"
+        elements: "dict"
+        description: >-
+          Sites, one <name>.conf each (keys in defaults/main.yml and the README). A site the role wrote that is no
+          longer listed is removed.
+        default: []

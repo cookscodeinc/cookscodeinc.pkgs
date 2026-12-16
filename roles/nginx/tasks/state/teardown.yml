@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Purges the package and removes the site files and links the role wrote (files carrying nginx_marker). Site files
+# someone else wrote and web content (site roots such as /var/www) are never touched.
+- name: Stop and disable nginx
+  ansible.builtin.service:
+    name: "{{ nginx_service }}"
+    state: stopped
+    enabled: false
+  become: true
+  failed_when: false
+
+- name: Find the site files the role wrote
+  ansible.builtin.find:
+    paths: "{{ nginx_site_dir }}"
+    patterns: ["*.conf"]
+    contains: "^{{ nginx_marker }}$"
+    read_whole_file: false
+  register: nginx_managed_sites
+  become: true
+
+- name: Remove the enable links of the role's sites
+  ansible.builtin.file:
+    path: "{{ nginx_site_link_dir }}/{{ nginx_managed_site.path | basename }}"
+    state: absent
+  become: true
+  loop: "{{ nginx_managed_sites.files }}"
+  loop_control:
+    loop_var: nginx_managed_site
+    label: "{{ nginx_managed_site.path | basename }}"
+  when: nginx_site_link_dir | length > 0
+
+- name: Remove the role's site files
+  ansible.builtin.file:
+    path: "{{ nginx_managed_site.path }}"
+    state: absent
+  become: true
+  loop: "{{ nginx_managed_sites.files }}"
+  loop_control:
+    loop_var: nginx_managed_site
+    label: "{{ nginx_managed_site.path | basename }}"
+
+- name: Purge the nginx packages
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ nginx_pkg_names }}"
+    pkg_manager_state: absent
+    pkg_manager_remove_level: purge
+    pkg_manager_update_cache: false

@@ -141,7 +141,9 @@ http {
 	##
 
 	include /etc/nginx/conf.d/*.conf;
-	include /etc/nginx/sites-enabled/*;
+{% if nginx_sites_include | length > 0 %}
+	include {{ nginx_sites_include }};
+{% endif %}
 }
 {%- endmacro -%}
 
@@ -154,8 +156,7 @@ http {
 	#
 	# Parameters:
 	#   global_settings (dict): Root-level directives and sub-config blocks.
-	#     - user (str): System user for worker processes (Default: www-data).
-	#     - worker_processes (str/int): Number of worker processes (Default: auto).
+		#     - worker_processes (str/int): Number of worker processes (Default: auto).
 	#     - pid (str): Path to the PID file (Default: /run/nginx.pid).
 	#     - error_log (str): Path to the error log (Default: /var/log/nginx/error.log).
 	#     - events (dict): Dictionary passed to nginx_events_conf.
@@ -164,15 +165,18 @@ http {
 	# Returns:
 	#   A fully rendered nginx.conf file.
 	#}
-user {{ global_settings.user | default('www-data') }};
+user {{ nginx_user }};
 worker_processes {{ global_settings.worker_processes | default('auto') }};
 pid {{ global_settings.pid | default('/run/nginx.pid') }};
 error_log {{ global_settings.error_log | default('/var/log/nginx/error.log') }};
-include /etc/nginx/modules-enabled/*.conf;
+{% if nginx_modules_include | length > 0 %}
+include {{ nginx_modules_include }};
+{% endif %}
 
 	{{- nginx_events_conf(global_settings.events | default({})) }}
 
 	{{- nginx_http_conf(global_settings.http | default({})) }}
 {%- endmacro -%}
 
-{{- nginx_conf(nginx_main_config | default({})) }}
+{{ nginx_marker }}
+{{ nginx_conf(nginx_main_config | default({})) }}

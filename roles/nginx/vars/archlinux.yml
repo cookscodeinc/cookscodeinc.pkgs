@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Arch Linux: the package ships no site folder; the role uses /etc/nginx/sites and includes it.
+nginx_os_pkg_names:
+  - nginx
+nginx_os_service: "nginx"
+nginx_os_user: "http"
+nginx_os_site_dir: "/etc/nginx/sites"
+nginx_os_site_link_dir: ""
+nginx_os_sites_include: "/etc/nginx/sites/*.conf"
+nginx_os_modules_include: ""
+nginx_os_default_site: ""

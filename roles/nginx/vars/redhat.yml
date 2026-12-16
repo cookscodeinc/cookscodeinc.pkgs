@@ -1,7 +1,13 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-nginx_service: nginx
-
-nginx_pkg_names:
+# EL: sites are files in conf.d, which nginx.conf already includes; no enable links.
+nginx_os_pkg_names:
   - nginx
+nginx_os_service: "nginx"
+nginx_os_user: "nginx"
+nginx_os_site_dir: "/etc/nginx/conf.d"
+nginx_os_site_link_dir: ""
+nginx_os_sites_include: ""
+nginx_os_modules_include: "/usr/share/nginx/modules/*.conf"
+nginx_os_default_site: ""
