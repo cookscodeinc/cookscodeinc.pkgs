@@ -28,13 +28,13 @@
 
 - name: "Resolve the listed devices of {{ mdadm_array.name }}"
   ansible.builtin.command:
-    argv: ["readlink", "--canonicalize-existing", "{{ mdadm_device }}"]
+    argv: ["readlink", "--canonicalize-existing", "{{ mdadm_listed_device }}"]
   register: mdadm_resolved
   changed_when: false
   failed_when: mdadm_resolved.rc != 0
   loop: "{{ mdadm_array.devices }}"
   loop_control:
-    loop_var: mdadm_device
+    loop_var: mdadm_listed_device
 
 - name: "Report {{ mdadm_array.name }} (adopted, never changed)"
   ansible.builtin.debug:
@@ -95,7 +95,7 @@
           loop: "{{ mdadm_resolved.results }}"
           loop_control:
             loop_var: mdadm_disk
-            label: "{{ mdadm_disk.mdadm_device }}"
+            label: "{{ mdadm_disk.mdadm_listed_device }}"
           become: true
 
         - name: "Require blank, unmounted disks for {{ mdadm_array.name }}"
@@ -107,15 +107,16 @@
               - __parts[3] | trim | length == 0
               - __parts[4] | trim | length == 0
             fail_msg: >-
-              {{ mdadm_check.mdadm_disk.mdadm_device }} ({{ mdadm_check.mdadm_disk.stdout }}) is not a blank disk:
-              type {{ __parts[0] | trim }}, mounted at [{{ __parts[1] | trim }}], partitions [{{ __parts[2] | trim }}],
-              signatures [{{ __parts[3] | trim }}], RAID member [{{ __parts[4] | trim }}]. Back it up and clear it by
-              hand (sudo wipefs --all <disk>) first. Nothing was changed.
+              {{ mdadm_check.mdadm_disk.mdadm_listed_device }} ({{ mdadm_check.mdadm_disk.stdout }}) is not a blank
+              disk: type {{ __parts[0] | trim }}, mounted at [{{ __parts[1] | trim }}],
+              partitions [{{ __parts[2] | trim }}], signatures [{{ __parts[3] | trim }}],
+              RAID member [{{ __parts[4] | trim }}]. Back it up and clear it by hand (sudo wipefs --all <disk>) first.
+              Nothing was changed.
             quiet: true
           loop: "{{ mdadm_disks.results }}"
           loop_control:
             loop_var: mdadm_check
-            label: "{{ mdadm_check.mdadm_disk.mdadm_device }}"
+            label: "{{ mdadm_check.mdadm_disk.mdadm_listed_device }}"
           vars:
             __parts: "{{ (mdadm_check.stdout ~ '\n').split('==') }}"
 
@@ -128,7 +129,7 @@
           loop: "{{ mdadm_resolved.results }}"
           loop_control:
             loop_var: mdadm_disk
-            label: "{{ mdadm_disk.mdadm_device }}"
+            label: "{{ mdadm_disk.mdadm_listed_device }}"
           become: true
 
         # The last stop before an erase. A run with no terminal gets no answer, so it stops here too.
@@ -140,7 +141,7 @@
               About to ERASE these disks and build RAID {{ mdadm_array.level }} array /dev/md/{{ mdadm_array.name }}.
               Everything on them will be lost.
               {% for mdadm_size in mdadm_sizes.results %}
-                {{ mdadm_size.mdadm_disk.mdadm_device }}
+                {{ mdadm_size.mdadm_disk.mdadm_listed_device }}
                   -> {{ mdadm_size.mdadm_disk.stdout }}, {{ mdadm_size.stdout | trim }} bytes
               {% endfor %}
               Check these are the right disks and that they are backed up.

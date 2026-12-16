@@ -1,0 +1,7 @@
+---
+bugfixes:
+  - >-
+    mdadm - the loop over an array's listed devices used ``loop_var: mdadm_device``, a name ``vars/main.yml`` still
+    set (``md0``, used nowhere), so every run warned "The loop variable 'mdadm_device' is already in use". The loop
+    variable is now ``mdadm_listed_device`` and the unused variable is gone. A new test stops any role from reusing
+    one of its own variable names as a loop variable.
