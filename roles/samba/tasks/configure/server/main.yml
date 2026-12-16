@@ -35,7 +35,6 @@
   ansible.builtin.include_tasks: nt4/main.yml
   when: samba_deployment_mode == "nt4_member"
 
-# TODO: Possible future setup but not likely unless large amount of requests
-# - name: Execute Samba Standalone Server Engine branch
-#   ansible.builtin.include_tasks: standalone/main.yml
-#   when: samba_deployment_mode == "standalone"
+- name: Execute Samba Standalone File Server Engine branch
+  ansible.builtin.include_tasks: standalone/main.yml
+  when: samba_deployment_mode == "standalone"

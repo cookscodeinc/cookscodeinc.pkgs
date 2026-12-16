@@ -14,6 +14,19 @@ argument_specs:
         description: >-
           NT4 domain controller mode: write realm, kerberos method = dedicated keytab and dedicated keytab
           file so smbd takes Kerberos tickets.
+      samba_standalone_passdb:
+        type: "str"
+        default: "tdbsam"
+        choices: ["tdbsam", "ldapsam"]
+        description: >-
+          Standalone file server mode: where users and their Samba passwords come from. tdbsam keeps them in a
+          local database on this server; ldapsam reads them from OpenLDAP (samba_ldap_* and samba_ldap_secret).
+      samba_standalone_kerberos:
+        type: "bool"
+        default: false
+        description: >-
+          Standalone file server mode: write realm, kerberos method = dedicated keytab and dedicated keytab file
+          so smbd takes Kerberos tickets from the realm's KDC.
 
       # Control switches
       samba_state:

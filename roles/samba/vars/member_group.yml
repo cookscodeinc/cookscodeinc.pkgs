@@ -21,6 +21,7 @@ samba_passdb_backend: >-
   {{ _samba_passdb_backend_override | default(
     samba_ldap_passdb_backend if samba_deployment_mode in ['nt4_pdc', 'nt4_member']
     else 'samba4' if samba_deployment_mode == 'addc'
+    else samba_ldap_passdb_backend if samba_deployment_mode == 'standalone' and samba_standalone_passdb == 'ldapsam'
     else 'tdbsam'
   ) | trim }}
 
@@ -28,6 +29,7 @@ samba_passdb_backend: >-
 # Automatically handles kerberos method directives for SSSD setups
 samba_kerberos_method: >-
   {{ 'dedicated keytab' if samba_deployment_mode == 'ads_member'
+     else 'dedicated keytab' if samba_deployment_mode == 'standalone' and samba_standalone_kerberos | bool
      else 'secrets and keytab' if samba_deployment_mode == 'addc'
      else 'none' }}
 

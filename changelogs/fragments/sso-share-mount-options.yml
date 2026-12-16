@@ -16,6 +16,12 @@ minor_changes:
   - >-
     samba - ``samba_nt4_kerberos`` (default false) adds realm, ``kerberos method = dedicated keytab`` and the dedicated
     keytab file to the NT4 domain controller settings so smbd can take Kerberos tickets from ``sec=krb5`` mounts.
+  - >-
+    samba - ``samba_deployment_mode: standalone`` now works (it was listed but had no template or tasks): a file
+    server with no domain. ``samba_standalone_passdb`` keeps users and Samba passwords in a local ``tdbsam``
+    database (default) or reads them from OpenLDAP (``ldapsam``); ``samba_standalone_kerberos`` (default false)
+    writes realm and a dedicated keytab so smbd takes Kerberos tickets from the realm's KDC. README rewritten with
+    the six modes.
 bugfixes:
   - >-
     nfs_utils - ``nfs.conf`` ``[mountd]`` now writes ``manage-gids = y`` (``nfs_utils_mountd_manage_gids``, default

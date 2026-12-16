@@ -127,6 +127,90 @@ def test_samba_nt4_kerberos_is_opt_in() -> None:
         assert expected in lines
 
 
+def standalone_lines(**extra: object) -> list[str]:
+    return render(
+        "samba",
+        "global.standalone.j2",
+        "global_standalone_settings",
+        samba_server_role="standalone server",
+        samba_security_mode="user",
+        samba_realm="example.com",
+        samba_file={"keytab": "/etc/samba.keytab"},
+        samba_ldap_suffix="dc=example,dc=com",
+        samba_ldap_proto="ldaps",
+        **extra,
+    )
+
+
+def test_samba_standalone_defaults_to_a_local_password_database() -> None:
+    """decided: standalone is the SSO file-server mode; tdbsam stays the quick default."""
+    values = defaults("samba")
+    assert values["samba_standalone_passdb"] == "tdbsam"
+    assert values["samba_standalone_kerberos"] is False
+    lines = standalone_lines(samba_passdb_backend="tdbsam")
+    assert "server role = standalone server" in lines
+    assert "security = user" in lines
+    assert "passdb backend = tdbsam" in lines
+    assert "map to guest = never" in lines
+    assert not [line for line in lines if line.startswith(("realm", "kerberos method", "dedicated keytab", "ldap "))]
+    assert not [line for line in lines if line.startswith(("domain master", "logon ", "add user script"))]
+
+
+def test_samba_standalone_ldapsam_and_kerberos() -> None:
+    lines = standalone_lines(
+        samba_standalone_passdb="ldapsam",
+        samba_passdb_backend="ldapsam:ldaps://ldap.example.com:636",
+        samba_standalone_kerberos=True,
+    )
+    for expected in (
+        "passdb backend = ldapsam:ldaps://ldap.example.com:636",
+        "ldap suffix = dc=example,dc=com",
+        "ldap ssl = off",
+        "realm = example.com",
+        "kerberos method = dedicated keytab",
+        "dedicated keytab file = /etc/samba.keytab",
+    ):
+        assert expected in lines
+
+
+def member_group(name: str, **context: object) -> str:
+    text = yaml.safe_load((ROLES / "samba/vars/member_group.yml").read_text())[name]
+    env = jinja2.Environment(undefined=jinja2.StrictUndefined)
+    env.filters["bool"] = to_bool
+    return env.from_string(text).render(**context).strip()
+
+
+def test_samba_standalone_mode_picks_its_passdb_and_kerberos_method() -> None:
+    base = {"samba_deployment_mode": "standalone", "samba_ldap_passdb_backend": "ldapsam:ldaps://ldap:636"}
+    assert member_group("samba_server_role", **base) == "standalone server"
+    assert member_group("samba_security_mode", **base) == "user"
+    assert member_group("samba_passdb_backend", samba_standalone_passdb="tdbsam", **base) == "tdbsam"
+    assert member_group("samba_passdb_backend", samba_standalone_passdb="ldapsam", **base) == "ldapsam:ldaps://ldap:636"
+    kerberos = {"samba_deployment_mode": "standalone"}
+    assert member_group("samba_kerberos_method", samba_standalone_kerberos=True, **kerberos) == "dedicated keytab"
+    assert member_group("samba_kerberos_method", samba_standalone_kerberos=False, **kerberos) == "none"
+    nt4 = {
+        "samba_deployment_mode": "nt4_pdc",
+        "samba_ldap_passdb_backend": "ldapsam:x",
+        "samba_standalone_passdb": "tdbsam",
+    }
+    assert member_group("samba_passdb_backend", **nt4) == "ldapsam:x"  # other modes unchanged
+
+
+def test_samba_standalone_branch_is_wired() -> None:
+    tasks = yaml.safe_load((ROLES / "samba/tasks/configure/server/main.yml").read_text())
+    branch = next(t for t in tasks if t.get("ansible.builtin.include_tasks") == "standalone/main.yml")
+    assert branch["when"] == 'samba_deployment_mode == "standalone"'
+    steps = {
+        t["name"]: t for t in yaml.safe_load((ROLES / "samba/tasks/configure/server/standalone/main.yml").read_text())
+    }
+    secret = steps["Store the OpenLDAP passdb manager secret in Samba's secrets database"]
+    assert secret["no_log"] is True and secret["when"] == "samba_standalone_passdb == 'ldapsam'"
+    assert steps["Execute Samba user provisioning engine (local tdbsam database)"]["when"] == (
+        "samba_standalone_passdb == 'tdbsam'"
+    )
+
+
 def test_nfs_conf_writes_manage_gids_as_its_own_key() -> None:
     values = defaults("nfs_utils")
     assert values["nfs_utils_mountd_manage_gids"] is True
@@ -143,7 +227,7 @@ def test_argument_specs_list_every_new_option() -> None:
         "sssd": ["sssd_krb5_ccname_template", "sssd_kcm_ccache_storage"],
         "autofs": ["autofs_manage_sss_db_dir"],
         "openldap": ["openldap_autofs_cifs_options", "openldap_autofs_nfs_options"],
-        "samba": ["samba_nt4_kerberos"],
+        "samba": ["samba_nt4_kerberos", "samba_standalone_passdb", "samba_standalone_kerberos"],
         "nfs_utils": ["nfs_utils_mountd_manage_gids", "nfs_utils_mountd_options"],
     }
     for role, names in expected.items():

@@ -10,7 +10,7 @@ samba_is_file_server: false
 # "ads_member"  - Modern Active Directory Member file server (No domain, hands ID & Kerberos auth to SSSD)
 # "nt4_pdc"     - Classic Primary Domain Controller (Samba hosts domain, reads OpenLDAP directly via ldapsam)
 # "nt4_member"  - Classic Domain Member storage node (No domain, loops back to PDC/OpenLDAP for passwords)
-# "standalone"  - Basic Standalone workgroup storage node (No domain, completely isolated local tdbsam file database)
+# "standalone"  - Standalone file server (No domain; local tdbsam or OpenLDAP ldapsam passwords, optional Kerberos)
 # "client"      - Dedicated Client workspace node (Samba utilities and remote mount tools configuration)
 samba_deployment_mode: "nt4_pdc"
 
@@ -139,3 +139,12 @@ samba_client_mounts: []
 # (samba_file.keytab, /etc/samba.keytab, which the kerberos role fills with the cifs/ key) so smbd can
 # take Kerberos tickets from sec=krb5 mounts. false (default) keeps today's password-only setup.
 samba_nt4_kerberos: false
+
+# Standalone file server mode only (samba_deployment_mode: standalone).
+# Where users and their Samba passwords come from: "tdbsam" (default) keeps them in a local database on this
+# server (quick setup); "ldapsam" reads them from OpenLDAP with the samba_ldap_* settings and samba_ldap_secret.
+samba_standalone_passdb: "tdbsam"
+# true writes realm, kerberos method and dedicated keytab file (samba_file.keytab, which the kerberos role fills
+# with the cifs/ key) so smbd takes Kerberos tickets from the realm's KDC (sec=krb5 mounts). false (default)
+# keeps password-only access.
+samba_standalone_kerberos: false
