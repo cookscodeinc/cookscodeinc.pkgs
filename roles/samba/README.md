@@ -30,6 +30,38 @@ samba_standalone_kerberos: true      # take Kerberos tickets from the realm's KD
 - `samba_standalone_kerberos: true` writes `realm`, `kerberos method = dedicated keytab` and `dedicated keytab file` (`/etc/samba.keytab`, filled with the `cifs/` key by the kerberos role). A user who opens a share with a ticket is the Unix account of the same name (SSSD or local). Clients without a ticket, such as Windows or WinPE, still open shares with a name and password.
 - Guests are refused (`map to guest = never`), and there are no domain logons, logon scripts or profiles.
 
+## Active Directory domain
+
+A Samba AD domain brings its own directory and Kerberos KDC. The usual layout is two or more domain controllers that replicate each other, file shares on a separate member server, and Linux clients joined with SSSD.
+
+### Domain controllers (`addc`)
+
+```yaml
+samba_deployment_mode: "addc"
+samba_primary_dc: "dc1.example.com"           # provisions the domain (samba-tool domain provision --use-rfc2307)
+samba_additional_dcs: ["dc2.example.com"]     # join as replicating DCs (samba-tool domain join ... DC)
+samba_admin_password: "{{ vault_samba_admin_password }}"
+```
+
+- Before provisioning or joining, the role moves any existing `smb.conf` to `smb.conf.pre-addc`, stops, disables and masks the file-server services (`samba_addc_mask_file_services`), and unmasks the AD DC service (`samba-ad-dc`, `samba` on RHEL).
+- `samba_addc_manage_krb5_conf` (default `true`) installs samba-tool's `private/krb5.conf` as `/etc/krb5.conf`. Set it `false` if another role manages that file on the same host.
+- `samba_addc_dns_backend` is passed to samba-tool; the built-in DNS server forwards to `samba_dns_forwarders`.
+- Samba advises against serving file shares from a domain controller; use a member server for them.
+
+### Member file server (`ads_member`)
+
+```yaml
+samba_deployment_mode: "ads_member"
+samba_ads_member_join: true              # net ads join, then the machine keys go to /etc/samba.keytab
+samba_ads_member_idmap_backend: "sss"    # or "ad" (rfc2307 uidNumber/gidNumber) or "rid"
+```
+
+- `samba_ads_member_join` (default `false`) joins with `samba_admin_user` / `samba_admin_password`, skipped when `net ads testjoin` passes.
+- `samba_ads_member_idmap_backend` (default empty, none written) maps the domain's users and groups: `sss` asks SSSD (needs the `sssd-winbind-idmap` package), `ad` reads rfc2307 IDs, `rid` derives them from SIDs.
+- The host needs SSSD running with the AD provider (the sssd role: `sssd_id_provider: ad`).
+
+Linux clients join with the sssd role (`sssd_id_provider: ad`, `sssd_ad_join: true`, `sssd_ad_ldap_id_mapping: false` for an rfc2307 domain).
+
 ## Kerberos in NT4 domain controller mode
 
 `samba_nt4_kerberos` (default `false`) adds `realm`, `kerberos method = dedicated keytab` and `dedicated keytab file` (`/etc/samba.keytab`, filled with the `cifs/` key by the kerberos role) to the NT4 settings, so smbd can take Kerberos tickets from `sec=krb5` mounts.
@@ -37,12 +69,13 @@ samba_standalone_kerberos: true      # take Kerberos tickets from the realm's KD
 ## Requirements
 
 - Ansible 2.10 or later.
-- For Kerberos (`samba_standalone_kerberos`, `samba_nt4_kerberos`, `ads_member`): a `cifs/<host>` key in `/etc/samba.keytab`, made by the kerberos role.
+- For Kerberos with your own KDC (`samba_standalone_kerberos`, `samba_nt4_kerberos`): a `cifs/<host>` key in `/etc/samba.keytab`, made by the kerberos role. In `ads_member` the domain join writes the keys there instead (`samba_ads_member_join`).
+- For `addc` and `ads_member`: DNS that resolves the domain (the domain controllers' built-in DNS or your own) and time in sync.
 - For `ldapsam`: an OpenLDAP directory with the Samba schema (the openldap role) and its manager password in `samba_ldap_secret`.
 
 ## Testing
 
-- `tests/test_sso_share_mount_options.py` renders the `standalone` and `nt4_pdc` settings with the defaults and with the options on.
+- `tests/test_sso_share_mount_options.py` renders the `standalone`, `nt4_pdc`, `addc` and `ads_member` settings with the defaults and with the options on, and checks the domain controller preparation order and the member join.
 - `tests/test_role_pattern.py` and `tests/test_role_interfaces.py` check the collection's role standards.
 - `testparm /etc/samba/smb.conf` checks a written configuration on the server.
 

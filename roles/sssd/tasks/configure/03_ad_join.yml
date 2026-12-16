@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Joins this host to an Active Directory domain (Samba AD or Windows) so the ad provider has a machine account and
+# /etc/krb5.keytab before SSSD starts. Skipped when adcli testjoin already passes.
+- name: Check whether this host is already joined to the Active Directory domain
+  ansible.builtin.command:
+    argv: ["adcli", "testjoin", "--domain", "{{ sssd_krb5_realm | lower }}"]
+  register: _sssd_ad_testjoin
+  changed_when: false
+  failed_when: false
+  become: true
+
+- name: Join this host to the Active Directory domain
+  ansible.builtin.command:
+    argv:
+      - "adcli"
+      - "join"
+      - "--domain"
+      - "{{ sssd_krb5_realm | lower }}"
+      - "--login-user"
+      - "{{ sssd_ad_join_user }}"
+      - "--stdin-password"
+    stdin: "{{ sssd_ad_join_password }}"
+  no_log: true
+  become: true
+  when: _sssd_ad_testjoin.rc != 0

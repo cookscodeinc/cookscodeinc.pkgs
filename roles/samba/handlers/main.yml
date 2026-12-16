@@ -3,5 +3,10 @@
 ---
 - name: Restart samba
   ansible.builtin.service:
-    name: "{{ samba_service }}"
+    name: "{{ service }}"
     state: restarted
+  loop: "{{ samba_service }}"
+  loop_control:
+    loop_var: service
+    label: "Restarting {{ service }}"
+  listen: "Restart Samba Services"

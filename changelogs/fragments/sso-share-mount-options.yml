@@ -22,7 +22,22 @@ minor_changes:
     database (default) or reads them from OpenLDAP (``ldapsam``); ``samba_standalone_kerberos`` (default false)
     writes realm and a dedicated keytab so smbd takes Kerberos tickets from the realm's KDC. README rewritten with
     the six modes.
+  - >-
+    samba - Active Directory layout: ``addc`` now moves an existing smb.conf aside, masks the file-server services
+    (``samba_addc_mask_file_services``) and unmasks the AD DC service before provisioning the first domain controller
+    or joining replicas, and installs samba-tool's krb5.conf (``samba_addc_manage_krb5_conf``). ``ads_member`` can
+    join the domain and write its machine keys (``samba_ads_member_join``, default false) and map the domain's IDs
+    (``samba_ads_member_idmap_backend``: sss, ad or rid; default none).
+  - >-
+    sssd - AD provider: ``sssd_ad_join`` (default false) joins the host with adcli before SSSD starts (new configure
+    step ``03_ad_join``; the later steps are now ``04_service`` and ``05_pam``) and installs adcli;
+    ``sssd_ad_ldap_id_mapping`` writes ``ldap_id_mapping`` (default empty, nothing written).
 bugfixes:
+  - >-
+    samba - ``addc`` wrote smb.conf to an undefined ``samba_file.conf`` and notified a handler name that did not
+    exist; the handler and the final service step passed the whole service list as one name; the template wrote
+    ``dns backend``, which is a samba-tool option and not an smb.conf setting. RHEL ``samba_os_service_nt4`` was one
+    string (``"smb, nmb"``) instead of two service names.
   - >-
     nfs_utils - ``nfs.conf`` ``[mountd]`` now writes ``manage-gids = y`` (``nfs_utils_mountd_manage_gids``, default
     true). The old ``options = --manage-gids`` line is not an nfs.conf key and was ignored by rpc.mountd;

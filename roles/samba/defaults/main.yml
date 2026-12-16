@@ -67,6 +67,20 @@ samba_dns_forwarders:
   - "8.8.8.8"
 samba_primary_dc: "localhost"
 samba_additional_dcs: []
+# A domain controller runs the samba-ad-dc service (samba on RHEL): true stops, disables and masks the file-server
+# services (smbd, nmbd, winbind) so they don't hold its ports.
+samba_addc_mask_file_services: true
+# true installs the domain controller's krb5.conf (written by samba-tool to private/krb5.conf) as /etc/krb5.conf.
+# Set false when another role (e.g. kerberos) manages /etc/krb5.conf on this host.
+samba_addc_manage_krb5_conf: true
+
+# Active Directory member file server (samba_deployment_mode: ads_member)
+# true joins the server to the domain with samba_admin_user / samba_admin_password (net ads join, skipped when
+# net ads testjoin passes) and writes the machine keys to samba_file.keytab. false (default) leaves joining to you.
+samba_ads_member_join: false
+# ID mapping for the domain's users and groups: "" (default) writes none; "sss" asks SSSD (needs the
+# sssd-winbind-idmap package), "ad" reads uidNumber/gidNumber from AD (rfc2307), "rid" derives IDs from SIDs.
+samba_ads_member_idmap_backend: ""
 
 # Protocol Security Engine
 samba_server_signing: "mandatory"

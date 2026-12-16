@@ -39,6 +39,16 @@ sssd_krb5_validate: true
 sssd_cache_credentials: true
 sssd_krb5_store_password_if_offline: true
 
+# Active Directory provider only (sssd_id_provider: "ad")
+# ldap_id_mapping: "" (default) writes nothing (SSSD derives IDs from SIDs); false uses the directory's
+# uidNumber/gidNumber, as a Samba AD provisioned with --use-rfc2307 stores them; true forces SID mapping.
+sssd_ad_ldap_id_mapping: ""
+# true joins this host to the domain with adcli before SSSD starts (machine account and /etc/krb5.keytab; installs
+# adcli; skipped when adcli testjoin passes). sssd_ad_join_password comes from Vault.
+sssd_ad_join: false
+sssd_ad_join_user: "Administrator"
+sssd_ad_join_password: ""
+
 # ====================================================================
 # NETWORK DOMAIN NAMING & REALM STRUCTURAL DESIGNATIONS
 # ====================================================================

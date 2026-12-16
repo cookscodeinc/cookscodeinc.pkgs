@@ -22,6 +22,38 @@
     mode: "0644"
   register: _samba_sssd_config_state
 
+- name: Check whether this server is already joined to the Active Directory domain
+  ansible.builtin.command:
+    argv: ["net", "ads", "testjoin"]
+  register: _samba_ads_testjoin
+  changed_when: false
+  failed_when: false
+  when: samba_ads_member_join | bool
+
+- name: Join this file server to the Active Directory domain
+  ansible.builtin.command:
+    argv:
+      - "net"
+      - "ads"
+      - "join"
+      - "-U"
+      - "{{ samba_admin_user }}%{{ samba_admin_password }}"
+  register: _samba_ads_join
+  no_log: true
+  when:
+    - samba_ads_member_join | bool
+    - _samba_ads_testjoin.rc != 0
+
+- name: Write the machine account keys to the dedicated keytab
+  ansible.builtin.command:
+    argv: ["net", "ads", "keytab", "create"]
+  environment:
+    KRB5_KTNAME: "FILE:{{ samba_file.keytab }}"
+  changed_when: true
+  when:
+    - samba_ads_member_join | bool
+    - _samba_ads_join is changed
+
 - name: Ensure Samba services are running and enabled
   ansible.builtin.systemd:
     name: "{{ service }}"

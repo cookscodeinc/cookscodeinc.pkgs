@@ -13,6 +13,48 @@
   failed_when: false
   when: _samba_addc_conf_stat.stat.exists
 
+- name: Record whether this host still has to become a domain controller
+  ansible.builtin.set_fact:
+    _samba_addc_needs_setup: >-
+      {{ (not _samba_addc_conf_stat.stat.exists) or
+         ('active directory domain controller' not in (_samba_addc_role_check.stdout | default('') | lower)) }}
+
+# ── Before provision or join: samba-tool refuses to run over an existing smb.conf, and the
+#    file-server services must not hold the ports the AD DC service (samba-ad-dc / samba) uses.
+- name: Keep the packaged or previous smb.conf aside before provisioning
+  ansible.builtin.command:
+    argv:
+      - "mv"
+      - "{{ samba_file.samba_conf }}"
+      - "{{ samba_file.samba_conf }}.pre-addc"
+    creates: "{{ samba_file.samba_conf }}.pre-addc"
+  when:
+    - _samba_addc_needs_setup | bool
+    - _samba_addc_conf_stat.stat.exists
+    - inventory_hostname == samba_primary_dc or inventory_hostname in samba_additional_dcs
+
+- name: Stop, disable and mask the file-server services on a domain controller
+  ansible.builtin.systemd:
+    name: "{{ service }}"
+    state: stopped
+    enabled: false
+    masked: true
+  loop: "{{ samba_os_service_nt4 }}"
+  loop_control:
+    loop_var: service
+    label: "Masking {{ service }}"
+  failed_when: false
+  when: samba_addc_mask_file_services | bool
+
+- name: Unmask the Active Directory domain controller service
+  ansible.builtin.systemd:
+    name: "{{ service }}"
+    masked: false
+  loop: "{{ samba_os_service_addc }}"
+  loop_control:
+    loop_var: service
+    label: "Unmasking {{ service }}"
+
 - name: Provision Active Directory Domain Controller via samba-tool
   ansible.builtin.command: >
     samba-tool domain provision
@@ -26,8 +68,7 @@
   no_log: true
   when:
     - inventory_hostname == samba_primary_dc
-    - (not _samba_addc_conf_stat.stat.exists) or
-      ('active directory domain controller' not in _samba_addc_role_check.stdout | lower)
+    - _samba_addc_needs_setup | bool
   failed_when: >
     (_samba_addc_provision_output.rc != 0) or
     ('error' in _samba_addc_provision_output.stderr | lower) or
@@ -44,16 +85,32 @@
   when:
     - inventory_hostname != samba_primary_dc
     - inventory_hostname in samba_additional_dcs
-    - (not _samba_addc_conf_stat.stat.exists) or
-      ('active directory domain controller' not in _samba_addc_role_check.stdout | lower)
+    - _samba_addc_needs_setup | bool
   failed_when: >
     (_samba_addc_join_output.rc != 0) or
     ('error' in _samba_addc_join_output.stderr | lower) or
     ('exception' in _samba_addc_join_output.stdout | lower) or
     ('failed' in _samba_addc_join_output.stdout | lower)
 
+# ── The domain controller's Kerberos settings: samba-tool writes them to private/krb5.conf.
+- name: Install the domain controller's krb5.conf
+  ansible.builtin.copy:
+    src: "{{ samba_directory.lib }}/private/krb5.conf"
+    dest: "{{ samba_file.krb5_conf }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - samba_addc_manage_krb5_conf | bool
+    - inventory_hostname == samba_primary_dc or inventory_hostname in samba_additional_dcs
+
 - name: Enforce operational state loop across system systemd services
   ansible.builtin.systemd:
-    name: "{{ samba_service }}"
+    name: "{{ service }}"
     state: started
     enabled: true
+  loop: "{{ samba_service }}"
+  loop_control:
+    loop_var: service
+    label: "Service status: {{ service }} -> started"

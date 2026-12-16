@@ -62,6 +62,14 @@
     passdb backend = {{ samba_passdb_backend }}
     idmap config * : backend = tdb
     idmap config * : range = 3000-7999
+{% if samba_ads_member_idmap_backend | default('') | length > 0 %}
+    idmap config {{ samba_workgroup }} : backend = {{ samba_ads_member_idmap_backend }}
+    idmap config {{ samba_workgroup }} : range = {{ samba_idmap_range_low }}-{{ samba_idmap_range_high }}
+{% if samba_ads_member_idmap_backend == 'ad' %}
+    idmap config {{ samba_workgroup }} : schema_mode = rfc2307
+    idmap config {{ samba_workgroup }} : unix_nss_info = yes
+{% endif %}
+{% endif %}
 
     # idmap config {{ samba_workgroup }} : backend = nss
     # idmap config {{ samba_workgroup }} : range = {{ samba_idmap_range_low }}-{{ samba_idmap_range_high }}

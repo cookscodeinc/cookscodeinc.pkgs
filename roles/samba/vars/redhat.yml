@@ -4,7 +4,7 @@
 samba_os_user: "wheel"
 samba_os_group: "wheel"
 
-samba_os_service_nt4: ["smb, nmb"]
+samba_os_service_nt4: ["smb", "nmb"]
 samba_os_service_addc: ["samba"]
 
 samba_client_dep_pkg_names:

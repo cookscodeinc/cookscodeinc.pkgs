@@ -227,6 +227,35 @@ argument_specs:
         default: "localhost"
         description: "Central bootstrap engine host identification entry."
 
+      samba_addc_mask_file_services:
+        type: bool
+        default: true
+        description: >-
+          Domain controller mode: stop, disable and mask the file-server services (smbd, nmbd, winbind) so the AD DC
+          service holds the ports.
+
+      samba_addc_manage_krb5_conf:
+        type: bool
+        default: true
+        description: >-
+          Domain controller mode: install samba-tool's private/krb5.conf as /etc/krb5.conf. Set false when another
+          role manages /etc/krb5.conf on this host.
+
+      samba_ads_member_join:
+        type: bool
+        default: false
+        description: >-
+          AD member mode: join the domain with samba_admin_user / samba_admin_password (skipped when net ads testjoin
+          passes) and write the machine keys to the dedicated keytab.
+
+      samba_ads_member_idmap_backend:
+        type: str
+        default: ""
+        choices: ["", "sss", "ad", "rid"]
+        description: >-
+          AD member mode: ID mapping for the domain's users and groups. Empty writes none; sss asks SSSD, ad reads
+          rfc2307 uidNumber/gidNumber, rid derives IDs from SIDs.
+
       samba_additional_dcs:
         type: list
         elements: str
