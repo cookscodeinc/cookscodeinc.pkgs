@@ -97,9 +97,6 @@ lutris: no tasks/state/install.yml
 lutris: no tasks/state/teardown.yml
 lutris: no tasks/state/uninstall.yml
 lutris: vars/debian.yml name without lutris_os_
-mdadm: no tasks/state/install.yml
-mdadm: no tasks/state/teardown.yml
-mdadm: no tasks/state/uninstall.yml
 mdadm: vars/debian.yml name without mdadm_os_
 mdadm: vars/redhat.yml name without mdadm_os_
 mixxx: no tasks/state/install.yml

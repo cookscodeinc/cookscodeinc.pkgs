@@ -9,7 +9,7 @@ adopted (never changed) when they exist, recorded in `mdadm.conf` so they assemb
 
 | Variable | Default | Meaning |
 | :--- | :--- | :--- |
-| `mdadm_state` | `present` | `present` installs mdadm and keeps the listed arrays. `absent` and `teardown` uninstall the package, and stop the run while any array is active. Arrays and their data are never removed. |
+| `mdadm_state` | `present` | `present` installs mdadm and keeps the listed arrays (`tasks/state/install.yml`). `absent` uninstalls the package (`state/uninstall.yml`); `teardown` also removes `mdadm.conf` (`state/teardown.yml`). Both stop the run, changing nothing, while any array is active. Arrays and their data are never removed. |
 | `mdadm_create_allowed` | `false` | Whether this play may create a missing array. `false` only adopts and warns, so a general run (such as `site.yml`) can never erase a disk; a dedicated disk setup play sets `true`. |
 | `mdadm_arrays` | `[]` | Arrays: `name`, `level` (1, 5, 6 or 10), `devices` (each under `mdadm_device_prefix`), optional `uuid` (adopt an existing array by its RAID UUID; never created), optional `metadata` (`1.2`), optional `create_approved` (`false`). |
 | `mdadm_device_prefix` | `/dev/disk/by-id/` | Every device must start with this, so a renamed `/dev/sdX` can never pick the wrong disk. |

@@ -20,9 +20,16 @@
   ansible.builtin.include_tasks: configure/00_validate.yml
 
 - name: Install mdadm and keep the listed arrays
-  ansible.builtin.include_tasks: install.yml
+  ansible.builtin.include_tasks: state/install.yml
   when: mdadm_state | default('present') == 'present'
 
-- name: Uninstall mdadm
-  ansible.builtin.include_tasks: uninstall.yml
+- name: Remove mdadm (stops while an array is active)
   when: mdadm_state | default('present') in ['absent', 'teardown']
+  block:
+    - name: Uninstall mdadm
+      ansible.builtin.include_tasks: state/uninstall.yml
+      when: mdadm_state | default('present') == 'absent'
+
+    - name: Tear down mdadm
+      ansible.builtin.include_tasks: state/teardown.yml
+      when: mdadm_state | default('present') == 'teardown'

@@ -9,5 +9,6 @@ major_changes:
     role never makes filesystems (cookscodeinc.utils.filesystem does).
 bugfixes:
   - >-
-    mdadm - absent and teardown refuse to uninstall mdadm while an array is active; the managed service is mdmonitor
+    mdadm - absent and teardown refuse to uninstall mdadm while an array is active (teardown also removes
+    mdadm.conf); the state tasks live in tasks/state/ (install, uninstall, teardown); the managed service is mdmonitor
     (mdadm.service is masked on current Debian and Ubuntu) and is started only when arrays are listed.

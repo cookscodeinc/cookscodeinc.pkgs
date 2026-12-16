@@ -294,7 +294,7 @@ def test_a_device_in_two_arrays_is_refused(tmp_path: Path) -> None:
 def test_uninstall_refuses_while_an_array_is_active(tmp_path: Path) -> None:
     (tmp_path / "md").mkdir()
     (tmp_path / "md" / "md0").write_text("/dev/nvme0n1 /dev/nvme1n1\n")
-    code, out, log = run(tmp_path, "uninstall", {"mdadm_service": "mdmonitor"})
+    code, out, log = run(tmp_path, "state/uninstall", {"mdadm_service": "mdmonitor"})
     assert code != 0 and "active array" in out and "Nothing was changed" in out
 
 
@@ -361,3 +361,19 @@ def test_a_play_that_does_not_allow_creating_only_warns(tmp_path: Path) -> None:
 def test_the_default_play_never_creates() -> None:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
     assert defaults["mdadm_create_allowed"] is False
+
+
+def test_teardown_refuses_while_an_array_is_active_and_keeps_the_config(tmp_path: Path) -> None:
+    (tmp_path / "md").mkdir()
+    (tmp_path / "md" / "md0").write_text("/dev/nvme0n1 /dev/nvme1n1\n")
+    (tmp_path / "etc").mkdir()
+    (tmp_path / "etc" / "mdadm.conf").write_text("ARRAY /dev/md0 UUID=1:2:3:4\n")
+    code, out, _ = run(tmp_path, "state/teardown", {"mdadm_service": "mdmonitor"})
+    assert code != 0 and "active array" in out
+    assert conf(tmp_path) == "ARRAY /dev/md0 UUID=1:2:3:4\n"
+
+
+def test_the_role_uses_the_state_layout() -> None:
+    tasks = ROLE / "tasks"
+    assert sorted(p.name for p in (tasks / "state").iterdir()) == ["install.yml", "teardown.yml", "uninstall.yml"]
+    assert not (tasks / "install.yml").exists() and not (tasks / "uninstall.yml").exists()
