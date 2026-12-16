@@ -45,6 +45,36 @@ def test_main_dispatches_to_the_state_files() -> None:
     )
 
 
+def test_preflight_runs_before_every_state_and_under_the_tag() -> None:
+    """tasks/preflight (decided): checks guard install, uninstall and teardown; imported so the tag
+    reaches the steps and --tags=xfce_screen_locker runs them too."""
+    main = load("tasks/main.yml")
+    files = [
+        task.get("ansible.builtin.import_tasks")
+        or task.get("ansible.builtin.include_tasks")
+        for task in main
+    ]
+    at = files.index("preflight/main.yml")
+    assert "when" not in main[at] and main[at]["tags"] == [TAG]
+    assert at < min(
+        i for i, name in enumerate(files) if name and name.startswith("state/")
+    )
+    steps = [
+        task["ansible.builtin.import_tasks"]
+        for task in load("tasks/preflight/main.yml")
+    ]
+    assert steps == ["01_state.yml", "02_screen_locker.yml", "03_user.yml"]
+    state = load("tasks/preflight/01_state.yml")[0]["ansible.builtin.assert"]
+    assert state["that"] == ["xfce_state in ['present', 'absent', 'teardown']"]
+    locker = load("tasks/preflight/02_screen_locker.yml")
+    assert (
+        "in ['', 'xfce4-screensaver']" in locker[0]["ansible.builtin.assert"]["that"][0]
+    )
+    user = load("tasks/preflight/03_user.yml")[0]
+    assert user["ansible.builtin.getent"]["fail_key"] is True
+    assert user["when"] == "xfce_state == 'present'"
+
+
 def test_install_runs_the_configure_phases_in_order() -> None:
     install = load("tasks/state/install.yml")
     assert (

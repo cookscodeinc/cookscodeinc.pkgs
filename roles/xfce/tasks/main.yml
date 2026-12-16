@@ -21,6 +21,10 @@
     label: "Loading variables file: {{ xfce_vars_file }}"
   tags: [xfce_screen_locker]
 
+- name: Run the xfce preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
+  tags: [xfce_screen_locker]
+
 - name: Gather target host package facts
   ansible.builtin.package_facts:
     manager: auto

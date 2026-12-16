@@ -35,6 +35,7 @@ ansible-playbook site.yml --tags=xfce_screen_locker --limit HOST
 ## Layout
 
 The role follows the collection's role pattern (see `kerberos` and `openldap`): `tasks/main.yml` loads
-`vars/<os_family>.yml` and dispatches to `tasks/state/install.yml`, `uninstall.yml` or `teardown.yml`;
-`state/install.yml` runs `tasks/configure/main.yml`, whose phases are `01_xfconf.yml` (settings channels),
+`vars/<os_family>.yml`, runs `tasks/preflight/` (`01_state.yml`, `02_screen_locker.yml`, `03_user.yml`) so wrong
+inputs stop every state before anything changes, and dispatches to `tasks/state/install.yml`, `uninstall.yml` or
+`teardown.yml`; `state/install.yml` runs `tasks/configure/main.yml`, whose phases are `01_xfconf.yml` (settings channels),
 `02_autostart.yml`, `03_screen_locker.yml` and `04_session_reload.yml`.
