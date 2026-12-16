@@ -64,10 +64,21 @@ def test_packages_go_through_pkg_manager() -> None:
 
 
 def test_configure_is_numbered_like_kerberos() -> None:
-    """Owner review 2026-12-16: configure/main.yml includes numbered steps, 00_verify first."""
+    """Owner review 2026-12-16: configure/main.yml includes numbered steps."""
     steps = [t["ansible.builtin.include_tasks"] for t in load("tasks/configure/main.yml")]
-    assert steps == ["00_verify.yml", "01_main_config.yml", "02_sites.yml", "03_check.yml"]
+    assert steps == ["01_main_config.yml", "02_sites.yml", "03_check.yml"]
     assert all((ROLE / "tasks/configure" / step).is_file() for step in steps)
+
+
+def test_validation_runs_before_every_state() -> None:
+    """Owner review 2026-12-16: 00_validate guards install, uninstall and teardown (like mdadm and libvirt)."""
+    names = [t.get("ansible.builtin.include_tasks") for t in load("tasks/main.yml")]
+    validate = names.index("configure/00_validate.yml")
+    assert validate < min(names.index(f"state/{state}.yml") for state in ("install", "uninstall", "teardown"))
+    assert "when" not in load("tasks/main.yml")[validate]
+    checks = load("tasks/configure/00_validate.yml")
+    assert "when" not in checks[0]  # state and folders: every state
+    assert checks[1]["when"] == "nginx_state | default('present') == 'present'"  # the sites: only when writing them
 
 
 def test_configuration_is_checked_before_nginx_starts() -> None:

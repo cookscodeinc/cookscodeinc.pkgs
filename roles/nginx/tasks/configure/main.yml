@@ -1,11 +1,7 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# ====================================================================
-# PHASE 0: VERIFY THE REQUESTED SITES BEFORE ANYTHING IS WRITTEN
-# ====================================================================
-- name: Verify the nginx inputs
-  ansible.builtin.include_tasks: 00_verify.yml
+# Phase 0 (configure/00_validate.yml) runs from tasks/main.yml before every state.
 
 # ====================================================================
 # PHASE 1: GLOBAL CONFIGURATION (nginx.conf, the package's example site)

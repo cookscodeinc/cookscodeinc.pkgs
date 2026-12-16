@@ -92,7 +92,7 @@ includes) are in `vars/<os_family>.yml`.
 
 ## Testing
 
-- `tests/test_nginx_role.py` checks the numbered `tasks/configure` steps (`00_verify` to `03_check`), renders the sites (static, proxy, restricted locations, server names) and checks the
+- `tests/test_nginx_role.py` checks the `configure/00_validate.yml` run before every state and the numbered `tasks/configure` steps (`01_main_config` to `03_check`), renders the sites (static, proxy, restricted locations, server names) and checks the
   OS-family vars, the package steps through `pkg_manager`, the `nginx -t` check and the removal of unlisted sites.
 - `tests/test_role_pattern.py` checks the role pattern (OS-family vars, `tasks/state/*`).
 - `molecule test -s runtime` installs it on a disposable target.
