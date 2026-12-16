@@ -3,7 +3,7 @@
 ---
 argument_specs:
   main:
-    short_description: "Configure mdadm role inputs."
+    short_description: "Software RAID with mdadm: arrays created on blank disks, adopted when they exist."
     options:
       mdadm_state:
         type: "str"
@@ -12,18 +12,60 @@ argument_specs:
           - "present"
           - "absent"
           - "teardown"
-        description: "`present` installs; `absent` and `teardown` uninstall the packages."
+        description: >-
+          `present` installs mdadm and keeps the listed arrays; `absent` and `teardown` uninstall the packages, and
+          refuse while any array is active. Arrays and their data are never removed by this role.
+      mdadm_arrays:
+        type: "list"
+        elements: "dict"
+        default: []
+        description: >-
+          Arrays to keep. An existing array is adopted and never changed (its line is kept in mdadm.conf); a missing
+          one is created only with create_approved and only on blank, unmounted disks that belong to no array.
+        options:
+          name:
+            type: "str"
+            required: true
+            description: "Array name; it appears as /dev/md/<name>."
+          level:
+            type: "int"
+            required: true
+            choices: [1, 5, 6, 10]
+            description: "RAID level (1 is a mirror)."
+          devices:
+            type: "list"
+            elements: "str"
+            required: true
+            description: "Member disks by stable name, each under mdadm_device_prefix."
+          uuid:
+            type: "str"
+            description: >-
+              The RAID UUID of an existing array (mdadm --detail --scan), to adopt arrays an installer made as
+              /dev/md0. An array listed by UUID is never created.
+          metadata:
+            type: "str"
+            default: "1.2"
+            choices: ["1.0", "1.1", "1.2"]
+            description: "Superblock format."
+          create_approved:
+            type: "bool"
+            default: false
+            description: "Allow creating the array, which erases its disks. Back them up first."
+      mdadm_device_prefix:
+        type: "str"
+        default: "/dev/disk/by-id/"
+        description: "Every listed device must start with this, so a renamed /dev/sdX can never pick the wrong disk."
       mdadm_mount_directory:
         type: "str"
-        description: "RAID mount directory."
+        description: "Kept for compatibility; unused (mounting is done by cookscodeinc.utils.storage_layout)."
         default: "/media/raid"
       mdadm_configuration_directory:
         type: "str"
-        description: "RAID configuration directory."
+        description: "Directory of mdadm.conf (/etc/mdadm on Debian and Ubuntu; set /etc on EL)."
         default: "/etc/mdadm"
       mdadm_fstab_configuration_directory:
         type: "str"
-        description: "Directory containing fstab."
+        description: "Kept for compatibility; unused: this role never writes fstab."
         default: "/etc"
       mdadm_debug:
         type: "bool"

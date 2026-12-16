@@ -1,0 +1,12 @@
+---
+major_changes:
+  - >-
+    mdadm - a full feature role: mdadm_arrays declares arrays (name, level, devices by-id, optional uuid, metadata,
+    create_approved). Existing arrays are adopted (by RAID UUID or name) and never changed; missing ones are created
+    only with approval and only on blank, unmounted disks that belong to no array. mdadm.conf gets a line for an
+    array it lacks (existing lines and the rest untouched) and the initramfs is rebuilt when it changes. The role never
+    makes filesystems (cookscodeinc.utils.filesystem does).
+bugfixes:
+  - >-
+    mdadm - absent and teardown refuse to uninstall mdadm while an array is active; the managed service is mdmonitor
+    (mdadm.service is masked on current Debian and Ubuntu) and is started only when arrays are listed.

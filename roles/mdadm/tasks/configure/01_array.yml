@@ -1,0 +1,166 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# One array (loop_var mdadm_array). Adopt it if it exists; otherwise create it only with create_approved and only on
+# blank disks. Every check comes before the first change; a refusal changes nothing.
+# An existing array is found by its RAID UUID when listed (arrays made by an installer are often /dev/md0, named
+# host:0), otherwise by its name under /dev/md/.
+- name: "Work out where {{ mdadm_array.name }} is"
+  ansible.builtin.set_fact:
+    mdadm_path: >-
+      {{ ('/dev/disk/by-id/md-uuid-' ~ mdadm_array.uuid) if mdadm_array.uuid | default('') | length > 0
+         else ('/dev/md/' ~ mdadm_array.name) }}
+
+- name: "Look for the array {{ mdadm_array.name }}"
+  ansible.builtin.command:
+    argv: ["mdadm", "--detail", "--export", "{{ mdadm_path }}"]
+  register: mdadm_existing
+  changed_when: false
+  failed_when: false
+  become: true
+
+- name: "Read the members of {{ mdadm_array.name }}"
+  ansible.builtin.set_fact:
+    mdadm_exists: "{{ mdadm_existing.rc == 0 }}"
+    mdadm_members: >-
+      {{ mdadm_existing.stdout_lines | select('match', '^MD_DEVICE_.*_DEV=') | map('regex_replace', '^[^=]*=', '')
+         | list }}
+
+- name: "Resolve the listed devices of {{ mdadm_array.name }}"
+  ansible.builtin.command:
+    argv: ["readlink", "--canonicalize-existing", "{{ mdadm_device }}"]
+  register: mdadm_resolved
+  changed_when: false
+  failed_when: mdadm_resolved.rc != 0
+  loop: "{{ mdadm_array.devices }}"
+  loop_control:
+    loop_var: mdadm_device
+
+- name: "Report {{ mdadm_array.name }} (adopted, never changed)"
+  ansible.builtin.debug:
+    msg: >-
+      {{ mdadm_array.name }} exists with members {{ mdadm_members }}; listed devices
+      {{ mdadm_resolved.results | map(attribute='stdout') | list }}. This role never changes an existing array.
+  when: mdadm_exists | bool
+
+- name: "Warn when the members of {{ mdadm_array.name }} differ from the list"
+  ansible.builtin.debug:
+    msg: >-
+      {{ mdadm_array.name }}: listed devices not in the array:
+      {{ mdadm_resolved.results | map(attribute='stdout') | reject('in', mdadm_members) | list }}. Check the disks
+      (cat /proc/mdstat); this role does not add, remove or replace members.
+  when:
+    - mdadm_exists | bool
+    - mdadm_resolved.results | map(attribute='stdout') | reject('in', mdadm_members) | list | length > 0
+
+- name: "Create {{ mdadm_array.name }}"
+  when: not mdadm_exists | bool
+  block:
+    - name: "Stop: {{ mdadm_array.name }} does not exist and creating it is not approved"
+      ansible.builtin.fail:
+        msg: >-
+          {{ mdadm_array.name }} does not exist. Creating it erases {{ mdadm_array.devices | join(', ') }}: back them
+          up, then set create_approved: true on this array. Nothing was changed.
+      when: not mdadm_array.create_approved | default(false) | bool
+
+    - name: "Stop: {{ mdadm_array.name }} is listed by UUID and was not found"
+      ansible.builtin.fail:
+        msg: >-
+          No array with UUID {{ mdadm_array.uuid }} is assembled. A UUID adopts an existing array; it is never
+          created. Check cat /proc/mdstat. Nothing was changed.
+      when: mdadm_array.uuid | default('') | length > 0
+
+    - name: "Read each disk of {{ mdadm_array.name }}: type, mount, children, signatures, RAID membership"
+      ansible.builtin.command:
+        argv: ["sh", "-c", "lsblk --nodeps --noheadings --output TYPE -- \"$1\"; echo ==;
+               lsblk --noheadings --output MOUNTPOINTS -- \"$1\" | grep -v '^ *$' || true; echo ==;
+               lsblk --noheadings --output NAME -- \"$1\" | tail -n +2; echo ==;
+               wipefs --no-act --noheadings -- \"$1\"; echo ==;
+               mdadm --examine -- \"$1\" >/dev/null 2>&1 && echo member || true",
+               "sh", "{{ mdadm_disk.stdout }}"]
+      register: mdadm_disks
+      changed_when: false
+      loop: "{{ mdadm_resolved.results }}"
+      loop_control:
+        loop_var: mdadm_disk
+        label: "{{ mdadm_disk.mdadm_device }}"
+      become: true
+
+    - name: "Require blank, unmounted disks for {{ mdadm_array.name }}"
+      ansible.builtin.assert:
+        that:
+          - __parts[0] | trim in ['disk', 'part']
+          - __parts[1] | trim | length == 0
+          - __parts[2] | trim | length == 0
+          - __parts[3] | trim | length == 0
+          - __parts[4] | trim | length == 0
+        fail_msg: >-
+          {{ mdadm_check.mdadm_disk.mdadm_device }} ({{ mdadm_check.mdadm_disk.stdout }}) is not a blank disk:
+          type {{ __parts[0] | trim }}, mounted at [{{ __parts[1] | trim }}], partitions [{{ __parts[2] | trim }}],
+          signatures [{{ __parts[3] | trim }}], RAID member [{{ __parts[4] | trim }}]. Back it up and clear it by
+          hand (sudo wipefs --all <disk>) first. Nothing was changed.
+        quiet: true
+      loop: "{{ mdadm_disks.results }}"
+      loop_control:
+        loop_var: mdadm_check
+        label: "{{ mdadm_check.mdadm_disk.mdadm_device }}"
+      vars:
+        __parts: "{{ (mdadm_check.stdout ~ '\n').split('==') }}"
+
+    - name: "Create the array {{ mdadm_array.name }}"
+      ansible.builtin.command:
+        argv: "{{ ['mdadm', '--create', '/dev/md/' ~ mdadm_array.name, '--run',
+                   '--level=' ~ (mdadm_array.level | string),
+                   '--raid-devices=' ~ (mdadm_array.devices | length | string),
+                   '--metadata=' ~ mdadm_array.metadata | default('1.2'),
+                   '--name=' ~ mdadm_array.name]
+                  + (mdadm_resolved.results | map(attribute='stdout') | list) }}"
+      changed_when: true
+      become: true
+
+
+- name: "Read the array line of {{ mdadm_array.name }}"
+  ansible.builtin.command:
+    argv: ["mdadm", "--detail", "--brief", "{{ mdadm_path }}"]
+  register: mdadm_line
+  changed_when: false
+  become: true
+
+- name: "Read {{ mdadm_file.conf }}"
+  ansible.builtin.command:
+    argv: ["cat", "{{ mdadm_file.conf }}"]
+  register: mdadm_conf_now
+  changed_when: false
+  failed_when: false
+  become: true
+
+# A line that already names this array's UUID is left exactly as it is (an existing boot setup is never rewritten);
+# a missing one is added. Every other line stays.
+- name: "Add {{ mdadm_array.name }} to {{ mdadm_file.conf }} when it is not there"
+  ansible.builtin.lineinfile:
+    path: "{{ mdadm_file.conf }}"
+    line: "{{ mdadm_line.stdout | trim }}"
+    insertafter: "EOF"
+    create: true
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  register: mdadm_conf
+  become: true
+  when: >-
+    (mdadm_line.stdout | regex_search('UUID=[^ ]+')) not in (mdadm_conf_now.stdout | default(''))
+
+- name: "Rebuild the initramfs so {{ mdadm_array.name }} assembles at boot"
+  ansible.builtin.command:
+    argv: "{{ mdadm_initramfs_command }}"
+  changed_when: true
+  become: true
+  when:
+    - mdadm_conf is changed
+    - mdadm_initramfs_command | length > 0
+
+- name: "Report {{ mdadm_array.name }}"
+  ansible.builtin.debug:
+    msg: >-
+      {{ mdadm_array.name }}: {{ mdadm_line.stdout | trim }}. This role never makes filesystems: use
+      cookscodeinc.utils.filesystem on /dev/md/{{ mdadm_array.name }}.
