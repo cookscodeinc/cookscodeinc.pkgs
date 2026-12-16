@@ -235,8 +235,3 @@ vsftpd: vars/redhat.yml name without vsftpd_os_
 webmin: no tasks/state/teardown.yml
 wireguard_portal: tasks/main.yml does not load vars/<os_family>.yml
 wireguard_ui: tasks/main.yml does not load vars/<os_family>.yml
-xfce: no tasks/state/install.yml
-xfce: no tasks/state/teardown.yml
-xfce: no tasks/state/uninstall.yml
-xfce: vars/debian.yml name without xfce_os_
-xfce: vars/redhat.yml name without xfce_os_
