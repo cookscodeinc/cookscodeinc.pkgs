@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ====================================================================
+# PHASE 0: VERIFY THE REQUESTED SITES BEFORE ANYTHING IS WRITTEN
+# ====================================================================
+- name: Verify the nginx inputs
+  ansible.builtin.include_tasks: 00_verify.yml
+
+# ====================================================================
+# PHASE 1: GLOBAL CONFIGURATION (nginx.conf, the package's example site)
+# ====================================================================
+- name: Write the global nginx configuration
+  ansible.builtin.include_tasks: 01_main_config.yml
+
+# ====================================================================
+# PHASE 2: SITES PASSED FROM THE INVENTORY
+# ====================================================================
+- name: Write, enable and clean up the sites
+  ansible.builtin.include_tasks: 02_sites.yml
+
+# ====================================================================
+# PHASE 3: CHECK THE WHOLE CONFIGURATION BEFORE NGINX LOADS IT
+# ====================================================================
+- name: Check the configuration with nginx -t
+  ansible.builtin.include_tasks: 03_check.yml

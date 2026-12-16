@@ -16,15 +16,6 @@
     loop_var: nginx_vars_file
     label: "Loading variables file: {{ nginx_vars_file }}"
 
-- name: Validate the sites
-  ansible.builtin.assert:
-    that:
-      - nginx_sites | map(attribute='name', default='') | select('match', '^[a-z0-9][a-z0-9._-]*$') | list | length
-        == nginx_sites | length
-      - nginx_sites | map(attribute='name') | unique | list | length == nginx_sites | length
-    fail_msg: "Every entry of nginx_sites needs a unique name made of a-z, 0-9, '.', '_' and '-'."
-  when: nginx_state | default('present') == 'present'
-
 - name: Gather target host package facts before removing
   ansible.builtin.package_facts:
     manager: auto

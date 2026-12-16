@@ -9,34 +9,8 @@
     pkg_manager_state: present
     pkg_manager_update_cache: true
 
-- name: Write nginx.conf
-  ansible.builtin.template:
-    src: "nginx.conf.j2"
-    dest: "{{ nginx_main_conf }}"
-    owner: "root"
-    group: "root"
-    mode: "0644"
-  become: true
-  notify: Reload NGINX
-
-- name: Remove the package's example site
-  ansible.builtin.file:
-    path: "{{ nginx_default_site }}"
-    state: absent
-  become: true
-  when:
-    - nginx_remove_default_site | bool
-    - nginx_default_site | length > 0
-  notify: Reload NGINX
-
-- name: Write the sites
-  ansible.builtin.include_tasks: configure/sites.yml
-
-- name: Check the whole configuration before nginx loads it
-  ansible.builtin.command:
-    argv: ["nginx", "-t"]
-  changed_when: false
-  become: true
+- name: Configure nginx
+  ansible.builtin.include_tasks: configure/main.yml
 
 - name: Ensure nginx is started and enabled at boot
   ansible.builtin.service:

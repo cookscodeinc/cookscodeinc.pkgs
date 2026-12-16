@@ -63,14 +63,22 @@ def test_packages_go_through_pkg_manager() -> None:
     assert "pkg_manager_remove_level: purge" in (ROLE / "tasks/state/teardown.yml").read_text(encoding="utf-8")
 
 
+def test_configure_is_numbered_like_kerberos() -> None:
+    """Owner review 2026-12-16: configure/main.yml includes numbered steps, 00_verify first."""
+    steps = [t["ansible.builtin.include_tasks"] for t in load("tasks/configure/main.yml")]
+    assert steps == ["00_verify.yml", "01_main_config.yml", "02_sites.yml", "03_check.yml"]
+    assert all((ROLE / "tasks/configure" / step).is_file() for step in steps)
+
+
 def test_configuration_is_checked_before_nginx_starts() -> None:
     tasks = [t["name"] for t in load("tasks/state/install.yml")]
-    assert tasks.index("Check the whole configuration before nginx loads it") < tasks.index(
-        "Ensure nginx is started and enabled at boot")
+    assert tasks.index("Configure nginx") < tasks.index("Ensure nginx is started and enabled at boot")
+    (check,) = load("tasks/configure/03_check.yml")
+    assert check["ansible.builtin.command"]["argv"] == ["nginx", "-t"]
 
 
 def test_unlisted_sites_the_role_wrote_are_removed_and_others_kept() -> None:
-    tasks = {t["name"]: t for t in load("tasks/configure/sites.yml")}
+    tasks = {t["name"]: t for t in load("tasks/configure/02_sites.yml")}
     found = tasks["Find the site files the role wrote before"]["ansible.builtin.find"]
     assert found["contains"] == "^{{ nginx_marker }}$"
     stale = tasks["Remove sites the role wrote that are no longer listed"]["vars"]["nginx_stale_sites"]

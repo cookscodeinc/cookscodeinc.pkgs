@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Write nginx.conf
+  ansible.builtin.template:
+    src: "nginx.conf.j2"
+    dest: "{{ nginx_main_conf }}"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  become: true
+  notify: Reload NGINX
+
+- name: Remove the package's example site
+  ansible.builtin.file:
+    path: "{{ nginx_default_site }}"
+    state: absent
+  become: true
+  when:
+    - nginx_remove_default_site | bool
+    - nginx_default_site | length > 0
+  notify: Reload NGINX
