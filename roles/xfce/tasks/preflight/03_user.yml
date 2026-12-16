@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require the desktop account whose home gets the Xfce settings
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ xfce_user }}"
+    fail_key: true
+  when: xfce_state == 'present'
