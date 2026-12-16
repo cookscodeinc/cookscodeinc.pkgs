@@ -1,16 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Runs for every state (tasks/main.yml calls it before install, uninstall and teardown), so nothing is changed when
-# the inputs are wrong.
-- name: Validate the lifecycle state and the site folders
-  ansible.builtin.assert:
-    that:
-      - nginx_state in ['present', 'absent', 'teardown']
-      - nginx_site_dir is match('^/etc/nginx/[a-z0-9._-]+$')
-      - nginx_site_link_dir == '' or nginx_site_link_dir is match('^/etc/nginx/[a-z0-9._-]+$')
-    fail_msg: "nginx_state must be present, absent or teardown, and the site folders must be under /etc/nginx."
-
 - name: Validate the sites
   ansible.builtin.assert:
     that:

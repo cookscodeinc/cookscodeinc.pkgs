@@ -16,8 +16,8 @@
     loop_var: nginx_vars_file
     label: "Loading variables file: {{ nginx_vars_file }}"
 
-- name: Validate the nginx settings
-  ansible.builtin.include_tasks: configure/00_validate.yml
+- name: Run the nginx preflight checks
+  ansible.builtin.include_tasks: preflight/main.yml
 
 - name: Gather target host package facts before removing
   ansible.builtin.package_facts:
