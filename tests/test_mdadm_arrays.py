@@ -8,10 +8,13 @@ Creating an array erases disks, so every refusal must create nothing and leave m
 """
 
 import os
+import pty
+import select
 import shutil
 import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -57,6 +60,7 @@ case "$*" in
   *"--output TYPE"*) t=$(grep -E "^$last " "$FAKE_TYPES" 2>/dev/null | cut -d' ' -f2); echo "${t:-disk}";;
   *"--output MOUNTPOINTS"*) grep -E "^$last " "$FAKE_MOUNTED" 2>/dev/null | cut -d' ' -f2; echo "";;
   *"--output NAME"*) basename "$last"; grep -E "^$last " "$FAKE_PARTS" 2>/dev/null | cut -d' ' -f2;;
+  *"--output SIZE"*) echo 2000398934016;;
 esac
 """
 WIPEFS = """#!/bin/sh
@@ -79,6 +83,34 @@ def executable(path: Path, text: str) -> None:
     path.chmod(path.stat().st_mode | stat.S_IXUSR)
 
 
+def at_a_terminal(argv: list[str], cwd: Path, env: dict, answer: str) -> tuple[int, str]:
+    """Run argv on a pseudo-terminal and type answer once the DANGER prompt appears, like a person would."""
+    pid, fd = pty.fork()
+    if pid == 0:  # child
+        os.chdir(cwd)
+        os.execvpe(argv[0], argv, env)
+    out, typed = b"", False
+    while True:
+        ready, _, _ = select.select([fd], [], [], 120)
+        if not ready:
+            os.kill(pid, 9)
+            break
+        try:
+            chunk = os.read(fd, 65536)
+        except OSError:
+            break
+        if not chunk:
+            break
+        out += chunk
+        if not typed and b"press Enter" in out:
+            # Ansible clears typed-ahead input when the prompt opens; type after it is ready, as a person would.
+            time.sleep(1.5)
+            os.write(fd, answer.encode() + b"\r")
+            typed = True
+    _, status = os.waitpid(pid, 0)
+    return os.waitstatus_to_exitcode(status), out.decode(errors="replace").replace("\r\n", "\n")
+
+
 def disks(tmp: Path, *names: str) -> list[str]:
     """Disk files (tmp/dev/sdX) reached through by-id links (tmp/by-id/ata-X), like /dev/disk/by-id."""
     (tmp / "dev").mkdir(exist_ok=True)
@@ -94,7 +126,7 @@ def disks(tmp: Path, *names: str) -> list[str]:
 
 
 def run(tmp: Path, tasks_from: str, variables: dict, *, types: str = "", mounted: str = "", parts: str = "",
-        sigs: str = "", members: str = "") -> tuple[int, str, list[str]]:
+        sigs: str = "", members: str = "", answer: str | None = None) -> tuple[int, str, list[str]]:
     bindir = tmp / "bin"
     bindir.mkdir(exist_ok=True)
     for name, text in (("sudo", SUDO), ("mdadm", MDADM), ("lsblk", LSBLK), ("wipefs", WIPEFS), ("blkid", BLKID),
@@ -111,16 +143,20 @@ def run(tmp: Path, tasks_from: str, variables: dict, *, types: str = "", mounted
              "tasks": [{"ansible.builtin.include_role": {"name": "mdadm", "tasks_from": tasks_from}}]}]
     (tmp / "play.yml").write_text(yaml.safe_dump(play))
     extra = {"mdadm_device_prefix": str(tmp / "by-id") + "/", "mdadm_configuration_directory": str(tmp / "etc"),
-             "mdadm_initramfs_command_override": [str(bindir / "update-initramfs"), "-u"], **variables}
+             "mdadm_initramfs_command_override": [str(bindir / "update-initramfs"), "-u"],
+             "mdadm_create_allowed": True, **variables}
     env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "ANSIBLE_ROLES_PATH": str(ROOT / "roles"),
            "ANSIBLE_BECOME_EXE": str(bindir / "sudo"), "ANSIBLE_LOCALHOST_WARNING": "False", "ANSIBLE_NOCOLOR": "1",
            "FAKE_LOG": str(log), "FAKE_MD_STATE": str(tmp / "md"), "FAKE_TYPES": str(tmp / "types"),
            "FAKE_MOUNTED": str(tmp / "mounted"), "FAKE_PARTS": str(tmp / "parts"), "FAKE_SIGS": str(tmp / "sigs"),
            "FAKE_MEMBERS": str(tmp / "members")}
-    result = subprocess.run(
-        [str(PLAYBOOK), "-i", "localhost,", "-c", "local", "-e", "ansible_python_interpreter=" + str(AS_ROOT),
-         "-e", yaml.safe_dump(extra, default_flow_style=True).strip(), str(tmp / "play.yml")],
-        cwd=tmp, env=env, capture_output=True, text=True, check=False)
+    argv = [str(PLAYBOOK), "-i", "localhost,", "-c", "local", "-e", "ansible_python_interpreter=" + str(AS_ROOT),
+            "-e", yaml.safe_dump(extra, default_flow_style=True).strip(), str(tmp / "play.yml")]
+    if answer is not None:
+        code, out = at_a_terminal(argv, tmp, env, answer)
+        return code, out, log.read_text().splitlines()
+    result = subprocess.run(argv, cwd=tmp, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                            check=False)
     return result.returncode, result.stdout + result.stderr, log.read_text().splitlines()
 
 
@@ -148,8 +184,9 @@ def test_an_approved_mirror_is_created_on_blank_disks_then_left_alone(tmp_path: 
     devices = disks(tmp_path, "sdb", "sdc")
     (tmp_path / "etc").mkdir()
     (tmp_path / "etc" / "mdadm.conf").write_text("# kept\nARRAY /dev/md0 metadata=1.2 UUID=1111:2222:3333:4444\n")
-    code, out, log = run(tmp_path, "configure/01_array", mirror(devices, create_approved=True))
+    code, out, log = run(tmp_path, "configure/01_array", mirror(devices, create_approved=True), answer="vmstore")
     assert code == 0, out
+    assert "DANGER" in out and "2000398934016 bytes" in out and devices[0] in out
     resolved = [str(tmp_path / "dev" / "sdb"), str(tmp_path / "dev" / "sdc")]
     assert changes(log) == [
         "--create /dev/md/vmstore --run --level=1 --raid-devices=2 --metadata=1.2 --name=vmstore " + " ".join(resolved),
@@ -159,10 +196,29 @@ def test_an_approved_mirror_is_created_on_blank_disks_then_left_alone(tmp_path: 
                               "ARRAY /dev/md/vmstore metadata=1.2 name=host:vmstore UUID=aaaa1111:bbbb2222:cccc3333:vmstore\n")
     assert "never makes filesystems" in out  # no mkfs: cookscodeinc.utils.filesystem does that
 
-    code, out, log = run(tmp_path, "configure/01_array", mirror(devices, create_approved=True))
+    code, out, log = run(tmp_path, "configure/01_array", mirror(devices, create_approved=True))  # no terminal
     assert code == 0, out
     assert changes(log) == []  # adopted: never created again, no filesystem, no initramfs
     assert "changed=0" in out
+    assert "About to ERASE" not in out  # adopting never pauses
+
+
+@pytest.mark.parametrize("answer", ["", "yes", "y", "VMSTORE", "vmstor"])
+def test_any_other_answer_creates_nothing(tmp_path: Path, answer: str) -> None:
+    devices = disks(tmp_path, "sdb", "sdc")
+    code, out, log = run(tmp_path, "configure/01_array", mirror(devices, create_approved=True), answer=answer)
+    assert code != 0, out
+    assert "was not confirmed" in out
+    assert changes(log) == []
+    assert conf(tmp_path) == ""
+
+
+def test_a_run_with_no_terminal_creates_nothing(tmp_path: Path) -> None:
+    devices = disks(tmp_path, "sdb", "sdc")
+    code, out, log = run(tmp_path, "configure/01_array", mirror(devices, create_approved=True))
+    assert code != 0, out
+    assert "was not confirmed" in out
+    assert changes(log) == []
 
 
 @pytest.mark.parametrize("case", ["signature", "mounted", "partition", "raid_member", "not_a_disk"])
@@ -289,3 +345,19 @@ def test_a_malformed_raid_uuid_is_refused(tmp_path: Path) -> None:
     array = {"name": "0", "level": 1, "uuid": "not-a-uuid", "devices": devices}
     code, out, log = run(tmp_path, "configure/00_validate", {"mdadm_arrays": [array]})
     assert code != 0, out
+
+
+def test_a_play_that_does_not_allow_creating_only_warns(tmp_path: Path) -> None:
+    devices = disks(tmp_path, "sdb", "sdc")
+    code, out, log = run(tmp_path, "configure/01_array",
+                         {**mirror(devices, create_approved=True), "mdadm_create_allowed": False})
+    assert code == 0, out
+    assert "does not exist. This play does not create arrays" in out
+    assert "About to ERASE" not in out
+    assert changes(log) == []
+    assert conf(tmp_path) == ""
+
+
+def test_the_default_play_never_creates() -> None:
+    defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
+    assert defaults["mdadm_create_allowed"] is False

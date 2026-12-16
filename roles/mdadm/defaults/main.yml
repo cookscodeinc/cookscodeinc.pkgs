@@ -8,6 +8,10 @@ mdadm_state: present
 # is created only with create_approved: true, and only on disks with nothing on them.
 mdadm_arrays: []
 
+# Whether this play may create a missing array at all. false (the default) only adopts existing arrays and warns
+# about missing ones, so a general run can never erase a disk; a dedicated disk setup play sets it to true.
+mdadm_create_allowed: false
+
 # Every listed device must start with this, so a renamed /dev/sdX can never pick the wrong disk.
 mdadm_device_prefix: "/dev/disk/by-id/"
 

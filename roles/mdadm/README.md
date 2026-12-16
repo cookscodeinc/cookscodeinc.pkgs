@@ -10,6 +10,7 @@ adopted (never changed) when they exist, recorded in `mdadm.conf` so they assemb
 | Variable | Default | Meaning |
 | :--- | :--- | :--- |
 | `mdadm_state` | `present` | `present` installs mdadm and keeps the listed arrays. `absent` and `teardown` uninstall the package, and stop the run while any array is active. Arrays and their data are never removed. |
+| `mdadm_create_allowed` | `false` | Whether this play may create a missing array. `false` only adopts and warns, so a general run (such as `site.yml`) can never erase a disk; a dedicated disk setup play sets `true`. |
 | `mdadm_arrays` | `[]` | Arrays: `name`, `level` (1, 5, 6 or 10), `devices` (each under `mdadm_device_prefix`), optional `uuid` (adopt an existing array by its RAID UUID; never created), optional `metadata` (`1.2`), optional `create_approved` (`false`). |
 | `mdadm_device_prefix` | `/dev/disk/by-id/` | Every device must start with this, so a renamed `/dev/sdX` can never pick the wrong disk. |
 | `mdadm_configuration_directory` | `/etc/mdadm` | Where `mdadm.conf` lives (set `/etc` on EL). |
@@ -40,17 +41,22 @@ mdadm_arrays:
    device listed once under the prefix, a well-formed RAID uuid when given, and no filesystem setting.
 2. Each listed device must exist (`readlink -e`).
 3. **The array exists** (`mdadm --detail` on `/dev/disk/by-id/md-uuid-<uuid>` when `uuid` is set, else
-   `/dev/md/<name>`): it is adopted and never changed. Listed devices that are
-   not members are reported, never added. Its line is kept in `mdadm.conf`.
-4. **The array is missing**: the run stops, changing nothing, unless `create_approved: true`. With approval, every
-   disk must be blank before anything is written: type disk or partition, not mounted, no partitions, no signatures
-   (`wipefs --no-act`), not part of any array (`mdadm --examine`). Then it creates the array
-   (`mdadm --create /dev/md/<name> --run --level --raid-devices --metadata --name`). An array listed with `uuid` is
-   never created: a missing one stops the run.
-5. The array's line (`mdadm --detail --brief`) is added to `mdadm.conf` when no line names its UUID; a line that
-   already does is left exactly as it is, and every other line stays. When the file changed, the initramfs is rebuilt (`update-initramfs -u`, or `dracut --force` on
-   EL) so the array assembles under its name at boot.
-6. The array is reported; make its filesystem with `cookscodeinc.utils.filesystem` on `/dev/md/<name>`.
+   `/dev/md/<name>`): it is adopted and never changed. Listed devices that are not members are reported, never added.
+4. **The array is missing and `mdadm_create_allowed` is false** (the default): a warning, and nothing else for this
+   array. A general run such as `site.yml` can never erase a disk.
+5. **The array is missing in a play that allows creating:** the run stops, changing nothing, unless
+   `create_approved: true`. An array listed with `uuid` is never created: a missing one stops the run. With approval,
+   every disk must be blank before anything is written: type disk or partition, not mounted, no partitions, no
+   signatures (`wipefs --no-act`), not part of any array (`mdadm --examine`). Then the run **pauses with a DANGER
+   notice** listing each disk (by-id name, what it resolves to, size) and waits for you to **type the array name**
+   and press Enter. Any other answer stops the run; so does a run with no terminal (AWX, cron, a timer), because
+   Ansible gets no answer there. Only then:
+   `mdadm --create /dev/md/<name> --run --level --raid-devices --metadata --name`. Check mode never creates and never
+   pauses; adopting never pauses.
+6. The array's line (`mdadm --detail --brief`) is added to `mdadm.conf` when no line names its UUID; a line that
+   already does is left exactly as it is, and every other line stays. When the file changed, the initramfs is rebuilt
+   (`update-initramfs -u`, or `dracut --force` on EL) so the array assembles under its name at boot.
+7. The array is reported; make its filesystem with `cookscodeinc.utils.filesystem` on `/dev/md/<name>`.
 
 With at least one array listed, the `mdmonitor` service is kept started and enabled.
 

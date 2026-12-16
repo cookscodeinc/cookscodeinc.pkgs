@@ -15,6 +15,13 @@ argument_specs:
         description: >-
           `present` installs mdadm and keeps the listed arrays; `absent` and `teardown` uninstall the packages, and
           refuse while any array is active. Arrays and their data are never removed by this role.
+      mdadm_create_allowed:
+        type: "bool"
+        default: false
+        description: >-
+          Whether this play may create a missing array. false only adopts existing arrays and warns about missing
+          ones; a dedicated disk setup play sets true (each array still needs create_approved and the typed DANGER
+          confirmation).
       mdadm_arrays:
         type: "list"
         elements: "dict"
