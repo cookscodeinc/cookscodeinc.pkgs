@@ -7,7 +7,7 @@
   when: libvirt_debug | bool
 
 - name: "Validate Libvirt lifecycle and supported platform"
-  ansible.builtin.include_tasks: "configure/00_validate.yml"
+  ansible.builtin.include_tasks: "preflight/main.yml"
 
 - name: "Load Libvirt OS-specific variables"
   ansible.builtin.include_vars: "{{ libvirt_vars }}"

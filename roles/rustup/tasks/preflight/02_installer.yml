@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require an installer URL and a default toolchain name
+  ansible.builtin.assert:
+    that:
+      - rustup_init_url is match('^(https|file)://')
+      - rustup_default_toolchain | length > 0
+    fail_msg: "rustup_init_url must be an https:// (or file://) URL and rustup_default_toolchain a toolchain name."
+    quiet: true
+  when: rustup_state == 'present'

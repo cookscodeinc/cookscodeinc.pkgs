@@ -6,12 +6,30 @@
     msg: "{{ rustup_state }}"
   when: rustup_debug | bool
 
+- name: Run the rustup preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
+
 - name: Collect running user facts
   ansible.builtin.include_role:
     name: cookscodeinc.utils.general
     tasks_from: sudo_user_facts.yml
   when: sudo_user is not defined
 
-- name: Rustup Install
-  ansible.builtin.include_tasks: install.yml
-  when: rustup_state | default('present') == 'present'
+# rustup installs into the desktop user's home (~/.cargo, ~/.rustup); a root run has no desktop user to install for.
+- name: Install rustup
+  ansible.builtin.include_tasks: state/install.yml
+  when:
+    - rustup_state == 'present'
+    - sudo_user != "root"
+
+- name: Uninstall rustup
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when:
+    - rustup_state == 'absent'
+    - sudo_user != "root"
+
+- name: Teardown rustup
+  ansible.builtin.include_tasks: state/teardown.yml
+  when:
+    - rustup_state == 'teardown'
+    - sudo_user != "root"
