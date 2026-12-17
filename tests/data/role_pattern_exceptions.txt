@@ -51,12 +51,6 @@ ctop: no tasks/preflight
 ctop: no tasks/state/teardown.yml
 desktop_base: no tasks/preflight
 dev_base: no tasks/preflight
-dhcpd: no tasks/preflight
-dhcpd: no tasks/state/install.yml
-dhcpd: no tasks/state/teardown.yml
-dhcpd: no tasks/state/uninstall.yml
-dhcpd: vars/debian.yml name without dhcpd_os_
-dhcpd: vars/redhat.yml name without dhcpd_os_
 docker_ce: docker_ce_os_compose_pkg_names unused in vars/main.yml
 docker_ce: no tasks/preflight
 docker_ce: vars/archlinux.yml name without docker_ce_os_
