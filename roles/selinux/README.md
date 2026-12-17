@@ -13,6 +13,14 @@
 
 Specify distribution-supported SELinux tools or policy packages. Installing packages does not change enforcing/permissive mode, relabel the filesystem, or modify boot configuration. Removal requires explicit approval; policy files are preserved.
 
+## Lifecycle
+
+| State | What it does |
+| :--- | :--- |
+| `present` | Installs `selinux_pkg_names`, which must be set: the role never guesses security packages. When the list is empty, preflight stops and names the OS family's usual packages (`selinux_os_known_pkg_names` in `vars/<os_family>.yml`). |
+| `absent` | Removes `selinux_pkg_names`, only with `selinux_allow_security_removal: true`. |
+| `teardown` | The same as `absent`: the role creates nothing else, and never disables the kernel policy. |
+
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of the core infrastructure and container management ecosystem.

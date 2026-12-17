@@ -7,8 +7,11 @@ argument_specs:
     options:
       rdiff_backup_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        description: >-
+          Install rdiff-backup, remove it, or also purge its package configuration. Backup repositories are
+          never removed.
         default: "present"
+        choices: ["present", "absent", "teardown"]
       rdiff_backup_debug:
         type: "bool"
         description: "Display the requested role state without exposing configuration secrets."

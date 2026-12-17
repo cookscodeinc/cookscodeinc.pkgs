@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Display rdiff backup role state
+- name: Display rdiff_backup role state
   ansible.builtin.debug:
     msg: "{{ rdiff_backup_state }}"
   when: rdiff_backup_debug | bool
@@ -12,19 +12,19 @@
     - "{{ ansible_facts['os_family'] | lower }}.yml"
   loop_control:
     loop_var: rdiff_backup_vars_file
-    label: "{{ rdiff_backup_vars_file }}"
+    label: "Loading variables file: {{ rdiff_backup_vars_file }}"
 
+- name: Run the rdiff_backup preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
 
-- name: Gather target host package facts
-  ansible.builtin.package_facts:
-    manager: auto
+- name: Install rdiff-backup
+  ansible.builtin.include_tasks: state/install.yml
+  when: rdiff_backup_state == 'present'
 
-- name: Install rdiff-backup packages
-  ansible.builtin.include_tasks: install.yml
-  when: rdiff_backup_state | default('present') == 'present'
+- name: Uninstall rdiff-backup
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: rdiff_backup_state == 'absent'
 
-- name: Uninstall rdiff-backup packages
-  ansible.builtin.include_tasks: uninstall.yml
-  when:
-    - rdiff_backup_state | default('present') == 'absent'
-    - rdiff_backup_pkg_names[0] in ansible_facts.packages
+- name: Teardown rdiff-backup
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: rdiff_backup_state == 'teardown'

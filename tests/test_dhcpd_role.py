@@ -184,7 +184,7 @@ def test_ddns_updates_forward_and_reverse_zones_with_the_key() -> None:
 
 
 def test_configs_are_checked_by_kea_and_secrets_never_logged() -> None:
-    tasks = load("tasks/configure.yml")
+    tasks = load("tasks/configure/01_config.yml")
     for task in tasks:
         template = task.get("ansible.builtin.template")
         if template:
@@ -203,3 +203,33 @@ def test_defaults_match_the_argument_specs() -> None:
     assert set(defaults) == set(specs)
     for name, spec in specs.items():
         assert spec["default"] == defaults[name], name
+
+
+def test_role_pattern_layout_checks_the_state_on_every_run() -> None:
+    """Batch 2 (decided): the state check used to run only for present, so a typo in dhcpd_state did
+    nothing at all instead of stopping the run."""
+    main = load("tasks/main.yml")
+    names = [
+        t.get("ansible.builtin.import_tasks")
+        or t.get("ansible.builtin.include_tasks")
+        or ""
+        for t in main
+    ]
+    for state in ("install", "uninstall", "teardown"):
+        assert names.index("preflight/main.yml") < names.index(f"state/{state}.yml")
+    state_check = load("tasks/preflight/01_state.yml")[0]
+    assert "when" not in state_check
+    settings = load("tasks/preflight/02_settings.yml")[0]
+    assert settings["when"] == "dhcpd_state == 'present'"
+
+
+def test_teardown_stops_kea_before_removing_configuration_and_leases() -> None:
+    teardown = load("tasks/state/teardown.yml")
+    assert teardown[0]["ansible.builtin.include_tasks"] == "uninstall.yml"
+    assert "{{ dhcpd_directory.leases }}" in teardown[1]["loop"]
+
+
+def test_every_os_family_names_the_legacy_server_to_remove() -> None:
+    """vars/redhat.yml had no legacy package list, so install failed on RedHat with an undefined variable."""
+    assert load("vars/debian.yml")["dhcpd_os_legacy_pkg_names"] == ["isc-dhcp-server"]
+    assert load("vars/redhat.yml")["dhcpd_os_legacy_pkg_names"] == ["dhcp-server"]

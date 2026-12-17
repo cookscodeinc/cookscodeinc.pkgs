@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ====================================================================
+# PHASE 1: COMPONENT REMOVAL
+# ====================================================================
+- name: Uninstall Prometheus
+  ansible.builtin.include_tasks: uninstall.yml
+
+# ====================================================================
+# PHASE 2: CONFIGURATION AND COLLECTED METRICS
+# ====================================================================
+- name: Purge the Prometheus packages' configuration (Debian)
+  ansible.builtin.apt:
+    name: "{{ prometheus_pkg_names }}"
+    state: absent
+    purge: true
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Remove the collected metrics
+  ansible.builtin.file:
+    path: "{{ prometheus_data_dir }}"
+    state: absent
+  become: true

@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The role leaves the collected metrics (prometheus_data_dir) alone; teardown removes them.
+- name: Stop and disable Prometheus
+  ansible.builtin.systemd:
+    name: "{{ prometheus_service }}"
+    state: stopped
+    enabled: false
+  become: true
+  failed_when: false
+
+- name: Uninstall Prometheus
+  ansible.builtin.package:
+    name: "{{ prometheus_pkg_names }}"
+    state: absent
+  become: true

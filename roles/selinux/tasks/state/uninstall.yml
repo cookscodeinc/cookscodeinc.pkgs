@@ -1,12 +1,7 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Require explicit security package removal approval
-  ansible.builtin.assert:
-    that:
-      - selinux_allow_security_removal | bool
-    fail_msg: "Security package removal requires explicit opt-in."
-
+# preflight/02_packages.yml requires selinux_allow_security_removal before any removal.
 - name: Remove SELinux packages
   ansible.builtin.package:
     name: "{{ selinux_pkg_names }}"

@@ -77,6 +77,14 @@ sudo kea-dhcp4 -t /etc/kea/kea-dhcp4.conf
 journalctl -u kea-dhcp4-server -u kea-dhcp-ddns-server -u kea-ctrl-agent
 ```
 
+## Role layout
+
+The role follows the collection's role pattern: `tasks/preflight/` checks the state (every run) and the pool,
+reservations and dynamic DNS key (to install) before any change; `tasks/state/install.yml`, `uninstall.yml` and
+`teardown.yml` hold the lifecycle; `tasks/configure/` writes the Kea files (01), runs the services this host needs (02)
+and shows the settings with `dhcpd_debug` (03). Package and service names per OS family are the `dhcpd_os_*` names in
+`vars/<os_family>.yml`.
+
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of the core infrastructure and container management ecosystem.

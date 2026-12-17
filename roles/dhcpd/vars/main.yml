@@ -1,6 +1,13 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# The names the tasks use, from the dhcpd_os_* names in vars/<os_family>.yml.
+dhcpd_kea_user: "{{ dhcpd_os_kea_user }}"
+dhcpd_kea_pkg_names: "{{ dhcpd_os_kea_pkg_names }}"
+dhcpd_kea_services: "{{ dhcpd_os_kea_services }}"
+dhcpd_kea_hooks_dir: "{{ dhcpd_os_kea_hooks_dir }}"
+dhcpd_legacy_pkg_names: "{{ dhcpd_os_legacy_pkg_names | default([]) }}"
+
 dhcpd_directory:
   conf: "/etc/kea"
   leases: "/var/lib/kea"
