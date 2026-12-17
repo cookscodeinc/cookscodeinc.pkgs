@@ -7,5 +7,7 @@
       - rbenv_dep_pkg_names | length > 0
       - rbenv_plugins | rejectattr('name', 'defined') | list | length == 0
       - rbenv_plugins | rejectattr('repo_url', 'defined') | list | length == 0
-    fail_msg: "vars/{{ ansible_facts['os_family'] | lower }}.yml lists no rbenv packages, or a plugin lacks name or repo_url."
+    fail_msg: >-
+      vars/{{ ansible_facts['os_family'] | lower }}.yml lists no rbenv packages, or a plugin lacks name or
+      repo_url.
     quiet: true
