@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ====================================================================
+# PHASE 1: PACKAGES
+# ====================================================================
+- name: Install the CUPS packages
+  ansible.builtin.package:
+    name: "{{ cups_pkg_names }}"
+    state: present
+  become: true
+
+# ====================================================================
+# PHASE 2: CONFIGURATION (print server or client)
+# ====================================================================
+- name: Configure CUPS
+  ansible.builtin.include_tasks: ../configure/main.yml

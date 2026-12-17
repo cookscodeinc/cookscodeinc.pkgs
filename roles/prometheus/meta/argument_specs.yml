@@ -7,8 +7,11 @@ argument_specs:
     options:
       prometheus_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        description: >-
+          Install and start Prometheus; stop it and remove the package (the collected metrics stay); or also
+          purge its configuration and remove the collected metrics.
         default: "present"
+        choices: ["present", "absent", "teardown"]
       prometheus_exporter:
         type: "str"
         description: "Prometheus exporter package."

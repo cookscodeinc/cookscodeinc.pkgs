@@ -5,11 +5,11 @@
   ansible.builtin.package:
     name: "{{ prometheus_pkg_names }}"
     state: present
+  become: true
 
-- name: Ensure Prometheus service is started and enabled
+- name: Start and enable Prometheus
   ansible.builtin.systemd:
     name: "{{ prometheus_service }}"
     state: started
     enabled: true
-
-# TODO: Configure Prometheus Tasks
+  become: true

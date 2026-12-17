@@ -30,11 +30,6 @@ code: code_os_directory unused in vars/main.yml
 code: vars/debian.yml name without code_os_
 code: vars/redhat.yml name without code_os_
 ctop: no tasks/state/teardown.yml
-cups: no tasks/state/install.yml
-cups: no tasks/state/teardown.yml
-cups: no tasks/state/uninstall.yml
-cups: vars/debian.yml name without cups_os_
-cups: vars/redhat.yml name without cups_os_
 dhcpd: no tasks/state/install.yml
 dhcpd: no tasks/state/teardown.yml
 dhcpd: no tasks/state/uninstall.yml
@@ -138,11 +133,6 @@ postgres: no tasks/state/teardown.yml
 postgres: no tasks/state/uninstall.yml
 postgres: vars/debian.yml name without postgres_os_
 postgres: vars/redhat.yml name without postgres_os_
-prometheus: no tasks/state/install.yml
-prometheus: no tasks/state/teardown.yml
-prometheus: no tasks/state/uninstall.yml
-prometheus: vars/debian.yml name without prometheus_os_
-prometheus: vars/redhat.yml name without prometheus_os_
 pulseaudio: no tasks/state/install.yml
 pulseaudio: no tasks/state/teardown.yml
 pulseaudio: no tasks/state/uninstall.yml
@@ -158,10 +148,6 @@ rbenv: no tasks/state/teardown.yml
 rbenv: no tasks/state/uninstall.yml
 rbenv: vars/debian.yml name without rbenv_os_
 rbenv: vars/redhat.yml name without rbenv_os_
-rdiff_backup: no tasks/state/install.yml
-rdiff_backup: no tasks/state/teardown.yml
-rdiff_backup: no tasks/state/uninstall.yml
-rdiff_backup: vars/debian.yml name without rdiff_backup_os_
 rollo: no tasks/state/install.yml
 rollo: no tasks/state/teardown.yml
 rollo: no tasks/state/uninstall.yml

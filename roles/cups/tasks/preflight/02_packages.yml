@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require cups package names for this OS family
+  ansible.builtin.assert:
+    that:
+      - cups_pkg_names | length > 0
+    fail_msg: "vars/{{ ansible_facts['os_family'] | lower }}.yml lists no cups packages."
+    quiet: true
+
+- name: Require the print servers a client points at
+  ansible.builtin.assert:
+    that:
+      - cups_server | bool or cups_servers | length > 0
+    fail_msg: "cups_servers is empty: a client (cups_server false) needs at least one print server."
+    quiet: true
+  when: cups_state == 'present'

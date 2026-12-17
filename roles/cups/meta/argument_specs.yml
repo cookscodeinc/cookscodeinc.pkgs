@@ -7,8 +7,12 @@ argument_specs:
     options:
       cups_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        description: >-
+          Install CUPS and configure it as a print server (cups_server true: cupsd.conf, service started) or
+          as a client of cups_servers (client.conf); remove the packages; or also purge their configuration
+          and the files the role deployed.
         default: "present"
+        choices: ["present", "absent", "teardown"]
       cups_server:
         type: "bool"
         description: "Enable server configuration."
