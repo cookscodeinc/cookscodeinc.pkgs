@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Preflight: tasks/main.yml includes this before install, uninstall and teardown, so nothing is changed when the
+# inputs are wrong.
+
+# ── PHASE 1: lifecycle state ──────────────────────────────────────────────────
+- name: Check the mdadm lifecycle state
+  ansible.builtin.include_tasks: 01_state.yml
+
+# ── PHASE 2: arrays ───────────────────────────────────────────────────────────
+- name: Check the array settings
+  ansible.builtin.include_tasks: 02_arrays.yml
