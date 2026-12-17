@@ -88,12 +88,6 @@ grafana: no tasks/state/teardown.yml
 grafana: no tasks/state/uninstall.yml
 grafana: vars/debian.yml name without grafana_os_
 gssproxy: no tasks/preflight
-handbrake: no tasks/preflight
-handbrake: no tasks/state/install.yml
-handbrake: no tasks/state/teardown.yml
-handbrake: no tasks/state/uninstall.yml
-handbrake: vars/debian.yml name without handbrake_os_
-handbrake: vars/redhat.yml name without handbrake_os_
 helm: no tasks/preflight
 helm: vars/debian.yml name without helm_os_
 helm: vars/ubuntu.yml name without helm_os_
@@ -149,11 +143,6 @@ mixxx: no tasks/state/install.yml
 mixxx: no tasks/state/teardown.yml
 mixxx: no tasks/state/uninstall.yml
 mixxx: vars/ubuntu.yml name without mixxx_os_
-mkchromecast: no tasks/preflight
-mkchromecast: no tasks/state/install.yml
-mkchromecast: no tasks/state/teardown.yml
-mkchromecast: no tasks/state/uninstall.yml
-mkchromecast: vars/debian.yml name without mkchromecast_os_
 mongodb: no tasks/preflight
 mongodb: vars/debian.yml name without mongodb_os_
 mongodb: vars/redhat.yml name without mongodb_os_
@@ -309,9 +298,6 @@ unifi_port_forward: no tasks/preflight
 unifi_port_forward: no tasks/state/install.yml
 unifi_port_forward: no tasks/state/teardown.yml
 unifi_port_forward: no tasks/state/uninstall.yml
-uxplay: no tasks/preflight
-uxplay: no tasks/state/teardown.yml
-uxplay: vars/debian.yml name without uxplay_os_
 vagrant: no tasks/preflight
 vagrant: no tasks/state/install.yml
 vagrant: no tasks/state/teardown.yml
@@ -334,9 +320,3 @@ wireguard_portal: no tasks/preflight
 wireguard_portal: tasks/main.yml does not load vars/<os_family>.yml
 wireguard_ui: no tasks/preflight
 wireguard_ui: tasks/main.yml does not load vars/<os_family>.yml
-xfce: no tasks/preflight
-xfce: no tasks/state/install.yml
-xfce: no tasks/state/teardown.yml
-xfce: no tasks/state/uninstall.yml
-xfce: vars/debian.yml name without xfce_os_
-xfce: vars/redhat.yml name without xfce_os_

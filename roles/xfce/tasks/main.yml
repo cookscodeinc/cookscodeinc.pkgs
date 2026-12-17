@@ -18,19 +18,29 @@
     - "{{ ansible_facts['os_family'] | lower }}.yml"
   loop_control:
     loop_var: xfce_vars_file
-    label: "{{ xfce_vars_file }}"
+    label: "Loading variables file: {{ xfce_vars_file }}"
+  tags: [xfce_screen_locker]
 
+- name: Run the xfce preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
+  tags: [xfce_screen_locker]
 
 - name: Gather target host package facts
   ansible.builtin.package_facts:
     manager: auto
 
-- name: Xfce Install
-  ansible.builtin.include_tasks: install.yml
+- name: Install Xfce
+  ansible.builtin.include_tasks: state/install.yml
   when: xfce_state | default('present') == 'present'
+  tags: [xfce_screen_locker]
 
-- name: Xfce Uninstall
-  ansible.builtin.include_tasks: uninstall.yml
+- name: Uninstall Xfce
+  ansible.builtin.include_tasks: state/uninstall.yml
   when:
     - xfce_state | default('present') == 'absent'
+    - ansible_facts.packages is defined
     - xfce_pkg_names[0] in ansible_facts.packages
+
+- name: Teardown Xfce
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: xfce_state | default('present') == 'teardown'

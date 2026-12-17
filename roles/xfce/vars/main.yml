@@ -7,3 +7,17 @@ xfce_directory:
 
 xfce_file:
   config: "{{ xfce_directory.config }}/defaults.list"
+
+# Native package names (vars/<os_family>.yml)
+xfce_pkg_names: "{{ xfce_os_pkg_names | default([]) }}"
+xfce_screen_locker_pkg_names: >-
+  {{ (xfce_screen_locker | default('') == 'xfce4-screensaver')
+     | ternary(xfce_os_screen_locker_pkg_names | default([]), []) }}
+xfce_vt_locker_pkg_names: "{{ xfce_os_vt_locker_pkg_names | default([]) }}"
+
+# Per-user settings and autostart locations
+xfce_xfconf_dir: "/home/{{ xfce_user }}/.config/xfce4/xfconf/xfce-perchannel-xml"
+xfce_autostart_dir: "/home/{{ xfce_user }}/.config/autostart"
+xfce_xfconf_files:
+  - { src: "xfwm4.xml.j2", dest: "xfwm4.xml" }
+  - { src: "xsettings.xml.j2", dest: "xsettings.xml" }

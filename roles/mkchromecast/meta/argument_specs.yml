@@ -7,8 +7,9 @@ argument_specs:
     options:
       mkchromecast_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        description: "Requested lifecycle state: install, remove the packages, or also purge their configuration."
         default: "present"
+        choices: ["present", "absent", "teardown"]
       mkchromecast_manage_firewall:
         type: "bool"
         description: "Manage firewall rules."

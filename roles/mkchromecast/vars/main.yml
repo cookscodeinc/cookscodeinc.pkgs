@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-mkchromecast_dep_pkg_names: []
-mkchromecast_pkg_names: []
+# The names the tasks use, from the mkchromecast_os_* names in vars/<os_family>.yml.
+mkchromecast_pkg_names: "{{ mkchromecast_os_pkg_names | default([]) }}"
+mkchromecast_dep_pkg_names: "{{ mkchromecast_os_dep_pkg_names | default([]) }}"
