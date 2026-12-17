@@ -63,7 +63,7 @@ def test_optional_image_inspection_does_not_expand_offline_packages() -> None:
         "libvirt_os_pkg_names"
     ]
     assert "libguestfs-tools" not in packages
-    tasks = yaml.safe_load((ROLE / "tasks/configure/00_validate.yml").read_text())
+    tasks = yaml.safe_load((ROLE / "tasks/preflight/02_platform.yml").read_text())
     assert (
         "not (libvirt_image_inspection | bool and libvirt_offline | bool)"
         in tasks[0]["ansible.builtin.assert"]["that"]

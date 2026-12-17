@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Clone rbenv
+  ansible.builtin.git:
+    repo: "{{ rbenv_repo_url }}"
+    dest: "{{ rbenv_root }}"
+    version: "{{ rbenv_version }}"
+  become: true
+  become_user: "{{ sudo_user }}"
+
+- name: Add rbenv to .bashrc
+  ansible.builtin.blockinfile:
+    path: "{{ sudo_user_home }}/.bashrc"
+    marker: "{{ rbenv_marker }}"
+    block: "{{ rbenv_bashrc }}"
+    create: true
+    mode: "0644"
+  become: true
+  become_user: "{{ sudo_user }}"
