@@ -6,8 +6,19 @@
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `rdiff_backup_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `rdiff_backup_state` | str | `present`, `absent` or `teardown` (see Lifecycle). | `"present"` |
 | `rdiff_backup_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
+
+## Lifecycle
+
+| State | What it does |
+| :--- | :--- |
+| `present` | Installs rdiff-backup. |
+| `absent` | Removes it. |
+| `teardown` | `absent`, then purges the package configuration (Debian). Backups made with rdiff-backup are your data and are never removed by the role. |
+
+Package names per OS family are the `rdiff_backup_os_*` names in `vars/<os_family>.yml` (RedHat needs EPEL);
+`tasks/preflight/` checks the state and the package names before any change.
 
 ## Author Information
 

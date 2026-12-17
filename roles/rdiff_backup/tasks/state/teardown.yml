@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The role installs only the package; backup repositories are the user's data and are never removed here.
+- name: Uninstall rdiff-backup
+  ansible.builtin.include_tasks: uninstall.yml
+
+- name: Purge the rdiff-backup package's configuration (Debian)
+  ansible.builtin.apt:
+    name: "{{ rdiff_backup_pkg_names }}"
+    state: absent
+    purge: true
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'

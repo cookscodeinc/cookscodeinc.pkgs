@@ -1,0 +1,11 @@
+---
+minor_changes:
+  - >-
+    role pattern - the checks that guard every state now live in tasks/preflight/ (main.yml with numbered steps,
+    01_state.yml first), included from tasks/main.yml before install, uninstall and teardown;
+    tests/test_role_pattern.py enforces it and the Ansible style guide describes it. Roles without it are listed in
+    tests/data/role_pattern_exceptions.txt and get it when they are next changed.
+  - >-
+    libvirt, mdadm, dovecot, postfix - the former tasks/configure/00_validate.yml moved to tasks/preflight/.
+    dovecot and postfix now check their state value on every run (the mailbox and TLS checks still run only to
+    install); mdadm now refuses a state other than present, absent or teardown.

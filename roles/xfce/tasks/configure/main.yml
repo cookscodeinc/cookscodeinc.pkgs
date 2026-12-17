@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ====================================================================
+# PHASE 1: XFCONF SETTINGS CHANNELS (window manager and appearance)
+# ====================================================================
+- name: Deploy the Xfce settings channels
+  ansible.builtin.include_tasks: 01_xfconf.yml
+
+# ====================================================================
+# PHASE 2: SESSION AUTOSTART ENTRIES
+# ====================================================================
+- name: Deploy the Xfce autostart entries
+  ansible.builtin.include_tasks: 02_autostart.yml
+
+# ====================================================================
+# PHASE 3: IN-SESSION SCREEN LOCKER
+# Run alone with --tags=xfce_screen_locker; leaves the locker alone while xfce_screen_locker is empty.
+# ====================================================================
+- name: Set up the in-session screen locker
+  ansible.builtin.include_tasks:
+    file: 03_screen_locker.yml
+    apply:
+      tags: [xfce_screen_locker]
+  when: xfce_screen_locker | default('') | length > 0
+  tags: [xfce_screen_locker]
+
+# ====================================================================
+# PHASE 4: RELOAD THE RUNNING SESSION
+# ====================================================================
+- name: Reload the Xfce settings in the running session
+  ansible.builtin.include_tasks: 04_session_reload.yml

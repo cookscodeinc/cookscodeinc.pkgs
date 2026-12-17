@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# One enabled box: create it with vagrant up, then give it the admin account.
+- name: Create the VirtualBox VM with Vagrant
+  ansible.builtin.include_tasks: create.yml
+
+- name: Configure the VM's admin account
+  ansible.builtin.include_tasks: admin_user.yml

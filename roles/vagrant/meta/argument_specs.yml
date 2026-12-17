@@ -7,8 +7,11 @@ argument_specs:
     options:
       vagrant_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        description: >-
+          Install Vagrant (HashiCorp repository on Debian), its plugins and the enabled VMs; remove the package; or
+          also remove the repository, the plugins and the downloaded boxes. VMs already created are never destroyed.
         default: "present"
+        choices: ["present", "absent", "teardown"]
       vagrant_top_level_domain:
         type: "str"
         description: "Top-level domain component."

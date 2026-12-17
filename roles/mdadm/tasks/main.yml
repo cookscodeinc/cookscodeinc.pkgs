@@ -16,8 +16,8 @@
     loop_var: mdadm_vars_file
     label: "{{ mdadm_vars_file }}"
 
-- name: Check the array settings
-  ansible.builtin.include_tasks: configure/00_validate.yml
+- name: Run the mdadm preflight checks
+  ansible.builtin.include_tasks: preflight/main.yml
 
 - name: Install mdadm and keep the listed arrays
   ansible.builtin.include_tasks: state/install.yml

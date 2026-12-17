@@ -7,8 +7,11 @@ argument_specs:
     options:
       plex_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        description: >-
+          Install Plex Media Server from its repository and start it; stop it and remove the package (the library
+          stays); or also remove the repository and the library database and settings.
         default: "present"
+        choices: ["present", "absent", "teardown"]
       plex_debug:
         type: "bool"
         description: "Display the requested role state without exposing configuration secrets."

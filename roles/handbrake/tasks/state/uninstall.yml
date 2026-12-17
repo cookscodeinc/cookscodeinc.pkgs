@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Uninstall the ripping and encoding tools and the libdvdcss2 build
+  ansible.builtin.package:
+    name: "{{ handbrake_pkg_names + (handbrake_dvdcss_pkg_names if handbrake_dvdcss_build | bool else []) }}"
+    state: absent
+  become: true

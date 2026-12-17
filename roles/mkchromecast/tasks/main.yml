@@ -12,27 +12,19 @@
     - "{{ ansible_facts['os_family'] | lower }}.yml"
   loop_control:
     loop_var: mkchromecast_vars_file
-    label: "{{ mkchromecast_vars_file }}"
+    label: "Loading variables file: {{ mkchromecast_vars_file }}"
 
+- name: Run the mkchromecast preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
 
-- name: Gather target host package facts
-  ansible.builtin.package_facts:
-    manager: auto
+- name: Install Mkchromecast
+  ansible.builtin.include_tasks: state/install.yml
+  when: mkchromecast_state == 'present'
 
-- name: Collect running user facts
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.general
-    tasks_from: sudo_user_facts.yml
-  when: sudo_user is not defined
+- name: Uninstall Mkchromecast
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: mkchromecast_state == 'absent'
 
-- name: Install Mkchromecast packages
-  ansible.builtin.include_tasks: install.yml
-  when:
-    - mkchromecast_state | default('present') == 'present'
-    - mkchromecast_pkg_names[0] not in ansible_facts.packages
-
-- name: Uninstall Mkchromecast packages
-  ansible.builtin.include_tasks: uninstall.yml
-  when:
-    - mkchromecast_state | default('present') == 'absent'
-    - mkchromecast_pkg_names[0] in ansible_facts.packages
+- name: Teardown Mkchromecast
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: mkchromecast_state == 'teardown'

@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require usable settings
+  ansible.builtin.assert:
+    that:
+      - dhcpd_pool_start is match('^[0-9]{1,3}(\\.[0-9]{1,3}){3}$')
+      - dhcpd_pool_end is match('^[0-9]{1,3}(\\.[0-9]{1,3}){3}$')
+      - dhcpd_reservations | rejectattr('mac', 'defined') | list | length == 0
+      - dhcpd_reservations | rejectattr('ip', 'defined') | list | length == 0
+      - dhcpd_reservations | rejectattr('hostname', 'defined') | list | length == 0
+      - not (dhcpd_enable_dydns | bool) or dhcpd_tsig_secret | length > 0
+    fail_msg: >-
+      The pool needs two IPv4 addresses; every reservation needs hostname, mac and ip; dynamic DNS needs
+      dhcpd_tsig_secret.
+    quiet: true
+  when: dhcpd_state == 'present'

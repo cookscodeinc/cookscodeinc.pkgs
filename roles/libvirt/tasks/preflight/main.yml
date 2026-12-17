@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Preflight: tasks/main.yml includes this before any state, so nothing is changed when the inputs are wrong.
+
+# ── PHASE 1: lifecycle state ──────────────────────────────────────────────────
+- name: "Check the Libvirt lifecycle state"
+  ansible.builtin.include_tasks: "01_state.yml"
+
+# ── PHASE 2: platform and offline bundle ──────────────────────────────────────
+- name: "Check the platform and the offline bundle"
+  ansible.builtin.include_tasks: "02_platform.yml"

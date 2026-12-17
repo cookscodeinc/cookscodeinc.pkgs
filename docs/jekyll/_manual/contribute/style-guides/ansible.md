@@ -16,7 +16,8 @@ Follow the existing collection role architecture and variable contracts. Keep pa
 ### Role organization
 
 - Preserve defaults/main.yml, vars/main.yml, meta/main.yml, meta/argument_specs.yml, tasks/main.yml, templates and handlers.
-- Keep install, uninstall and teardown in separate tasks/state/ files when that lifecycle is used. Keep configuration under tasks/configure/.
+- Keep install, uninstall and teardown in separate tasks/state/ files when that lifecycle is used. Keep configuration under tasks/configure/, with a main.yml that includes numbered steps (01_..., 02_...).
+- Put the checks that guard every state in tasks/preflight/: a main.yml that includes numbered steps, 01_state.yml first (the role_state check), then the role's own input checks (02_inputs.yml, ...). tasks/main.yml includes preflight/main.yml with no when, before every tasks/state/ include, so a wrong input stops install, uninstall and teardown before anything changes. A step that only matters for one state carries its own when inside preflight/main.yml. Preflight is not a configure step. tests/test_role_pattern.py enforces this.
 - Use fully qualified collection names and idempotent modules. Use handlers for service restarts and declare actual dependencies.
 - Prefix variables with the role name. Document their type, default and choices in argument specs and the README Role Variables table. Include the role debug toggle.
 - Use double-quoted YAML strings, SPDX headers and a 120-column limit. Keep fallbacks aligned with defaults and preserve explicitly supplied false or empty values.

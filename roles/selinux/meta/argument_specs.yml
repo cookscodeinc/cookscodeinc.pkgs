@@ -7,7 +7,8 @@ argument_specs:
     options:
       selinux_state:
         type: "str"
-        description: "Role lifecycle state."
+        description: "Install the listed SELinux packages, or remove them (absent and teardown, only with
+          selinux_allow_security_removal). The kernel policy is never disabled."
         default: "present"
         choices: ["present", "absent", "teardown"]
       selinux_debug:
