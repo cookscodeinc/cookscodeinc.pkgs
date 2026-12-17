@@ -1,6 +1,9 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# ====================================================================
+# PHASE 1: PACKAGES
+# ====================================================================
 - name: Remove the older ISC DHCP server
   ansible.builtin.package:
     name: "{{ dhcpd_legacy_pkg_names }}"
@@ -26,9 +29,8 @@
   failed_when: not __dhcpd_hooks_present.stat.exists
   when: __dhcpd_ha | bool
 
-- name: Write and check the Kea configuration
-  ansible.builtin.include_tasks: configure.yml
-
-- name: Show the generated configuration
-  ansible.builtin.include_tasks: debug.yml
-  when: dhcpd_debug | bool
+# ====================================================================
+# PHASE 2: CONFIGURATION AND SERVICES
+# ====================================================================
+- name: Configure Kea
+  ansible.builtin.include_tasks: ../configure/main.yml

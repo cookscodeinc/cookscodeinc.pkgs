@@ -1,0 +1,13 @@
+---
+minor_changes:
+  - >-
+    dhcpd - the role follows the collection's role pattern: ``tasks/preflight/`` (the state on every run, the pool,
+    reservations and dynamic DNS key to install), ``tasks/state/install.yml``, ``uninstall.yml`` and
+    ``teardown.yml``, ``tasks/configure/`` (Kea files, services, debug output) and ``dhcpd_os_*`` names in
+    ``vars/<os_family>.yml``; its lines leave ``tests/data/role_pattern_exceptions.txt``. The generated Kea
+    configuration is unchanged.
+bugfixes:
+  - >-
+    dhcpd - an unknown ``dhcpd_state`` was only refused for ``present``-like runs and otherwise did nothing; it now
+    stops every run. ``vars/redhat.yml`` lacked the legacy ISC server list, so install failed on RedHat; it now
+    removes ``dhcp-server``.

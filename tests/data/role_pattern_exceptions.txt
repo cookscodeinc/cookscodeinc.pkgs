@@ -35,11 +35,6 @@ cups: no tasks/state/teardown.yml
 cups: no tasks/state/uninstall.yml
 cups: vars/debian.yml name without cups_os_
 cups: vars/redhat.yml name without cups_os_
-dhcpd: no tasks/state/install.yml
-dhcpd: no tasks/state/teardown.yml
-dhcpd: no tasks/state/uninstall.yml
-dhcpd: vars/debian.yml name without dhcpd_os_
-dhcpd: vars/redhat.yml name without dhcpd_os_
 docker_ce: docker_ce_os_compose_pkg_names unused in vars/main.yml
 docker_ce: vars/archlinux.yml name without docker_ce_os_
 docker_ce: vars/debian.yml name without docker_ce_os_

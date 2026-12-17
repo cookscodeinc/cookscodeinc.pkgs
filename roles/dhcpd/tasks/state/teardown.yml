@@ -1,6 +1,15 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# ====================================================================
+# PHASE 1: COMPONENT REMOVAL
+# ====================================================================
+- name: Stop Kea and remove its packages
+  ansible.builtin.include_tasks: uninstall.yml
+
+# ====================================================================
+# PHASE 2: CONFIGURATION AND LEASES
+# ====================================================================
 # teardown: also the configuration (with the TSIG secret) and the lease database.
 - name: Remove the Kea configuration and leases
   ansible.builtin.file:
