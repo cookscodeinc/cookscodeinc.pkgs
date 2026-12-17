@@ -49,12 +49,6 @@ common_base: no tasks/preflight
 containerd: no tasks/preflight
 ctop: no tasks/preflight
 ctop: no tasks/state/teardown.yml
-cups: no tasks/preflight
-cups: no tasks/state/install.yml
-cups: no tasks/state/teardown.yml
-cups: no tasks/state/uninstall.yml
-cups: vars/debian.yml name without cups_os_
-cups: vars/redhat.yml name without cups_os_
 desktop_base: no tasks/preflight
 dev_base: no tasks/preflight
 dhcpd: no tasks/preflight
@@ -198,12 +192,6 @@ postgres: no tasks/state/teardown.yml
 postgres: no tasks/state/uninstall.yml
 postgres: vars/debian.yml name without postgres_os_
 postgres: vars/redhat.yml name without postgres_os_
-prometheus: no tasks/preflight
-prometheus: no tasks/state/install.yml
-prometheus: no tasks/state/teardown.yml
-prometheus: no tasks/state/uninstall.yml
-prometheus: vars/debian.yml name without prometheus_os_
-prometheus: vars/redhat.yml name without prometheus_os_
 pulseaudio: no tasks/preflight
 pulseaudio: no tasks/state/install.yml
 pulseaudio: no tasks/state/teardown.yml
@@ -217,11 +205,6 @@ pxelinux: no tasks/state/uninstall.yml
 pxelinux: vars/debian.yml name without pxelinux_os_
 quickemu: no tasks/preflight
 quickemu: vars/ubuntu.yml name without quickemu_os_
-rdiff_backup: no tasks/preflight
-rdiff_backup: no tasks/state/install.yml
-rdiff_backup: no tasks/state/teardown.yml
-rdiff_backup: no tasks/state/uninstall.yml
-rdiff_backup: vars/debian.yml name without rdiff_backup_os_
 rollo: no tasks/preflight
 rollo: no tasks/state/install.yml
 rollo: no tasks/state/teardown.yml

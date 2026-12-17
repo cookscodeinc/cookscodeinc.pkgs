@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Install rdiff-backup
+# Backups written with rdiff-backup are the user's data and stay, also on teardown.
+- name: Uninstall rdiff-backup
   ansible.builtin.package:
     name: "{{ rdiff_backup_pkg_names }}"
-    state: present
-
-# TODO: Configure rdiff-backup tasks
+    state: absent
+  become: true

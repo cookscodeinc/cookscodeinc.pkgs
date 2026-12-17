@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ── PHASE 1: print server (cups_server true) ──────────────────────────────────
+- name: Configure the CUPS print server
+  ansible.builtin.include_tasks: 01_server.yml
+  when: cups_server | bool
+
+# ── PHASE 2: client of the listed print servers (cups_server false) ───────────
+- name: Configure the CUPS client
+  ansible.builtin.include_tasks: 02_client.yml
+  when: not cups_server | bool
