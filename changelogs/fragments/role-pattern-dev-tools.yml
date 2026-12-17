@@ -1,0 +1,22 @@
+---
+minor_changes:
+  - >-
+    rbenv, rustup - the roles follow the collection's role pattern: ``tasks/preflight/`` before every state,
+    ``tasks/state/install.yml``, ``uninstall.yml`` and ``teardown.yml``, ``tasks/configure/`` (rbenv) and
+    ``rbenv_os_*`` names; their lines leave ``tests/data/role_pattern_exceptions.txt``.
+  - >-
+    rustup - new ``rustup_default_toolchain`` option (default ``stable``). The ``rustup_file`` option is gone: the
+    installer is downloaded to the desktop user's ``~/.cache`` and removed after the install.
+breaking_changes:
+  - >-
+    rustup - ``rustup_state: absent`` now uninstalls rustup and every toolchain (``rustup self uninstall``); it used to
+    do nothing. ``teardown`` also removes what is left of ``~/.cargo`` and ``~/.rustup`` (decided: "follow
+    the correct pattern").
+bugfixes:
+  - >-
+    rustup - the installer ran on every run; it now runs only while ``~/.cargo/bin/rustup`` is missing.
+    ``rustup_init_url`` in ``vars/main.yml`` overrode any inventory value; it now lives only in defaults.
+  - >-
+    rbenv - ``absent`` left the plugin lines in ``~/.bashrc`` and was skipped when ``~/.rbenv`` was already gone; it
+    now removes every block the role added. The build packages are installed with ``become``. The shell-reload
+    handler, which ran a non-interactive ``exec bash`` that changed nothing, is gone.

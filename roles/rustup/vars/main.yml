@@ -1,7 +1,12 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-rustup_init_url: "https://sh.rustup.rs"
-
-rustup_file:
-  package: "/tmp/rustup-init.sh"
+# Paths in the desktop user's home (sudo_user facts); rustup_init_url and rustup_default_toolchain are defaults.
+rustup_bin: "{{ sudo_user_home }}/.cargo/bin/rustup"
+rustup_installer_path: "{{ sudo_user_home }}/.cache/rustup-init"
+rustup_home_dirs:
+  - "{{ sudo_user_home }}/.cargo"
+  - "{{ sudo_user_home }}/.rustup"
+rustup_marker: "# {mark} Ansible - rustup PATH"
+rustup_bashrc: |
+  . "$HOME/.cargo/env"

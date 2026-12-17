@@ -217,12 +217,6 @@ pxelinux: no tasks/state/uninstall.yml
 pxelinux: vars/debian.yml name without pxelinux_os_
 quickemu: no tasks/preflight
 quickemu: vars/ubuntu.yml name without quickemu_os_
-rbenv: no tasks/preflight
-rbenv: no tasks/state/install.yml
-rbenv: no tasks/state/teardown.yml
-rbenv: no tasks/state/uninstall.yml
-rbenv: vars/debian.yml name without rbenv_os_
-rbenv: vars/redhat.yml name without rbenv_os_
 rdiff_backup: no tasks/preflight
 rdiff_backup: no tasks/state/install.yml
 rdiff_backup: no tasks/state/teardown.yml
@@ -251,10 +245,6 @@ rust: no tasks/state/install.yml
 rust: no tasks/state/teardown.yml
 rust: no tasks/state/uninstall.yml
 rust: vars/debian.yml name without rust_os_
-rustup: no tasks/preflight
-rustup: no tasks/state/install.yml
-rustup: no tasks/state/teardown.yml
-rustup: no tasks/state/uninstall.yml
 samba: no tasks/preflight
 samba: no tasks/state/install.yml
 samba: no tasks/state/teardown.yml
