@@ -18,7 +18,7 @@ $ ansible-playbook cookscodeinc.pkgs.vagrant.yml -K -e "env=default-workstation"
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `vagrant_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `vagrant_state` | str | `present`, `absent` or `teardown` (see Lifecycle). | `"present"` |
 | `vagrant_top_level_domain` | str | Top-level domain component. | `"com"` |
 | `vagrant_second_level_domain` | str | Second-level domain component. | `"example"` |
 | `vagrant_domain_name` | str | DNS domain used by the service. | `"{{ vagrant_second_level_domain }}.{{ vagrant_top_level_domain }}"` |

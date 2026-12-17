@@ -10,7 +10,7 @@
   when:
     - sudo_user != "root"
 
-- name: DEBUG | Diagnostic Output
+- name: Show the installed and requested plugins
   ansible.builtin.debug:
     msg:
       - "STDOUT: >>>{{ vagrant_installed_plugins.stdout }}<<<"
@@ -20,6 +20,9 @@
   loop: "{{ vagrant_plugins }}"
   loop_control:
     loop_var: plugin
+  when:
+    - vagrant_debug | bool
+    - sudo_user != "root"
 
 - name: "Vagrant | Ensure required plugins are installed"
   ansible.builtin.command: "vagrant plugin install {{ plugin }}"

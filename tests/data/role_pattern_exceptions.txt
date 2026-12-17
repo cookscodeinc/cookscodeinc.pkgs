@@ -256,11 +256,6 @@ unifi_port_forward: no tasks/preflight
 unifi_port_forward: no tasks/state/install.yml
 unifi_port_forward: no tasks/state/teardown.yml
 unifi_port_forward: no tasks/state/uninstall.yml
-vagrant: no tasks/preflight
-vagrant: no tasks/state/install.yml
-vagrant: no tasks/state/teardown.yml
-vagrant: no tasks/state/uninstall.yml
-vagrant: vars/debian.yml name without vagrant_os_
 vault: no tasks/preflight
 vault: no vars/main.yml
 vault: tasks/main.yml does not load vars/<os_family>.yml
