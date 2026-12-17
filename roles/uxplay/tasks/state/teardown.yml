@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ====================================================================
+# PHASE 1: COMPONENT REMOVAL
+# ====================================================================
+- name: Uninstall UxPlay
+  ansible.builtin.include_tasks: uninstall.yml
+
+# ====================================================================
+# PHASE 2: ROLE-GENERATED FILES
+# ====================================================================
+- name: Remove the toggle script and menu entry the role deployed
+  ansible.builtin.file:
+    path: "{{ uxplay_file }}"
+    state: absent
+  loop:
+    - "{{ uxplay_toggle_path }}"
+    - "{{ uxplay_menu_entry_path }}"
+  loop_control:
+    loop_var: uxplay_file
+    label: "Removing: {{ uxplay_file }}"
+  become: true
+  when: sudo_user != "root"

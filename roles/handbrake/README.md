@@ -6,8 +6,19 @@
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `handbrake_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `handbrake_state` | str | `present`, `absent` or `teardown` (see Lifecycle). | `"present"` |
 | `handbrake_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
+
+## Lifecycle
+
+| State | What it does |
+| :--- | :--- |
+| `present` | Installs dvdbackup and HandBrake CLI. On Debian it also installs libdvd-pkg and builds libdvdcss2 from source (only while libdvdcss2 is missing, so a repeat run changes nothing). |
+| `absent` | Removes those packages and, on Debian, libdvdcss2. |
+| `teardown` | `absent`, then purges their configuration (Debian) and removes `/usr/src/libdvd-pkg`. |
+
+Package names per OS family are the `handbrake_os_*` names in `vars/<os_family>.yml`; `tasks/preflight/` checks the
+state and the package names before any change.
 
 ## Author Information
 

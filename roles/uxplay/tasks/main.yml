@@ -6,17 +6,16 @@
     msg: "{{ uxplay_state }}"
   when: uxplay_debug | bool
 
-- name: Gather target host package facts
-  ansible.builtin.package_facts:
-    manager: auto
-
 - name: Load UxPlay OS-specific variables
-  ansible.builtin.include_vars: "{{ uxplay_vars }}"
+  ansible.builtin.include_vars: "{{ uxplay_vars_file }}"
   with_first_found:
     - "{{ ansible_facts['os_family'] | lower }}.yml"
   loop_control:
-    loop_var: uxplay_vars
-    label: "Loading variables file: {{ uxplay_vars }}"
+    loop_var: uxplay_vars_file
+    label: "Loading variables file: {{ uxplay_vars_file }}"
+
+- name: Run the uxplay preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
 
 - name: Collect running user facts
   ansible.builtin.include_role:
@@ -24,14 +23,14 @@
     tasks_from: sudo_user_facts.yml
   when: sudo_user is not defined
 
-- name: Install UxPlay packages
+- name: Install UxPlay
   ansible.builtin.include_tasks: state/install.yml
-  when:
-    - uxplay_state | default('present') == 'present'
-    - uxplay_pkg_names[0] not in ansible_facts.packages
+  when: uxplay_state == 'present'
 
-- name: Uninstall UxPlay packages
+- name: Uninstall UxPlay
   ansible.builtin.include_tasks: state/uninstall.yml
-  when:
-    - uxplay_state | default('present') == 'absent'
-    - uxplay_pkg_names[0] in ansible_facts.packages
+  when: uxplay_state == 'absent'
+
+- name: Teardown UxPlay
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: uxplay_state == 'teardown'

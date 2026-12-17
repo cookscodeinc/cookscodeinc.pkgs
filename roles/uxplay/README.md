@@ -6,12 +6,23 @@
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `uxplay_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
-| `uxplay_desktop_icon` | bool | Create a desktop launcher. | `true` |
+| `uxplay_state` | str | `present`, `absent` or `teardown` (see Lifecycle). | `"present"` |
+| `uxplay_desktop_icon` | bool | Deploy the application menu entry for the toggle script. | `true` |
 | `uxplay_desktop_gui` | str | Desktop environment for the launcher. | `"xfce"` |
 | `uxplay_firewall_backend` | str | Firewall backend. | `"ufw"` |
 | `uxplay_firewall_rules` | list | Firewall rule mappings. | See `defaults/main.yml` |
 | `uxplay_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
+
+## Lifecycle
+
+| State | What it does |
+| :--- | :--- |
+| `present` | Installs UxPlay, the GStreamer plugins it needs and the Xfce panel plugin, then deploys the toggle script (`~/.local/bin/uxplay-toggle.sh`) and, with `uxplay_desktop_icon`, its menu entry for the desktop user. The files are kept up to date on every run, also when UxPlay was already installed. |
+| `absent` | Removes UxPlay. The GStreamer plugins and the panel plugin stay, since other software uses them. |
+| `teardown` | `absent`, then removes the toggle script and the menu entry. |
+
+Package names per OS family are the `uxplay_os_*` names in `vars/<os_family>.yml` (Debian only today);
+`tasks/preflight/` checks the state and the package names before any change.
 
 ## Author Information
 
