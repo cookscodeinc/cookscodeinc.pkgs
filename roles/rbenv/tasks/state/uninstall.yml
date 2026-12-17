@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ~/.rbenv holds rbenv, its plugins and every Ruby it built. The build packages stay: other software uses them.
+- name: Remove rbenv, its plugins and the Rubies it built
+  ansible.builtin.file:
+    path: "{{ rbenv_root }}"
+    state: absent
+  become: true
+  when: sudo_user != "root"
+
+- name: Remove the rbenv lines from .bashrc
+  ansible.builtin.blockinfile:
+    path: "{{ sudo_user_home }}/.bashrc"
+    marker: "{{ rbenv_marker }}"
+    state: absent
+  become: true
+  when: sudo_user != "root"
+
+- name: Remove the plugin lines from .bashrc
+  ansible.builtin.blockinfile:
+    path: "{{ sudo_user_home }}/.bashrc"
+    marker: "# {mark} rbenv plugin: {{ rbenv_plugin.name }}"
+    state: absent
+  loop: "{{ rbenv_plugins }}"
+  loop_control:
+    loop_var: rbenv_plugin
+    label: "bashrc: {{ rbenv_plugin.name }}"
+  become: true
+  when: sudo_user != "root"

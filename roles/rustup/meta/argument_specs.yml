@@ -7,15 +7,18 @@ argument_specs:
     options:
       rustup_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        description: "Requested lifecycle state: install rustup and the default toolchain for the desktop user,
+          uninstall them (rustup self uninstall), or also remove what is left of ~/.cargo and ~/.rustup."
         default: "present"
+        choices: ["present", "absent", "teardown"]
       rustup_init_url:
         type: "str"
-        description: "Installer download URL."
+        description: "Installer download URL (https://, or file:// for a staged copy)."
         default: "https://sh.rustup.rs"
-      rustup_file:
-        type: "dict"
-        description: "Role file-path mapping."
+      rustup_default_toolchain:
+        type: "str"
+        description: "Toolchain the installer sets up: stable, beta, nightly, a version, or none for rustup alone."
+        default: "stable"
       rustup_debug:
         type: "bool"
         description: "Display the requested role state without exposing configuration secrets."

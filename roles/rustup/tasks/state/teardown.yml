@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ====================================================================
+# PHASE 1: COMPONENT REMOVAL
+# ====================================================================
+- name: Uninstall rustup and its toolchains
+  ansible.builtin.include_tasks: uninstall.yml
+
+# ====================================================================
+# PHASE 2: LEFTOVER DATA
+# ====================================================================
+# ~/.cargo also holds the crate registry cache and binaries from cargo install; rustup self uninstall can leave
+# ~/.cargo and ~/.rustup behind when it is interrupted or when rustup was already removed.
+- name: Remove what is left of ~/.cargo and ~/.rustup
+  ansible.builtin.file:
+    path: "{{ rustup_leftover }}"
+    state: absent
+  loop: "{{ rustup_home_dirs }}"
+  loop_control:
+    loop_var: rustup_leftover
+    label: "Removing: {{ rustup_leftover }}"
+  become: true
+
+- name: Remove a downloaded installer left behind
+  ansible.builtin.file:
+    path: "{{ rustup_installer_path }}"
+    state: absent
+  become: true
