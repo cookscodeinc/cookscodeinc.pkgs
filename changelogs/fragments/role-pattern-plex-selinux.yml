@@ -1,0 +1,17 @@
+---
+minor_changes:
+  - >-
+    plex, selinux - the roles follow the collection's role pattern: ``tasks/preflight/`` before every state,
+    ``tasks/state/install.yml``, ``uninstall.yml`` and ``teardown.yml``, ``tasks/configure/`` (plex) and
+    ``<role>_os_*`` names in ``vars/<os_family>.yml``; their lines leave ``tests/data/role_pattern_exceptions.txt``.
+  - >-
+    plex - ``teardown`` (new) also removes the Plex repository and the library database and settings; ``absent``
+    keeps them.
+  - >-
+    selinux - the removal approval check (``selinux_allow_security_removal``) moved to preflight, so it now also
+    guards ``teardown``; an empty ``selinux_pkg_names`` names the OS family's usual packages in the error. Three
+    empty task files are gone.
+bugfixes:
+  - >-
+    plex - the repository was added only on Debian: the condition named the OS family ``Redhat`` instead of
+    ``RedHat``. Package, service and directory tasks now raise their own privileges (``become``).

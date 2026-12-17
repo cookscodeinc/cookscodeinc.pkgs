@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# rustup self uninstall removes rustup, every toolchain and ~/.cargo/bin; it is the only supported removal.
+- name: Uninstall rustup and its toolchains
+  ansible.builtin.command:
+    argv: ["{{ rustup_bin }}", self, uninstall, "-y"]
+    removes: "{{ rustup_bin }}"
+  become: true
+  become_user: "{{ sudo_user }}"
+
+- name: Remove the PATH lines the role added
+  ansible.builtin.blockinfile:
+    path: "{{ sudo_user_home }}/.bashrc"
+    marker: "{{ rustup_marker }}"
+    state: absent
+  become: true

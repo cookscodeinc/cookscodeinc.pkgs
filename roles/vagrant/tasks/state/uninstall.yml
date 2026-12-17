@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Plugins and downloaded boxes (~/.vagrant.d) and VMs that were created stay; teardown removes ~/.vagrant.d.
+- name: Uninstall Vagrant
+  ansible.builtin.package:
+    name: "{{ vagrant_pkg_names }}"
+    state: absent
+  become: true

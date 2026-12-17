@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ====================================================================
+# PHASE 1: REPOSITORY AND PACKAGE
+# ====================================================================
+- name: Add the HashiCorp repository
+  ansible.builtin.include_tasks: ../configure/01_repository.yml
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Install Vagrant
+  ansible.builtin.package:
+    name: "{{ vagrant_pkg_names }}"
+    state: present
+  become: true
+
+# ====================================================================
+# PHASE 2: PLUGINS AND ENABLED VMS
+# ====================================================================
+- name: Configure Vagrant
+  ansible.builtin.include_tasks: ../configure/main.yml

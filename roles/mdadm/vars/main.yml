@@ -16,8 +16,6 @@ mdadm_file:
    fstab: "{{ mdadm_directory.fstab }}/fstab"
 
 
-mdadm_device: "md0"
-
 mdadm_initramfs_command: >-
   {{ mdadm_initramfs_command_override | default(mdadm_os_initramfs_command | default([]), true) }}
 mdadm_levels: [1, 5, 6, 10]

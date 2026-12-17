@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ====================================================================
+# PHASE 1: COMPONENT REMOVAL
+# ====================================================================
+- name: Uninstall Xfce and the screen locker the role installed
+  ansible.builtin.include_tasks: uninstall.yml
+
+# ====================================================================
+# PHASE 2: ROLE-GENERATED CONFIGURATION ERASURE
+# ====================================================================
+- name: Remove the Xfce settings files the role deployed
+  ansible.builtin.file:
+    path: "{{ xfce_xfconf_dir }}/{{ xfconf_file }}"
+    state: absent
+  loop: "{{ xfce_xfconf_files | map(attribute='dest') | list }}"
+  loop_control:
+    loop_var: xfconf_file
+    label: "Removing settings file: {{ xfconf_file }}"
+  become: true
+
+- name: Remove the autostart entries the role deployed
+  ansible.builtin.file:
+    path: "{{ xfce_autostart_dir }}/{{ app.name | lower | replace(' ', '-') }}.desktop"
+    state: absent
+  loop: "{{ xfce_autostart_apps | default([]) }}"
+  loop_control:
+    loop_var: app
+    label: "Removing autostart entry: {{ app.name }}"
+  become: true

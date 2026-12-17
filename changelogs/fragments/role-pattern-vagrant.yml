@@ -1,0 +1,13 @@
+---
+minor_changes:
+  - >-
+    vagrant - the role follows the collection's role pattern: ``tasks/preflight/`` before every state (state,
+    package names, and that every ``vagrant_enabled_boxes`` entry exists in ``vagrant_boxes``),
+    ``tasks/state/install.yml``, ``uninstall.yml`` and a new ``teardown.yml``, ``tasks/configure/`` (HashiCorp
+    repository, plugins, the enabled VMs in ``tasks/configure/vms/``) and ``vagrant_os_*`` names; its lines leave
+    ``tests/data/role_pattern_exceptions.txt``. ``teardown`` removes the HashiCorp repository and key and
+    ``~/.vagrant.d``; VMs already created are never destroyed. How VMs are created is unchanged.
+bugfixes:
+  - >-
+    vagrant - the plugin diagnostic dump ran on every install and failed when run as root; it now runs only with
+    ``vagrant_debug``. ``vars/redhat.yml`` was empty, so RedHat hosts had no package name; it lists ``vagrant``.

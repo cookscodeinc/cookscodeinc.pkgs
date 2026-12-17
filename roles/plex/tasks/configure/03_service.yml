@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Give the plex account its data directory
+  ansible.builtin.file:
+    path: "{{ plex_data_dir }}"
+    owner: "{{ plex_user }}"
+    group: "{{ plex_group }}"
+    recurse: true
+    state: directory
+  become: true
+
+- name: Start and enable Plex Media Server
+  ansible.builtin.systemd:
+    name: "{{ plex_service }}"
+    state: started
+    enabled: true
+  become: true

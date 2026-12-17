@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ── PHASE 1: rbenv ────────────────────────────────────────────────────────────
+- name: Install rbenv for the desktop user
+  ansible.builtin.include_tasks: 01_rbenv.yml
+
+# ── PHASE 2: plugins (ruby-build, rbenv-vars, rbenv-default-gems) ─────────────
+- name: Install the rbenv plugins
+  ansible.builtin.include_tasks: 02_plugins.yml

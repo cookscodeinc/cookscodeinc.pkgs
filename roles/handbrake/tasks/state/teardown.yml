@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ====================================================================
+# PHASE 1: COMPONENT REMOVAL
+# ====================================================================
+- name: Uninstall Handbrake and the libdvdcss2 build
+  ansible.builtin.include_tasks: uninstall.yml
+
+# ====================================================================
+# PHASE 2: LEFTOVER CONFIGURATION AND BUILD FILES
+# ====================================================================
+- name: Purge the packages' configuration files
+  ansible.builtin.apt:
+    name: "{{ handbrake_pkg_names + handbrake_dvdcss_pkg_names }}"
+    state: absent
+    purge: true
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Remove the libdvdcss source and build directory left by libdvd-pkg
+  ansible.builtin.file:
+    path: "{{ handbrake_dvdcss_build_dir }}"
+    state: absent
+  become: true
+  when: handbrake_dvdcss_build | bool

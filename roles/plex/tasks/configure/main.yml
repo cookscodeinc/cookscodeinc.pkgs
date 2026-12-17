@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# 01_repository.yml runs from state/install.yml before the package (and from teardown to remove the repository).
+
+# ── PHASE 1: hardware and media access for the plex account ───────────────────
+- name: Give the plex account its hardware and media groups
+  ansible.builtin.include_tasks: 02_account.yml
+
+# ── PHASE 2: data directory and service ───────────────────────────────────────
+- name: Start Plex Media Server
+  ansible.builtin.include_tasks: 03_service.yml
