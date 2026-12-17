@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The package list is never guessed: selinux_pkg_names must be set explicitly (the OS family's usual packages are
+# shown when it is empty).
+- name: Require explicit SELinux package names
+  ansible.builtin.assert:
+    that:
+      - selinux_pkg_names | length > 0
+      - selinux_pkg_names | reject('equalto', '') | list | length == selinux_pkg_names | length
+    fail_msg: >-
+      Set selinux_pkg_names to packages available from the configured repositories; the usual ones for this OS
+      family are {{ selinux_known_pkg_names | join(', ') }}.
+    quiet: true
+
+- name: Require explicit approval to remove security packages
+  ansible.builtin.assert:
+    that:
+      - selinux_allow_security_removal | bool
+    fail_msg: "Security package removal requires explicit opt-in (selinux_allow_security_removal: true)."
+    quiet: true
+  when: selinux_state in ['absent', 'teardown']

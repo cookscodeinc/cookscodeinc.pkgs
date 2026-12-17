@@ -1,14 +1,17 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Ensure Plex service is stopped and disabled
+# The library and settings in plex_data_dir stay; teardown removes them.
+- name: Stop and disable Plex Media Server
   ansible.builtin.systemd:
     name: "{{ plex_service }}"
     state: stopped
     enabled: false
+  become: true
   failed_when: false
 
-- name: Uninstall Plex packages
+- name: Uninstall Plex Media Server
   ansible.builtin.package:
     name: "{{ plex_pkg_names }}"
     state: absent
+  become: true

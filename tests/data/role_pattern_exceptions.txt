@@ -125,12 +125,6 @@ openvpn: no tasks/state/install.yml
 openvpn: no tasks/state/teardown.yml
 openvpn: no tasks/state/uninstall.yml
 pam: no tasks/state/uninstall.yml
-plex: no tasks/state/install.yml
-plex: no tasks/state/teardown.yml
-plex: no tasks/state/uninstall.yml
-plex: vars/archlinux.yml name without plex_os_
-plex: vars/debian.yml name without plex_os_
-plex: vars/redhat.yml name without plex_os_
 postfix: tasks/main.yml does not load vars/<os_family>.yml
 postfix: vars/debian.yml name without postfix_os_
 postgres: no tasks/state/install.yml
@@ -189,7 +183,6 @@ samba: no tasks/state/uninstall.yml
 samba: vars/archlinux.yml name without samba_os_
 samba: vars/debian.yml name without samba_os_
 samba: vars/redhat.yml name without samba_os_
-selinux: tasks/main.yml does not load vars/<os_family>.yml
 setupcon: no tasks/state/uninstall.yml
 setupcon: setupcon_os_pkg_names unused in vars/main.yml
 snap: no tasks/state/teardown.yml
