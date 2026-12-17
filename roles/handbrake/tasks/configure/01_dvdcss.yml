@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# libdvd-pkg ships only the build recipe; dpkg-reconfigure downloads the libdvdcss source, builds it and installs
+# libdvdcss2. It runs only while libdvdcss2 is missing, so a repeat run changes nothing.
+- name: Read whether libdvdcss2 is installed
+  ansible.builtin.command:
+    argv: [dpkg-query, -W, "-f=${Status}", "{{ handbrake_dvdcss_pkg_names[0] }}"]
+  register: handbrake_dvdcss_status
+  changed_when: false
+  failed_when: false
+
+- name: Build and install libdvdcss2 with libdvd-pkg
+  ansible.builtin.command:
+    cmd: dpkg-reconfigure -f noninteractive libdvd-pkg
+  become: true
+  changed_when: true
+  when: "'install ok installed' not in handbrake_dvdcss_status.stdout"

@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure the local bin directory exists
+  ansible.builtin.file:
+    path: "{{ uxplay_toggle_path | dirname }}"
+    state: directory
+    owner: "{{ sudo_user }}"
+    group: "{{ sudo_user }}"
+    mode: "0755"
+  become: true
+  become_user: "{{ sudo_user }}"
+
+- name: Deploy the UxPlay toggle script
+  ansible.builtin.template:
+    src: uxplay-toggle.sh.j2
+    dest: "{{ uxplay_toggle_path }}"
+    owner: "{{ sudo_user }}"
+    group: "{{ sudo_user }}"
+    mode: "0755"
+  become: true
+  become_user: "{{ sudo_user }}"

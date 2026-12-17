@@ -1,7 +1,9 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Uninstall Mkchromecast package and dependencies
+# The panel plugin (mkchromecast_dep_pkg_names) stays: other roles (uxplay) use it too.
+- name: Uninstall Mkchromecast
   ansible.builtin.package:
     name: "{{ mkchromecast_pkg_names }}"
     state: absent
+  become: true

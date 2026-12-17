@@ -12,13 +12,19 @@
     - "{{ ansible_facts['os_family'] | lower }}.yml"
   loop_control:
     loop_var: handbrake_vars_file
-    label: "{{ handbrake_vars_file }}"
+    label: "Loading variables file: {{ handbrake_vars_file }}"
 
+- name: Run the handbrake preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
 
-- name: Install Handbrake video transcoder
-  ansible.builtin.include_tasks: install.yml
-  when: handbrake_state | default('present') == 'present'
+- name: Install Handbrake
+  ansible.builtin.include_tasks: state/install.yml
+  when: handbrake_state == 'present'
 
-- name: Uninstall Handbrake video transcoder
-  ansible.builtin.include_tasks: uninstall.yml
-  when: handbrake_state | default('present') == 'absent'
+- name: Uninstall Handbrake
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: handbrake_state == 'absent'
+
+- name: Teardown Handbrake
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: handbrake_state == 'teardown'
