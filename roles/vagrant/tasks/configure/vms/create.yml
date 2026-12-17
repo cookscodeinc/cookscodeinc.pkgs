@@ -6,10 +6,10 @@
     file: "vms/{{ vagrant_item.server_vars }}"
 
 - name: Vagrant directory creation
-  ansible.builtin.include_tasks: directory-creation.yml
+  ansible.builtin.include_tasks: directory.yml
 
 - name: Vagrant file generation
-  ansible.builtin.include_tasks: file-generation.yml
+  ansible.builtin.include_tasks: files.yml
 
 - name: Bring up VirtualBox VM
   ansible.builtin.command:
