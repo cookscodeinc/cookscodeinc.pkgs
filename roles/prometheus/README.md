@@ -16,7 +16,7 @@
 | State | What it does |
 | :--- | :--- |
 | `present` | Installs Prometheus and starts and enables the service. |
-| `absent` | Stops the service and removes the package; the collected metrics in `/var/lib/prometheus` stay. |
+| `absent` | Stops the service and removes the package. The role does not touch `/var/lib/prometheus`; Debian's package deletes the collected metrics only on purge. |
 | `teardown` | `absent`, then purges the package configuration (Debian) and removes the collected metrics. |
 
 Package names per OS family are the `prometheus_os_*` names in `vars/<os_family>.yml`, which also list the exporter
