@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ====================================================================
+# PHASE 1: COMPONENT REMOVAL
+# ====================================================================
+- name: Uninstall CUPS
+  ansible.builtin.include_tasks: uninstall.yml
+
+# ====================================================================
+# PHASE 2: CONFIGURATION AND PRINTER DEFINITIONS
+# ====================================================================
+- name: Purge the CUPS packages' configuration (Debian)
+  ansible.builtin.apt:
+    name: "{{ cups_pkg_names }}"
+    state: absent
+    purge: true
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Remove the configuration files the role deployed
+  ansible.builtin.file:
+    path: "{{ cups_conf_dir }}/{{ cups_conf_file }}"
+    state: absent
+  loop: [cupsd.conf, client.conf]
+  loop_control:
+    loop_var: cups_conf_file
+    label: "Removing: {{ cups_conf_file }}"
+  become: true

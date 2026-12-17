@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure the rbenv plugins directory exists
+  ansible.builtin.file:
+    path: "{{ rbenv_root }}/plugins"
+    state: directory
+    mode: "0755"
+  become: true
+  become_user: "{{ sudo_user }}"
+
+- name: Clone the rbenv plugins
+  ansible.builtin.git:
+    repo: "{{ rbenv_plugin.repo_url }}"
+    dest: "{{ rbenv_root }}/plugins/{{ rbenv_plugin.name }}"
+    version: "{{ rbenv_plugin.version | default('master') }}"
+  loop: "{{ rbenv_plugins }}"
+  loop_control:
+    loop_var: rbenv_plugin
+    label: "{{ rbenv_plugin.name }}"
+  become: true
+  become_user: "{{ sudo_user }}"
+
+- name: Add the plugins to .bashrc
+  ansible.builtin.blockinfile:
+    path: "{{ sudo_user_home }}/.bashrc"
+    marker: "# {mark} rbenv plugin: {{ rbenv_plugin.name }}"
+    block: "{{ rbenv_plugin.bashrc }}"
+    create: true
+    mode: "0644"
+  loop: "{{ rbenv_plugins }}"
+  loop_control:
+    loop_var: rbenv_plugin
+    label: "bashrc: {{ rbenv_plugin.name }}"
+  become: true
+  become_user: "{{ sudo_user }}"
+  when: rbenv_plugin.bashrc is defined

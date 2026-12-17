@@ -12,19 +12,19 @@
     - "{{ ansible_facts['os_family'] | lower }}.yml"
   loop_control:
     loop_var: prometheus_vars_file
-    label: "{{ prometheus_vars_file }}"
+    label: "Loading variables file: {{ prometheus_vars_file }}"
 
+- name: Run the prometheus preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
 
-- name: Gather target host package facts
-  ansible.builtin.package_facts:
-    manager: auto
+- name: Install Prometheus
+  ansible.builtin.include_tasks: state/install.yml
+  when: prometheus_state == 'present'
 
-- name: Install Prometheus packages
-  ansible.builtin.include_tasks: install.yml
-  when: prometheus_state | default('present') == 'present'
+- name: Uninstall Prometheus
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: prometheus_state == 'absent'
 
-- name: Uninstall Prometheus packages
-  ansible.builtin.include_tasks: uninstall.yml
-  when:
-    - prometheus_state | default('present') == 'absent'
-    - prometheus_pkg_names[0] in ansible_facts.packages
+- name: Teardown Prometheus
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: prometheus_state == 'teardown'

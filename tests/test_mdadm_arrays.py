@@ -279,7 +279,7 @@ def test_unsafe_settings_are_refused_before_anything_runs(tmp_path: Path, bad: d
     array = {"name": "vmstore", "level": 1, "devices": devices, **bad}
     if array["devices"] == ["ONE"]:
         array["devices"] = devices[:1]
-    code, out, log = run(tmp_path, "configure/00_validate", {"mdadm_arrays": [array]})
+    code, out, log = run(tmp_path, "preflight/02_arrays", {"mdadm_arrays": [array]})
     assert code != 0, out
     assert changes(log) == []
 
@@ -287,7 +287,7 @@ def test_unsafe_settings_are_refused_before_anything_runs(tmp_path: Path, bad: d
 def test_a_device_in_two_arrays_is_refused(tmp_path: Path) -> None:
     devices = disks(tmp_path, "sdb", "sdc", "sdd")
     arrays = [{"name": "a", "level": 1, "devices": devices[:2]}, {"name": "b", "level": 1, "devices": devices[1:]}]
-    code, out, log = run(tmp_path, "configure/00_validate", {"mdadm_arrays": arrays})
+    code, out, log = run(tmp_path, "preflight/02_arrays", {"mdadm_arrays": arrays})
     assert code != 0 and "only once" in out
 
 
@@ -343,7 +343,7 @@ def test_an_array_listed_by_uuid_is_never_created(tmp_path: Path) -> None:
 def test_a_malformed_raid_uuid_is_refused(tmp_path: Path) -> None:
     devices = disks(tmp_path, "sdb", "sdc")
     array = {"name": "0", "level": 1, "uuid": "not-a-uuid", "devices": devices}
-    code, out, log = run(tmp_path, "configure/00_validate", {"mdadm_arrays": [array]})
+    code, out, log = run(tmp_path, "preflight/02_arrays", {"mdadm_arrays": [array]})
     assert code != 0, out
 
 

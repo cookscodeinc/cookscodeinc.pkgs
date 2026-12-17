@@ -1,0 +1,19 @@
+---
+minor_changes:
+  - >-
+    cups, prometheus, rdiff_backup - the roles follow the collection's role pattern: ``tasks/preflight/`` before
+    every state, ``tasks/state/install.yml``, ``uninstall.yml`` and a new ``teardown.yml``, ``tasks/configure/``
+    (cups: server and client phases) and ``<role>_os_*`` names; their lines leave
+    ``tests/data/role_pattern_exceptions.txt``. ``teardown`` purges the package configuration and removes the files
+    the role deployed (cups) or the collected metrics (prometheus); rdiff-backup backups are never removed.
+  - >-
+    cups - preflight refuses a client (``cups_server: false``) with an empty ``cups_servers`` list.
+  - >-
+    rdiff_backup - ``vars/redhat.yml`` lists ``rdiff-backup`` (EPEL); it was empty, so RedHat hosts installed nothing.
+bugfixes:
+  - >-
+    cups, prometheus, rdiff_backup - package, service and template tasks now raise their own privileges
+    (``become``) instead of relying on the play.
+  - >-
+    prometheus - the Debian exporter names ``mysql,``, ``postgresql,``, ``nginx_vts,`` and ``blackbox,`` lost their
+    stray commas.

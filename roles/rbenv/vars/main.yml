@@ -13,3 +13,7 @@ rbenv_bashrc: |
   eval "$(rbenv init -)"
 
 rbenv_repo_url: "https://github.com/rbenv/rbenv.git"
+rbenv_version: master
+# The names the tasks use, from the rbenv_os_* names in vars/<os_family>.yml, and the desktop user's paths.
+rbenv_dep_pkg_names: "{{ rbenv_os_dep_pkg_names | default([]) }}"
+rbenv_root: "{{ sudo_user_home }}/.rbenv"

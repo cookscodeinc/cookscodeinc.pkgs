@@ -12,19 +12,19 @@
     - "{{ ansible_facts['os_family'] | lower }}.yml"
   loop_control:
     loop_var: plex_vars_file
-    label: "{{ plex_vars_file }}"
+    label: "Loading variables file: {{ plex_vars_file }}"
 
+- name: Run the plex preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
 
-- name: Gather target host package facts
-  ansible.builtin.package_facts:
-    manager: auto
+- name: Install Plex Media Server
+  ansible.builtin.include_tasks: state/install.yml
+  when: plex_state == 'present'
 
-- name: Plex Install
-  ansible.builtin.include_tasks: install.yml
-  when: plex_state | default('present') == 'present'
+- name: Uninstall Plex Media Server
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: plex_state == 'absent'
 
-- name: Plex Uninstall
-  ansible.builtin.include_tasks: uninstall.yml
-  when:
-    - plex_state | default('present') == 'absent'
-    - plex_pkg_names[0] in ansible_facts.packages
+- name: Teardown Plex Media Server
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: plex_state == 'teardown'

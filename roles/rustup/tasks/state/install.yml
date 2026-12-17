@@ -1,0 +1,56 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The installer runs only while rustup is missing; afterwards rustup updates itself and the toolchains
+# (rustup update), which is the user's choice, not every Ansible run's.
+- name: Read whether rustup is installed for {{ sudo_user }}
+  ansible.builtin.stat:
+    path: "{{ rustup_bin }}"
+  register: rustup_installed
+
+- name: Ensure the cache directory for the installer exists
+  ansible.builtin.file:
+    path: "{{ rustup_installer_path | dirname }}"
+    state: directory
+    mode: "0755"
+  become: true
+  become_user: "{{ sudo_user }}"
+  when: not rustup_installed.stat.exists
+
+- name: Download the rustup installer
+  ansible.builtin.get_url:
+    url: "{{ rustup_init_url }}"
+    dest: "{{ rustup_installer_path }}"
+    mode: "0755"
+  become: true
+  become_user: "{{ sudo_user }}"
+  when: not rustup_installed.stat.exists
+
+- name: Run the rustup installer
+  ansible.builtin.command:
+    argv:
+      - "{{ rustup_installer_path }}"
+      - "-y"
+      - "--no-modify-path"
+      - "--default-toolchain"
+      - "{{ rustup_default_toolchain }}"
+    creates: "{{ rustup_bin }}"
+  become: true
+  become_user: "{{ sudo_user }}"
+
+- name: Remove the downloaded installer
+  ansible.builtin.file:
+    path: "{{ rustup_installer_path }}"
+    state: absent
+  become: true
+
+- name: Put ~/.cargo/bin on the desktop user's PATH
+  ansible.builtin.blockinfile:
+    path: "{{ sudo_user_home }}/.bashrc"
+    marker: "{{ rustup_marker }}"
+    block: "{{ rustup_bashrc }}"
+    create: true
+    owner: "{{ sudo_user }}"
+    group: "{{ sudo_user }}"
+    mode: "0644"
+  become: true
