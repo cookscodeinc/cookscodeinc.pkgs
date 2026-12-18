@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Check for the UltiMaker Cura install directory
+  ansible.builtin.stat:
+    path: "{{ ultimaker_cura_install_dir }}"
+  register: ultimaker_cura_install_dir_stat
+
+- name: Check for the role's record file
+  ansible.builtin.stat:
+    path: "{{ ultimaker_cura_record_file }}"
+  register: ultimaker_cura_record_stat
+
+- name: Read the role's record file
+  ansible.builtin.slurp:
+    src: "{{ ultimaker_cura_record_file }}"
+  register: ultimaker_cura_record_raw
+  when: ultimaker_cura_record_stat.stat.exists
+
+- name: Set what earlier runs added
+  ansible.builtin.set_fact:
+    ultimaker_cura_record: >-
+      {{ {'created_dirs': []}
+         | combine((ultimaker_cura_record_raw.content | b64decode | from_json)
+                   if ultimaker_cura_record_stat.stat.exists else {}) }}

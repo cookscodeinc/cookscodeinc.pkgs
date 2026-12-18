@@ -4,6 +4,9 @@
 # Lifecycle Management
 bind9_state: present
 
+# Show the role's settings, zones and zone records, and BIND's own checks (named-checkconf, named-checkzone).
+bind9_debug_mode: false
+
 # Architecture & Cluster Topology
 bind9_is_primary: true
 bind9_primary_servers: []
@@ -14,6 +17,10 @@ bind9_zone_records: []
 bind9_top_level_domain: "com"
 bind9_second_level_domain: "example"
 bind9_domain_name: "{{ bind9_second_level_domain }}.{{ bind9_top_level_domain }}"
+
+# Remove the dated backup copies (<file>.<pid>.<date>@<time>~) that earlier versions of this role left next to the
+# files it writes. The role no longer makes them; Git holds the history of the generated files.
+bind9_remove_old_backups: true
 
 # Feature Switches
 bind9_enable_dnssec: true
@@ -48,3 +55,7 @@ bind9_prefix_length: "24"
 bind9_forwarders:
   - 1.1.1.1
   - 8.8.8.8
+
+# Opt-in: more reverse zones, one per /24 network, given as its first three octets (for example "192.0.2").
+# Each gets a <c>.<b>.<a>.in-addr.arpa zone with PTR records for the bind9_zone_records whose address is in it.
+bind9_extra_reverse_networks: []

@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ── PHASE 1: panel toggle script ──────────────────────────────────────────────
+- name: Deploy the UxPlay toggle script
+  ansible.builtin.include_tasks: 01_toggle.yml
+
+# ── PHASE 2: application menu entry ───────────────────────────────────────────
+- name: Deploy the UxPlay menu entry
+  ansible.builtin.include_tasks: 02_menu_entry.yml
+  when: uxplay_desktop_icon | bool

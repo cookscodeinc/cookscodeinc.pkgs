@@ -14,10 +14,57 @@
 | `tailscale_hostname` | `""` | String | *Custom String* | Overrides the hostname listed inside your Tailscale account machines list. |
 | `tailscale_advertise_exit_node` | `false` | Boolean | `true`, `false` | When true, enables this machine to act as a public exit proxy gateway. |
 | `tailscale_advertise_routes` | `[]` | List | Strings (CIDR Blocks) | Instructs Tailscale to behave as a subnet router for the specified private local networks. |
-| `tailscale_auth_key` | `null` | String | *Auth Token* | Secret cryptographic token passed to authorize the system state implicitly. |
+| `tailscale_auth_key` | `null` | String | *Auth Token* | Pre-auth key, used only when the machine is not on the tailnet yet; passed through a root-only file, never on the command line. |
+| `tailscale_login_server` | `""` | String | *URL* | Control server to sign in to. Empty: Tailscale's own. For the company tailnet: the Headscale URL. |
+| `tailscale_accept_routes` | `false` | Boolean | `true`, `false` | Use subnet routes other machines advertise. |
+| `tailscale_up_timeout` | `60s` | String | *Duration* | How long `tailscale up` waits to come up on the tailnet before failing (it otherwise waits forever when the control server is unreachable). |
 | `tailscale_up_extra_flags` | `""` | String | *Custom Arguments* | Additional runtime flags appended directly onto `tailscale up`. |
-| `tailscale_no_logs` | `false` | Boolean | `true`, `false` | Disables sending diagnostic logs and metrics up to corporate central collection nodes. |
+| `tailscale_no_logs` | `false` | Boolean | `true`, `false` | Starts the daemon with `--no-logs-no-support`: no logs or metrics go to Tailscale. |
 | `tailscale_enable_ssh` | `false` | Boolean | `true`, `false` | Runs a production-hardened Tailscale SSH service controlled by your main Tailnet ACL. |
+
+## How a run treats a machine
+
+1. Installs Tailscale and writes `/etc/default/tailscaled` (restarting the daemon first if it changed), then makes
+   sure the daemon runs.
+2. Reads whether the machine is on the tailnet (entry point `status`): running, and signed in to
+   `tailscale_login_server`.
+3. **Not on the tailnet:** joins with `tailscale up --login-server=... --auth-key=file:<root-only temp file>` and the
+   settings below, removes the key file whatever happens, and checks the daemon reports `Running`. A machine set to
+   another control server (Tailscale's own, or an older address) is moved with `--force-reauth`; it leaves that
+   tailnet. Without a key it
+   only says the machine was not joined.
+4. **Already on the tailnet:** no key is needed. Settings (accept DNS and routes, exit node, routes, SSH, hostname)
+   are applied with `tailscale set` only when the daemon's current settings differ, so a second run changes nothing.
+
+## Joining the company tailnet (Headscale)
+
+Each machine joins with its own **single-use** key, made only when it needs one (owner decision 2026-12-11):
+
+```yaml
+- name: "Is this machine on the tailnet?"
+  ansible.builtin.include_role:
+    name: "cookscodeinc.pkgs.tailscale"
+    tasks_from: "status"
+  vars:
+    tailscale_login_server: "https://headscale.example.com"
+
+- name: "A one-time join key from Headscale"
+  ansible.builtin.include_role:
+    name: "cookscodeinc.docker.headscale"
+    tasks_from: "client_join_key"
+    apply:
+      delegate_to: "{{ groups['docker_headscale_servers'] | first }}"
+  when: not tailscale_joined | bool
+
+- name: "Install, join and configure"
+  ansible.builtin.include_role:
+    name: "cookscodeinc.pkgs.tailscale"
+  vars:
+    tailscale_login_server: "https://headscale.example.com"
+    tailscale_auth_key: "{{ headscale_client_join_key | default(omit) }}"
+```
+
+Routes and exit nodes a machine advertises still need approval in Headscale before other machines use them.
 
 ### Configuration Examples
 
@@ -26,7 +73,8 @@
 ```yaml
 tailscale_state: present
 tailscale_auth_key: "tskey-auth-k123456CNTRL-abcdefg"
-tailscale_up_extra_flags: "--advertise-exit-node --accept-routes"
+tailscale_advertise_exit_node: true
+tailscale_accept_routes: true
 ```
 
 #### Example 2: Subnet Router & Bastion Node
@@ -57,9 +105,8 @@ Maintained by **Jared W. Cook** as part of the core infrastructure and container
 <!--
 Authors Notes:
 
-# TODO: Look into these for future server client setup.
-server: --advertise-exit-node --advertise-routes=192.168.1.0/24
-client: --accept-routes=true
+# Done 2026-12-11: server and client settings are role variables (tailscale_advertise_exit_node,
+# tailscale_advertise_routes, tailscale_accept_routes); the notes below are the old sketch.
 
 ``` shell
 # 2. Server-specific execution rules

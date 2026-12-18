@@ -12,13 +12,19 @@
     - "{{ ansible_facts['os_family'] | lower }}.yml"
   loop_control:
     loop_var: cups_vars_file
-    label: "{{ cups_vars_file }}"
+    label: "Loading variables file: {{ cups_vars_file }}"
 
+- name: Run the cups preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
 
 - name: Install CUPS
-  ansible.builtin.include_tasks: install.yml
-  when: cups_state | default('present') == 'present'
+  ansible.builtin.include_tasks: state/install.yml
+  when: cups_state == 'present'
 
 - name: Uninstall CUPS
-  ansible.builtin.include_tasks: uninstall.yml
-  when: cups_state | default('present') == 'absent'
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: cups_state == 'absent'
+
+- name: Teardown CUPS
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: cups_state == 'teardown'

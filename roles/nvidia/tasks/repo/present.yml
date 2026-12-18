@@ -1,0 +1,73 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Create a private scratch directory for the NVIDIA signing key
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: ".nvidia_key"
+  changed_when: false
+  become: true
+  register: nvidia_key_dir
+
+- name: Download the NVIDIA repository signing key
+  ansible.builtin.get_url:
+    url: "{{ nvidia_repo_key_url_effective }}"
+    dest: "{{ nvidia_key_dir.path }}/{{ nvidia_repo_key_url_effective | basename }}"
+    mode: "0644"
+  changed_when: false
+  become: true
+
+- name: Check the signing key's fingerprints
+  when: nvidia_repo_key_fingerprints | length > 0
+  block:
+    - name: Read the fingerprints the downloaded key carries
+      ansible.builtin.command:
+        argv:
+          - "gpg"
+          - "--homedir"
+          - "{{ nvidia_key_dir.path }}"
+          - "--batch"
+          - "--no-options"
+          - "--with-colons"
+          - "--show-keys"
+          - "{{ nvidia_key_dir.path }}/{{ nvidia_repo_key_url_effective | basename }}"
+      changed_when: false
+      become: true
+      register: nvidia_downloaded_key
+
+    - name: Refuse a key that carries any unexpected fingerprint
+      ansible.builtin.assert:
+        that:
+          - nvidia_key_found | length > 0
+          - nvidia_key_found | difference(nvidia_key_allowed) | length == 0
+        fail_msg: >-
+          The key at {{ nvidia_repo_key_url_effective }} carries the fingerprints {{ nvidia_key_found }},
+          not only {{ nvidia_key_allowed }}. Nothing was trusted.
+        quiet: true
+      vars:
+        nvidia_key_found: "{{ nvidia_downloaded_key.stdout | regex_findall('(?m)^fpr:+([0-9A-F]{40}):') | unique }}"
+        nvidia_key_allowed: "{{ nvidia_repo_key_fingerprints | map('upper') | map('replace', ' ', '') | list }}"
+
+- name: Setup the NVIDIA package repository
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.repo_add
+  vars:
+    repo_add_id: "{{ nvidia_repo_id }}"
+    repo_add_name: "{{ nvidia_repo_name }}"
+    repo_add_enabled: true
+    repo_add_state: "present"
+    # Debian Overrides
+    repo_add_debian_uris: "{{ nvidia_debian_uris | default(omit) }}"
+    repo_add_debian_suites: "{{ nvidia_debian_suites | default(omit) }}"
+    repo_add_debian_components: "{{ nvidia_debian_components | default(omit) }}"
+    repo_add_debian_signed_by: "{{ nvidia_key_dir.path }}/{{ nvidia_repo_key_url_effective | basename }}"
+    # Red Hat Overrides
+    repo_add_redhat_baseurl: "{{ nvidia_repo_url_effective }}"
+    repo_add_redhat_gpgkey: "{{ nvidia_repo_key_url_effective }}"
+
+- name: Remove the NVIDIA signing key scratch directory
+  ansible.builtin.file:
+    path: "{{ nvidia_key_dir.path }}"
+    state: absent
+  changed_when: false
+  become: true

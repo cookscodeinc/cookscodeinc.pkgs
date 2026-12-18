@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Sorts the APT files the role writes into the role's own (they carry thunderbird_marker) and files someone
+# else put at the same path. grep exits 0 for the role's file, 1 for another file, 2 when none is there.
+- name: Look for the role's marker in the APT pin and unattended-upgrades files
+  ansible.builtin.command:
+    argv: ["grep", "-qsF", "{{ thunderbird_marker }}", "{{ thunderbird_managed_path }}"]
+  changed_when: false
+  failed_when: false
+  become: true
+  register: thunderbird_owned_check
+  loop: "{{ thunderbird_managed_paths }}"
+  loop_control:
+    loop_var: thunderbird_managed_path
+    label: "{{ thunderbird_managed_path }}"
+
+- name: Sort the paths by owner
+  ansible.builtin.set_fact:
+    thunderbird_owned_paths: >-
+      {{ thunderbird_owned_check.results | selectattr('rc', 'equalto', 0)
+         | map(attribute='thunderbird_managed_path') | list }}
+    thunderbird_foreign_paths: >-
+      {{ thunderbird_owned_check.results | selectattr('rc', 'equalto', 1)
+         | map(attribute='thunderbird_managed_path') | list }}

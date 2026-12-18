@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Uninstall Mixxx
+  become: true
+  ansible.builtin.package:
+    name: mixxx
+    state: absent
+
+- name: Remove the Mixxx Qt6 library path configuration
+  become: true
+  ansible.builtin.file:
+    path: /etc/ld.so.conf.d/mixxx-qt6.conf
+    state: absent
+  notify: Update ldconfig cache

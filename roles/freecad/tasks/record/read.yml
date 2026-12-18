@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Check for the FreeCAD install directory
+  ansible.builtin.stat:
+    path: "{{ freecad_install_dir }}"
+  register: freecad_install_dir_stat
+
+- name: Check for the role's record file
+  ansible.builtin.stat:
+    path: "{{ freecad_record_file }}"
+  register: freecad_record_stat
+
+- name: Read the role's record file
+  ansible.builtin.slurp:
+    src: "{{ freecad_record_file }}"
+  register: freecad_record_raw
+  when: freecad_record_stat.stat.exists
+
+- name: Set what earlier runs added
+  ansible.builtin.set_fact:
+    freecad_record: >-
+      {{ {'created_dirs': []}
+         | combine((freecad_record_raw.content | b64decode | from_json)
+                   if freecad_record_stat.stat.exists else {}) }}

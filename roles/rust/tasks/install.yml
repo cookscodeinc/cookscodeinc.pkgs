@@ -1,20 +1,24 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Install rust packages
+- name: Install Rust packages
   ansible.builtin.package:
     name: "{{ rust_pkg_names }}"
     state: present
+  become: true
 
-- name: Update .bashrc for rust
+- name: Add Cargo's bin directory to each account's .bashrc
   ansible.builtin.blockinfile:
-    dest: "{{ sudo_user_home }}/.bashrc"
+    path: "{{ ansible_facts.getent_passwd[rust_account.name][4] }}/.bashrc"
     marker: "{{ rust_marker }}"
     block: "{{ rust_bashrc }}"
+    create: true
+    owner: "{{ rust_account.name }}"
+    group: "{{ ansible_facts.getent_passwd[rust_account.name][2] }}"
+    mode: "0644"
     state: present
-  when: sudo_user != "root" and rust_bashrc is defined
-
-- name: Reload Shell
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.general
-    tasks_from: reload-shell.yml
+  become: true
+  loop: "{{ rust_accounts }}"
+  loop_control:
+    loop_var: rust_account
+    label: "{{ rust_account.name }}"

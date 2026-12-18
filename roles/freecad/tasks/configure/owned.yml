@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Sorts the commands and the menu entry into the role's own files (they carry freecad_marker) and files
+# someone else put at the same path. grep exits 0 for the role's file, 1 for another file, 2 when none is there.
+- name: Look for the role's marker in the FreeCAD commands and menu entry
+  ansible.builtin.command:
+    argv: ["grep", "-qsF", "{{ freecad_marker }}", "{{ freecad_managed_path }}"]
+  changed_when: false
+  failed_when: false
+  become: true
+  register: freecad_owned_check
+  loop: "{{ freecad_managed_paths }}"
+  loop_control:
+    loop_var: freecad_managed_path
+    label: "{{ freecad_managed_path }}"
+
+- name: Sort the paths by owner
+  ansible.builtin.set_fact:
+    freecad_owned_paths: >-
+      {{ freecad_owned_check.results | selectattr('rc', 'equalto', 0)
+         | map(attribute='freecad_managed_path') | list }}
+    freecad_foreign_paths: >-
+      {{ freecad_owned_check.results | selectattr('rc', 'equalto', 1)
+         | map(attribute='freecad_managed_path') | list }}

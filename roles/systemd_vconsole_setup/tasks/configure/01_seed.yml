@@ -1,6 +1,20 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Look for an existing virtual console configuration
+  ansible.builtin.stat:
+    path: "{{ systemd_vconsole_setup_file.conf }}"
+  register: systemd_vconsole_setup_conf
+  become: true
+
+- name: Mark a virtual console configuration created by this role
+  ansible.builtin.copy:
+    dest: "{{ systemd_vconsole_setup_file.conf }}"
+    content: "{{ systemd_vconsole_setup_created_marker }}\n"
+    mode: "0644"
+  become: true
+  when: not systemd_vconsole_setup_conf.stat.exists
+
 - name: Manage virtual console configuration
   ansible.builtin.blockinfile:
     path: "{{ systemd_vconsole_setup_file.conf }}"

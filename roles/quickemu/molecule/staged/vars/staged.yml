@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+quickemu_staged_guest:
+  name: "staged-guest"
+  os: "windows"
+  release: "11"
+quickemu_guests:
+  - "{{ quickemu_staged_guest }}"
+quickemu_guest_dir: "/var/lib/quickemu-staged"

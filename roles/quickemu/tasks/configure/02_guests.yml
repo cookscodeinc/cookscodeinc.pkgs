@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Create the guest folder
+  ansible.builtin.file:
+    path: "{{ quickemu_guest_dir }}"
+    state: directory
+    owner: "root"
+    group: "root"
+    mode: "0755"
+
+- name: Download or delete each guest
+  ansible.builtin.include_tasks: "configure/guest.yml"
+  loop: "{{ quickemu_guests }}"
+  loop_control:
+    loop_var: quickemu_guest
+    label: "{{ quickemu_guest.name }} ({{ quickemu_guest.state | default('present') }})"

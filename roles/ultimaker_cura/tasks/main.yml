@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# An OS family the role does not cover has no vars file; the role then says so and ends for that host (the
+# host is skipped, not failed, and later roles in the play still run).
+- name: Load UltiMaker Cura OS-specific variables
+  ansible.builtin.include_vars: "{{ ultimaker_cura_vars }}"
+  with_first_found:
+    - files:
+        - "{{ ansible_facts['os_family'] | lower }}.yml"
+      skip: true
+  loop_control:
+    loop_var: ultimaker_cura_vars
+    label: "Loading variables file: {{ ultimaker_cura_vars }}"
+
+- name: Skip this host when the role has no vars for its OS family
+  when: ultimaker_cura_os_distro_pkg_patterns is not defined
+  block:
+    - name: Say why the role is skipped
+      ansible.builtin.debug:
+        msg: >-
+          ultimaker_cura has no vars for {{ ansible_facts['os_family'] }}; it covers Debian, RedHat and
+          Archlinux. Skipped on this host.
+
+    - name: End the role for this host
+      ansible.builtin.meta: end_role
+
+- name: Read what earlier runs of this role added
+  ansible.builtin.include_tasks: record/read.yml
+
+- name: Ensure UltiMaker Cura is installed and configured
+  ansible.builtin.include_tasks: state/install.yml
+  when: ultimaker_cura_state | default('present') == 'present'
+
+- name: Ensure UltiMaker Cura is uninstalled
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: ultimaker_cura_state | default('present') == 'absent'
+
+- name: Teardown UltiMaker Cura, its commands and menu entry
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: ultimaker_cura_state | default('present') == 'teardown'

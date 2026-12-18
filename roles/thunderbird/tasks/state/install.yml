@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Find out which APT files are the role's own
+  ansible.builtin.include_tasks: configure/owned.yml
+  when: thunderbird_source == 'mozilla'
+
+- name: Refuse to replace APT files the role did not create
+  ansible.builtin.assert:
+    that:
+      - thunderbird_foreign_paths
+        | difference([] if thunderbird_unattended_upgrades | bool else [thunderbird_file.unattended])
+        | length == 0
+    fail_msg: >-
+      {{ thunderbird_foreign_paths }} already exist and were not written by this role (no
+      "{{ thunderbird_marker }}" line). Nothing was changed. Move them away; the role writes its own pin.
+    quiet: true
+  when: thunderbird_source == 'mozilla'
+
+- name: Add Mozilla's repository and pin Thunderbird to it
+  ansible.builtin.include_tasks: configure/repository.yml
+  when: thunderbird_source == 'mozilla'
+
+- name: Install Thunderbird from Mozilla's repository
+  ansible.builtin.include_tasks: configure/packages.yml
+  when: thunderbird_source == 'mozilla'
+
+- name: Install Thunderbird from the distribution's repositories
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ thunderbird_pkg_names }}"
+    pkg_manager_state: present
+    pkg_manager_update_cache: true
+  when: thunderbird_source == 'distribution'
+
+- name: Remove the Thunderbird snap
+  ansible.builtin.include_tasks: configure/snap.yml
+  when: thunderbird_remove_snap | bool
+
+- name: Prove the installation
+  ansible.builtin.include_tasks: verify.yml
+  when: thunderbird_verify | bool

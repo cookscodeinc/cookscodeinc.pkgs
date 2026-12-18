@@ -25,13 +25,26 @@ tailscale_advertise_exit_node: false
 # A list of internal private network CIDRs to turn this device into a subnet router
 tailscale_advertise_routes: []
 
-# Pre-authenticated authorization key used to automatically join the node to your Tailnet
+# Pre-authenticated authorization key, used only when the machine is not on the tailnet yet (a Headscale key from
+# cookscodeinc.docker.headscale client_join_key is single use). Passed to tailscale through a root-only file.
 tailscale_auth_key:
+
+# The control server to sign in to. Empty: Tailscale's own. For the company tailnet: the Headscale URL
+# (headscale_server_url, e.g. https://headscale.example.com).
+tailscale_login_server: ""
+
+# Use subnet routes other machines advertise (clients of a subnet router).
+tailscale_accept_routes: false
+
+# How long tailscale up waits for the machine to come up on the tailnet before failing (it otherwise waits forever,
+# for example when the control server cannot be reached).
+tailscale_up_timeout: "60s"
 
 # Custom arbitrary flags passed specifically to the runtime 'tailscale up' execution
 tailscale_up_extra_flags: ""
 
-# Appends security flags to drop local logging telemetry data collections entirely
+# Starts the daemon with --no-logs-no-support: no logs or metrics are sent to Tailscale (it then cannot help with
+# support). A daemon flag, set in /etc/default/tailscaled.
 tailscale_no_logs: false
 
 # Enables secure, policy-controlled SSH connectivity directly through the encrypted wire mesh layer

@@ -1,0 +1,30 @@
+[Unit]
+Description=Keep Cloudflare DNS-only records on the public address ({{ cloudflare_ddns_records | join(', ') }})
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I {{ cloudflare_ddns_program }} --zone {{ cloudflare_ddns_zone }} --ttl {{ cloudflare_ddns_ttl }}{% for record in cloudflare_ddns_records %} --record {{ record }}{% endfor %}
+
+LoadCredential=api_token:{{ cloudflare_ddns_token_file }}
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+MemoryMax=64M

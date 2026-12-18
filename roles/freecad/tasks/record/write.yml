@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Write what this role added
+  ansible.builtin.copy:
+    content: "{{ freecad_record | to_nice_json(sort_keys=true) }}\n"
+    dest: "{{ freecad_record_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true

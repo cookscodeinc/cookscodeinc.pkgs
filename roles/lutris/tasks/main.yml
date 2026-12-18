@@ -16,26 +16,29 @@
     loop_var: lutris_vars_file
     label: "{{ lutris_vars_file }}"
 
-
 - name: Prepare Lutris repositories for {{ ansible_distribution }}
-  ansible.builtin.include_tasks: "{{ lutris_vars_file }}"
+  ansible.builtin.include_tasks: "{{ lutris_repo_file }}"
   with_first_found:
     - "repo-{{ ansible_distribution | lower }}.yml"
     - "repo-{{ ansible_os_family | lower }}.yml"
-    - "repo-default.yml"
   loop_control:
-    loop_var: lutris_vars_file
-    label: "{{ lutris_vars_file }}"
+    loop_var: lutris_repo_file
+    label: "{{ lutris_repo_file }}"
   # Arch doesn't need repo prep, so we skip it
-  when: ansible_distribution in ['Ubuntu', 'Debian']
-
+  when:
+    - lutris_state | default('present') == 'present'
+    - ansible_distribution in ['Ubuntu', 'Debian']
 
 - name: Install Lutris
   ansible.builtin.include_tasks: install.yml
   when: lutris_state | default('present') == 'present'
 
-- name: Lutris Uninstall
+- name: Uninstall Lutris
   ansible.builtin.include_tasks: uninstall.yml
+  when: lutris_state | default('present') in ['absent', 'teardown']
+
+- name: Remove the Lutris repository
+  ansible.builtin.include_tasks: teardown.yml
   when:
-    - lutris_state | default('present') == 'absent'
-    - lutris_pkg_names[0] in ansible_facts.packages
+    - lutris_state | default('present') == 'teardown'
+    - ansible_distribution in ['Ubuntu', 'Debian']

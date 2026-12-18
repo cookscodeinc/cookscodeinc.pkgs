@@ -1,29 +1,37 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Installing ruby
+- name: Install Ruby
   ansible.builtin.package:
     name: "{{ ruby_pkg_names }}"
     state: present
+  become: true
 
-- name: Create GEM_HOME Directory
+- name: Create each account's GEM_HOME directory
   ansible.builtin.file:
-    path: "{{ sudo_user_home }}/.ruby"
+    path: "{{ ansible_facts.getent_passwd[ruby_account.name][4] }}/.ruby"
     state: directory
+    owner: "{{ ruby_account.name }}"
+    group: "{{ ansible_facts.getent_passwd[ruby_account.name][2] }}"
     mode: "0755"
   become: true
-  become_user: "{{ sudo_user }}"
-  when: sudo_user != "root"
+  loop: "{{ ruby_accounts }}"
+  loop_control:
+    loop_var: ruby_account
+    label: "{{ ruby_account.name }}"
 
-- name: Update .bashrc for ruby
+- name: Add the Ruby environment to each account's .bashrc
   ansible.builtin.blockinfile:
-    dest: "{{ sudo_user_home }}/.bashrc"
+    path: "{{ ansible_facts.getent_passwd[ruby_account.name][4] }}/.bashrc"
     marker: "{{ ruby_marker }}"
     block: "{{ ruby_bashrc }}"
+    create: true
+    owner: "{{ ruby_account.name }}"
+    group: "{{ ansible_facts.getent_passwd[ruby_account.name][2] }}"
+    mode: "0644"
     state: present
-  when: sudo_user != "root" and ruby_bashrc is defined
-
-- name: Reload Shell
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.general
-    tasks_from: reload-shell.yml
+  become: true
+  loop: "{{ ruby_accounts }}"
+  loop_control:
+    loop_var: ruby_account
+    label: "{{ ruby_account.name }}"

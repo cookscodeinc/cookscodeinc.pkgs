@@ -3,7 +3,9 @@
 ---
 - name: Display mdadm role state
   ansible.builtin.debug:
-    msg: "{{ mdadm_state }}"
+    msg:
+      - "mdadm_state: {{ mdadm_state }}"
+      - "mdadm_arrays: {{ mdadm_arrays | map(attribute='name') | list }}"
   when: mdadm_debug | bool
 
 - name: Load mdadm OS-specific variables
@@ -14,13 +16,20 @@
     loop_var: mdadm_vars_file
     label: "{{ mdadm_vars_file }}"
 
+- name: Run the mdadm preflight checks
+  ansible.builtin.include_tasks: preflight/main.yml
 
-- name: Install mdadm
-  ansible.builtin.include_tasks: install.yml
+- name: Install mdadm and keep the listed arrays
+  ansible.builtin.include_tasks: state/install.yml
   when: mdadm_state | default('present') == 'present'
 
-- name: Uninstall mdadm
-  ansible.builtin.include_tasks: uninstall.yml
-  when:
-    - mdadm_state | default('present') == 'absent'
-    - mdadm_pkg_names[0] in ansible_facts.packages
+- name: Remove mdadm (stops while an array is active)
+  when: mdadm_state | default('present') in ['absent', 'teardown']
+  block:
+    - name: Uninstall mdadm
+      ansible.builtin.include_tasks: state/uninstall.yml
+      when: mdadm_state | default('present') == 'absent'
+
+    - name: Tear down mdadm
+      ansible.builtin.include_tasks: state/teardown.yml
+      when: mdadm_state | default('present') == 'teardown'

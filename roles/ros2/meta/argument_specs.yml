@@ -11,8 +11,13 @@ argument_specs:
         default: "desktop"
       ros2_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
         default: "present"
+        choices:
+          - "present"
+          - "absent"
+          - "teardown"
+        description: "`present` adds the repository and installs; `absent` uninstalls the ROS 2 packages (shared
+          dependencies stay); `teardown` also removes the repository."
       ros2_debug:
         type: "bool"
         description: "Display the requested role state without exposing configuration secrets."

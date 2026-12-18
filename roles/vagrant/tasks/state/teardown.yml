@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ====================================================================
+# PHASE 1: COMPONENT REMOVAL
+# ====================================================================
+- name: Uninstall Vagrant
+  ansible.builtin.include_tasks: uninstall.yml
+
+# ====================================================================
+# PHASE 2: REPOSITORY, PLUGINS AND DOWNLOADED BOXES
+# ====================================================================
+# VMs already created stay in VirtualBox: destroying a VM is never a side effect of removing Vagrant.
+- name: Remove the HashiCorp repository and its key
+  ansible.builtin.file:
+    path: "{{ vagrant_leftover }}"
+    state: absent
+  loop:
+    - /etc/apt/sources.list.d/hashicorp.list
+    - "{{ vagrant_repo_keyring }}"
+    - "{{ vagrant_repo_key_download }}"
+  loop_control:
+    loop_var: vagrant_leftover
+    label: "Removing: {{ vagrant_leftover }}"
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Remove the plugins and downloaded boxes (~/.vagrant.d)
+  ansible.builtin.file:
+    path: "{{ sudo_user_home }}/.vagrant.d"
+    state: absent
+  become: true
+  when: sudo_user != "root"

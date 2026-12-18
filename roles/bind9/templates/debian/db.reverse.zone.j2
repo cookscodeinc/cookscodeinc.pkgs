@@ -19,6 +19,8 @@
 #}
 
 {%- macro db_reverse_zone() -%}
+{#- The zone's /24 network: the main reverse zone uses bind9_ip_address_space; an extra reverse zone passes its own. -#}
+{%- set network = bind9_reverse_network | default(bind9_ip_address_space) ~ '.' -%}
 $TTL 86400
 @   IN  SOA     {{ bind9_primary_hostname }}.{{ bind9_domain_name }}. root.{{ bind9_domain_name }}. (
         {{ ansible_date_time.year }}{{ ansible_date_time.month }}{{ ansible_date_time.day }}01  ;Serial
@@ -32,15 +34,15 @@ $TTL 86400
 @ IN NS {{ bind9_secondary_hostname }}.{{ bind9_domain_name }}.
 {% endif %}
 
-{% if bind9_primary_ip and bind9_primary_hostname %}
+{% if bind9_primary_ip and bind9_primary_hostname and bind9_primary_ip.startswith(network) %}
 {{ bind9_primary_ip.split('.')[3] }} IN PTR {{ bind9_primary_hostname }}.{{ bind9_domain_name }}.
 {% endif %}
-{% if bind9_secondary_ip and bind9_secondary_hostname %}
+{% if bind9_secondary_ip and bind9_secondary_hostname and bind9_secondary_ip.startswith(network) %}
 {{ bind9_secondary_ip.split('.')[3] }} IN PTR {{ bind9_secondary_hostname }}.{{ bind9_domain_name }}.
 {% endif %}
 
-{%- set ns1_octet = bind9_primary_ip.split('.')[3] | int if bind9_primary_ip else None %}
-{%- set ns2_octet = bind9_secondary_ip.split('.')[3] | int if bind9_secondary_ip else None %}
+{%- set ns1_octet = bind9_primary_ip.split('.')[3] | int if (bind9_primary_ip and bind9_primary_ip.startswith(network)) else None %}
+{%- set ns2_octet = bind9_secondary_ip.split('.')[3] | int if (bind9_secondary_ip and bind9_secondary_ip.startswith(network)) else None %}
 {%- set processed_octets = [] %}
 {%- if ns1_octet is not none %}{%- set _ = processed_octets.append(ns1_octet) %}{%- endif %}
 {%- if ns2_octet is not none %}{%- set _ = processed_octets.append(ns2_octet) %}{%- endif %}
@@ -48,16 +50,17 @@ $TTL 86400
 {#- Collect IPs and hostnames into a list -#}
 {%- set ptr_records = [] %}
 {%- for zone_record in bind9_zone_records | default([]) %}
-    {%- if zone_record.ip is defined and zone_record.hostname is defined %}
+    {%- if zone_record.ip is defined and zone_record.hostname is defined and zone_record.ip.startswith(network) %}
         {%- set ip_parts = zone_record.ip.split('.') %}
         {%- if ip_parts | length == 4 %}
+            {%- set record_name = zone_record.hostname ~ (('.' ~ zone_record.subdomain) if zone_record.subdomain | default('') else '') %}
             {%- set last_octet = ip_parts[3] | int %}
             {#- Evaluate only if this specific zone_record octet has not been mapped yet -#}
             {%- if last_octet not in processed_octets %}
                 {#- Add main hostname PTR -#}
                 {%- set _ = ptr_records.append({
                     'octet': last_octet | int,
-                    'record': last_octet ~ '\tIN\tPTR\t' ~ zone_record.hostname ~ '.' ~ bind9_domain_name ~ '.'
+                    'record': last_octet ~ '\tIN\tPTR\t' ~ record_name ~ '.' ~ bind9_domain_name ~ '.'
                 }) %}
                 {#- Lock the octet to prevent duplicate alias iterations from rendering -#}
                 {%- set _ = processed_octets.append(last_octet) %}

@@ -21,6 +21,4 @@
 
 - name: Uninstall Nginx
   ansible.builtin.include_tasks: uninstall.yml
-  when:
-    - nginx_state | default('present') == 'absent'
-    - nginx_pkg_names[0] in ansible_facts.packages
+  when: nginx_state | default('present') in ['absent', 'teardown']

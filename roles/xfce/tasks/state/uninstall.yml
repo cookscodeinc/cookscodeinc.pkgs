@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Remove the in-session screen locker the role installed
+  ansible.builtin.package:
+    name: "{{ xfce_screen_locker_pkg_names }}"
+    state: absent
+  become: true
+  when: xfce_screen_locker | default('') | length > 0
+
+- name: Uninstall Xfce packages
+  ansible.builtin.package:
+    name: "{{ xfce_pkg_names }}"
+    state: absent
+  become: true

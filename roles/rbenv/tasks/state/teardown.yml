@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# rbenv keeps everything it creates in ~/.rbenv and the marked .bashrc blocks, so uninstall already removes all of
+# it; the build packages are shared with other software and stay.
+- name: Uninstall rbenv
+  ansible.builtin.include_tasks: uninstall.yml

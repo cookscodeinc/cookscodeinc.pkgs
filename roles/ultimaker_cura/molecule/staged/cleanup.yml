@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Remove the scenario's fixtures from the disposable target
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Remove UltiMaker Cura if a failed stage left it installed
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.ultimaker_cura"
+      vars:
+        ultimaker_cura_state: "absent"
+
+    - name: Purge the stand-in distribution package if it is still there
+      ansible.builtin.apt:
+        name: cura
+        state: absent
+        purge: true
+
+    - name: Remove a foreign command a failed stage may have left
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          if grep -qsF "someone else's CuraEngine" /usr/local/bin/CuraEngine; then
+            rm -f /usr/local/bin/CuraEngine
+            echo removed
+          fi
+        executable: /bin/bash
+      register: ultimaker_cura_staged_foreign_cleanup
+      changed_when: "'removed' in ultimaker_cura_staged_foreign_cleanup.stdout"
+
+    - name: Remove the staged release and the note
+      ansible.builtin.file:
+        path: "{{ ultimaker_cura_staged_path }}"
+        state: absent
+      loop:
+        - "{{ ultimaker_cura_staged_dir }}"
+        - "{{ ultimaker_cura_staged_note }}"
+      loop_control:
+        loop_var: ultimaker_cura_staged_path
+        label: "{{ ultimaker_cura_staged_path }}"
+
+    - name: Remove the test account
+      ansible.builtin.user:
+        name: "{{ ultimaker_cura_staged_user }}"
+        state: absent

@@ -29,7 +29,7 @@
 PORT="{{ tailscale_port | trim }}"
 
 # Extra flags you might want to pass to tailscaled.
-FLAGS="{{ tailscale_daemon_extra_flags | trim }}"
+FLAGS="{{ (('--no-logs-no-support ' if tailscale_no_logs | bool else '') ~ tailscale_daemon_extra_flags) | trim }}"
 {%- endmacro -%}
 
 {{- tailscaled() -}}

@@ -1,0 +1,63 @@
+{#- SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook -#}
+{#- SPDX-License-Identifier: AGPL-3.0-or-later -#}
+{#- Kea DHCPv4 server configuration, built from the role's variables (see README.md). -#}
+{%- set options = [
+      {'name': 'domain-name-servers', 'data': dhcpd_dns_servers | join(', ')},
+      {'name': 'domain-name', 'data': dhcpd_domain_name},
+      {'name': 'domain-search', 'data': __dhcpd_search | join(', ')}] -%}
+{%- if dhcpd_ntp_servers | length > 0 -%}
+{%-   set _ = options.append({'name': 'ntp-servers', 'data': dhcpd_ntp_servers | join(', ')}) -%}
+{%- endif -%}
+{%- for option in dhcpd_extra_options -%}
+{%-   set _ = options.append(option) -%}
+{%- endfor -%}
+{%- set reservations = [] -%}
+{%- for host in dhcpd_reservations -%}
+{%-   set _ = reservations.append({'hostname': host.hostname, 'hw-address': host.mac | lower, 'ip-address': host.ip}) -%}
+{%- endfor -%}
+{%- set hooks = [] -%}
+{%- if __dhcpd_ha | bool -%}
+{%-   set auth = {'basic-auth-user': dhcpd_ha_auth_user, 'basic-auth-password': dhcpd_ha_auth_password}
+               if dhcpd_ha_auth_password | length > 0 else {} -%}
+{%-   set me = {'name': dhcpd_ha_this_name,
+                'url': 'http://' ~ dhcpd_ha_listen_ip ~ ':' ~ dhcpd_ha_port ~ '/',
+                'role': 'primary' if dhcpd_is_primary | bool else 'standby',
+                'auto-failover': true} -%}
+{%-   set peer = {'name': dhcpd_ha_peer_name,
+                  'url': 'http://' ~ dhcpd_peer_server_ip ~ ':' ~ dhcpd_ha_port ~ '/',
+                  'role': 'standby' if dhcpd_is_primary | bool else 'primary',
+                  'auto-failover': true} -%}
+{%-   set _ = hooks.append({'library': dhcpd_kea_hooks_dir ~ '/libdhcp_lease_cmds.so'}) -%}
+{%-   set _ = hooks.append({'library': dhcpd_kea_hooks_dir ~ '/libdhcp_ha.so', 'parameters': {
+        'high-availability': [{
+          'this-server-name': dhcpd_ha_this_name,
+          'mode': 'hot-standby',
+          'heartbeat-delay': 10000,
+          'max-response-delay': 60000,
+          'max-ack-delay': 5000,
+          'max-unacked-clients': 5,
+          'peers': [me | combine(auth), peer | combine(auth)]}]}}) -%}
+{%- endif -%}
+{%- set config = {'Dhcp4': {
+      'interfaces-config': {'interfaces': __dhcpd_interfaces},
+      'control-socket': {'socket-type': 'unix', 'socket-name': dhcpd_file.dhcp4_socket},
+      'lease-database': {'type': 'memfile', 'persist': true, 'name': dhcpd_file.leases, 'lfc-interval': 3600},
+      'valid-lifetime': dhcpd_default_lease_time | int,
+      'max-valid-lifetime': dhcpd_max_lease_time | int,
+      'option-data': options,
+      'subnet4': [{
+        'id': 1,
+        'subnet': __dhcpd_subnet,
+        'pools': [{'pool': dhcpd_pool_start ~ ' - ' ~ dhcpd_pool_end}],
+        'option-data': [{'name': 'routers', 'data': dhcpd_router_ip_address}],
+        'reservations': reservations}],
+      'dhcp-ddns': {'enable-updates': dhcpd_enable_dydns | bool, 'server-ip': '127.0.0.1',
+                    'server-port': dhcpd_ddns_port | int},
+      'ddns-send-updates': dhcpd_enable_dydns | bool,
+      'ddns-qualifying-suffix': dhcpd_domain_name ~ '.',
+      'ddns-override-client-update': true,
+      'ddns-replace-client-name': 'when-not-present',
+      'ddns-generated-prefix': 'dhcp',
+      'hooks-libraries': hooks,
+      'loggers': [{'name': 'kea-dhcp4', 'output_options': [{'output': 'syslog'}], 'severity': 'INFO'}]}} -%}
+{{ config | to_nice_json(indent=2) }}

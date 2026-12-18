@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Gather the installed systemd units
+  ansible.builtin.service_facts:
+  become: true
+
+- name: Enable the NVIDIA suspend, resume and hibernate services
+  ansible.builtin.systemd_service:
+    name: "{{ nvidia_service }}"
+    enabled: true
+  become: true
+  loop: "{{ nvidia_suspend_services | select('in', ansible_facts.services) | list }}"
+  loop_control:
+    loop_var: nvidia_service
+    label: "Enabling {{ nvidia_service }}"
+
+- name: Report suspend services the driver does not provide
+  ansible.builtin.debug:
+    msg: >-
+      Not installed, so not enabled: {{ nvidia_suspend_services | reject('in', ansible_facts.services) | list }}.
+      Preserving video memory needs all three.
+  when: nvidia_suspend_services | reject('in', ansible_facts.services) | list | length > 0

@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Reload XFCE Settings and Window Manager if in active session
+  ansible.builtin.shell: |
+    export DISPLAY=:0
+    xfwm4 --replace &
+    xfce4-panel --restart
+  become: true
+  become_user: "{{ xfce_user }}"
+  failed_when: false
+  changed_when: false

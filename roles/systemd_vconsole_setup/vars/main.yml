@@ -4,3 +4,5 @@
 systemd_vconsole_setup_service: "systemd-vconsole-setup.service"
 systemd_vconsole_setup_file:
   conf: "/etc/vconsole.conf"
+# First line of a configuration file this role creates; teardown removes the file when nothing else is left in it.
+systemd_vconsole_setup_created_marker: "# Created by the Ansible role systemd_vconsole_setup; removed with it."

@@ -3,14 +3,10 @@
 ---
 - name: Display i3 role state
   ansible.builtin.debug:
-    msg: "{{ i3_state }}"
+    msg:
+      state: "{{ i3_state }}"
+      users: "{{ i3_users | default([]) | map(attribute='name') | list }}"
   when: i3_debug | bool
-
-- name: Collect running user facts
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.general
-    tasks_from: sudo_user_facts.yml
-  when: sudo_user is not defined
 
 - name: Load i3 OS-specific variables
   ansible.builtin.include_vars: "{{ i3_vars_file }}"
@@ -20,6 +16,8 @@
     loop_var: i3_vars_file
     label: "{{ i3_vars_file }}"
 
+- name: Resolve i3 accounts
+  ansible.builtin.include_tasks: users.yml
 
 - name: Install i3
   ansible.builtin.include_tasks: install.yml
@@ -27,6 +25,4 @@
 
 - name: Uninstall i3
   ansible.builtin.include_tasks: uninstall.yml
-  when:
-    - i3_state | default('present') == 'absent'
-    - i3_pkg_names[0] in ansible_facts.packages
+  when: i3_state | default('present') in ['absent', 'teardown']

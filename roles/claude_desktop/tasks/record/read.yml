@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Check for the role's record file
+  ansible.builtin.stat:
+    path: "{{ claude_desktop_record_file }}"
+  register: claude_desktop_record_stat
+
+- name: Read the role's record file
+  ansible.builtin.slurp:
+    src: "{{ claude_desktop_record_file }}"
+  register: claude_desktop_record_raw
+  when: claude_desktop_record_stat.stat.exists
+
+- name: Set what earlier runs added
+  ansible.builtin.set_fact:
+    claude_desktop_record: >-
+      {{ {'kvm_members_added': [], 'packages_added': [], 'modules_load_file_created': false}
+         | combine((claude_desktop_record_raw.content | b64decode | from_json)
+                   if claude_desktop_record_stat.stat.exists else {}) }}

@@ -1,11 +1,14 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-dhcpd_service: "dhcpd"
-
-dhcpd_pkg_names:
-  - "dhcp-server"
-
-dhcpd_os_file:
-  dhcpd_conf: "/etc/dhcp/dhcpd.conf"
-  dhcpd_keys: "/etc/dhcp/dhcpd.keys"
+dhcpd_os_kea_user: "kea"
+dhcpd_os_kea_pkg_names:
+  dhcp4: "kea"
+  ddns: "kea"
+  ctrl_agent: "kea"
+dhcpd_os_kea_services:
+  dhcp4: "kea-dhcp4"
+  ddns: "kea-dhcp-ddns"
+  ctrl_agent: "kea-ctrl-agent"
+dhcpd_os_kea_hooks_dir: "/usr/lib64/kea/hooks"
+dhcpd_os_legacy_pkg_names: ["dhcp-server"]

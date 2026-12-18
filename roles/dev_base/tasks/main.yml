@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display dev_base role state
+  ansible.builtin.debug:
+    msg: "{{ dev_base_state }}"
+  when: dev_base_debug | bool
+
+- name: Load Developer Base Packages OS-specific variables
+  ansible.builtin.include_vars: "{{ dev_base_vars }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: dev_base_vars
+    label: "Loading variables file: {{ dev_base_vars }}"
+
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Install Developer Base Packages
+  ansible.builtin.include_tasks: state/install.yml
+  when: dev_base_state | default('present') == 'present'
+
+- name: Uninstall Developer Base Packages
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when:
+    - dev_base_state | default('present') == 'absent'
+    - ansible_facts.packages is defined
+
+- name: Teardown Developer Base Packages
+  ansible.builtin.include_tasks: state/teardown.yml
+  when:
+    - dev_base_state | default('present') == 'teardown'
+    - ansible_facts.packages is defined

@@ -1,7 +1,20 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Restart DHCP service
+- name: Restart the Kea DHCPv4 server
   ansible.builtin.service:
-    name: "{{ dhcpd_service }}"
+    name: "{{ dhcpd_kea_services.dhcp4 }}"
     state: restarted
+  become: true
+
+- name: Restart the Kea DNS updater
+  ansible.builtin.service:
+    name: "{{ dhcpd_kea_services.ddns }}"
+    state: restarted
+  become: true
+
+- name: Restart the Kea control agent
+  ansible.builtin.service:
+    name: "{{ dhcpd_kea_services.ctrl_agent }}"
+    state: restarted
+  become: true

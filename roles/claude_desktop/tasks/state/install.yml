@@ -1,0 +1,91 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require a supported Claude Desktop platform
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] in claude_desktop_supported_releases
+      - >-
+        ansible_facts['distribution_major_version'] | int
+        >= claude_desktop_supported_releases[ansible_facts['distribution']] | default(9999) | int
+      - ansible_facts['architecture'] in claude_desktop_supported_architectures
+    fail_msg: >-
+      Claude Desktop for Linux supports Debian 12+ and Ubuntu 22.04+ on amd64 or arm64; this host is
+      {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
+      {{ ansible_facts['architecture'] }}.
+    quiet: true
+
+- name: Ensure GnuPG is available to verify the signing key
+  ansible.builtin.package:
+    name: "gnupg"
+    state: present
+  become: true
+
+- name: Setup the Claude Desktop package repository from a verified key
+  block:
+    - name: Download and verify the repository signing key
+      ansible.builtin.include_tasks: configure/key.yml
+
+    - name: Replace another apt entry for the same repository
+      ansible.builtin.include_tasks: configure/sources.yml
+
+    - name: Setup Claude Desktop Package Repository
+      ansible.builtin.include_role:
+        name: cookscodeinc.utils.repo_add
+      vars:
+        repo_add_id: "{{ claude_desktop_repo_id }}"
+        repo_add_name: "{{ claude_desktop_repo_name }}"
+        repo_add_enabled: true
+        repo_add_debian_uris: "{{ claude_desktop_debian_uris }}"
+        repo_add_debian_suites: "{{ claude_desktop_debian_suites }}"
+        repo_add_debian_components: "{{ claude_desktop_debian_component }}"
+        # The key file verified above, never the URL: repo_add trusts what it is given.
+        repo_add_debian_signed_by: "{{ claude_desktop_key_dir.path }}/key.asc"
+  always:
+    - name: Remove the downloaded signing key copy
+      ansible.builtin.file:
+        path: "{{ claude_desktop_key_dir.path }}"
+        state: absent
+      changed_when: false
+      become: true
+      when: claude_desktop_key_dir.path is defined
+
+- name: Gather installed packages before installing Claude Desktop
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Remember the installed packages
+  ansible.builtin.set_fact:
+    claude_desktop_pkgs_before: "{{ ansible_facts.packages.keys() | list }}"
+
+- name: Installing Claude Desktop
+  ansible.builtin.apt:
+    name: "{{ claude_desktop_pkg_names }}"
+    state: present
+    install_recommends: "{{ claude_desktop_install_recommends | bool }}"
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+  register: claude_desktop_install
+
+- name: Gather installed packages after installing Claude Desktop
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Record the dependency packages this installation pulled in
+  ansible.builtin.set_fact:
+    claude_desktop_record: >-
+      {{ claude_desktop_record | combine({'packages_added':
+           (claude_desktop_record.packages_added
+            + (ansible_facts.packages.keys() | list | difference(claude_desktop_pkgs_before)
+               | difference(claude_desktop_pkg_names)))
+           | unique | sort}) }}
+
+- name: Configure Cowork prerequisites
+  ansible.builtin.include_tasks: configure/main.yml
+
+- name: Save what this role added
+  ansible.builtin.include_tasks: record/write.yml
+
+- name: Prove the installation
+  ansible.builtin.include_tasks: verify.yml

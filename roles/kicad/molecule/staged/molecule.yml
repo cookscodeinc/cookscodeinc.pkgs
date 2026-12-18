@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Install, repeat (changed=0), remove and teardown with a copy of KiCad's real, signed PPA on an explicitly
+# supplied disposable Ubuntu target (MOLECULE_ALLOW_RUNTIME=1, MOLECULE_TEST_INVENTORY), for targets that cannot
+# reach Launchpad. KICAD_STAGED_DIR names the copy on the controller (see vars/staged.yml); apt still checks the
+# PPA's signature with the PPA's key. The target's own APT sources are set aside for the test: a local stand-in
+# "Ubuntu" repository carries the libraries KiCad needs and a stand-in Ubuntu kicad 6.0 package, installed first
+# to prove that the role upgrades another series to the PPA's.
+prerun: false
+ansible:
+  executor:
+    backend: "ansible-playbook"
+    args:
+      ansible_playbook:
+        - "--inventory=${MOLECULE_TEST_INVENTORY}"
+  playbooks:
+    prepare: "prepare.yml"
+    converge: "converge.yml"
+    verify: "verify.yml"
+    side_effect: "side_effect.yml"
+    cleanup: "cleanup.yml"
+scenario:
+  test_sequence:
+    - "prepare"
+    - "converge"
+    - "idempotence"
+    - "verify"
+    - "side_effect"
+    - "cleanup"
+verifier:
+  name: "ansible"

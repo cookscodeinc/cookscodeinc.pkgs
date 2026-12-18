@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 prometheus_service: prometheus
-
-prometheus_pkg_names: []
-prometheus_exporters: []
+# The names the tasks use, from the prometheus_os_* names in vars/<os_family>.yml.
+prometheus_pkg_names: "{{ prometheus_os_pkg_names | default([]) }}"
+prometheus_data_dir: "{{ prometheus_os_data_dir | default('/var/lib/prometheus') }}"
+prometheus_exporters: "{{ prometheus_os_exporters | default([]) }}"

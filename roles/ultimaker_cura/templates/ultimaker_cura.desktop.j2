@@ -1,0 +1,18 @@
+{#
+# ultimaker_cura.desktop.j2 for cookscodeinc.pkgs
+#
+# SPDX-FileCopyrightText: Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#}
+[Desktop Entry]
+# {{ ultimaker_cura_marker }}: UltiMaker Cura {{ ultimaker_cura_selected_version }} from the unpacked AppImage in {{ ultimaker_cura_version_dir }}.
+Type=Application
+Name=UltiMaker Cura {{ ultimaker_cura_selected_version }}
+GenericName=3D Printing Software
+Comment=Slice 3D models for 3D printers
+Exec={{ ultimaker_cura_bin_dir }}/ultimaker-cura %F
+Icon={{ ultimaker_cura_version_dir }}/cura-icon.svg
+Terminal=false
+Categories=Graphics;3DGraphics;Engineering;
+StartupWMClass=UltiMaker-Cura
+MimeType=model/stl;application/vnd.ms-3mfdocument;application/prs.wavefront-obj;image/bmp;image/gif;image/jpeg;image/png;text/x-gcode;

@@ -1,0 +1,142 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Require the staged copy on the controller
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Check the controller copy
+      ansible.builtin.stat:
+        path: "{{ kicad_staged_source }}/{{ kicad_staged_path }}"
+        get_checksum: false
+      register: kicad_staged_files
+      loop:
+        - "ppa/kicad/kicad-10.0-releases/ubuntu/dists/jammy/InRelease"
+        - "ppa/kicad/kicad-10.0-releases/ubuntu/pool"
+        - "kicad-key.asc"
+        - "deps"
+      loop_control:
+        loop_var: kicad_staged_path
+        label: "{{ kicad_staged_path }}"
+
+    - name: Require it
+      ansible.builtin.assert:
+        that:
+          - kicad_staged_source | length > 0
+          - kicad_staged_files.results | rejectattr('stat.exists') | list | length == 0
+        fail_msg: "Set KICAD_STAGED_DIR to the staged copy described in vars/staged.yml."
+
+- name: Stage the PPA and a stand-in Ubuntu repository on the target
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Require an Ubuntu jammy target (the staged PPA copy is for jammy)
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution_release'] == 'jammy'
+
+    - name: Create the scenario's state directory
+      ansible.builtin.file:
+        path: "{{ kicad_staged_state }}"
+        state: directory
+        mode: "0700"
+
+    - name: Note the target as it was before the test
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          cd {{ kicad_staged_state }}
+          if [ ! -e before.done ]; then
+            dpkg-query --show --showformat='${db:Status-Abbrev} ${Package}\n' \
+              | awk '$1 ~ /^.i/ {print $2}' | sort > packages.before
+            for p in /etc/apt/keyrings /etc/apt/sources.list.d/kicad.sources /etc/apt/keyrings/kicad.asc; do
+              if [ -e "$p" ]; then echo "$p yes"; else echo "$p no"; fi
+            done > paths.before
+            # The target's own APT sources and lists are set aside for the test and restored by cleanup.
+            mkdir -p sources.list.d
+            if [ -e /etc/apt/sources.list ]; then mv /etc/apt/sources.list sources.list; fi
+            find /etc/apt/sources.list.d -maxdepth 1 -type f \( -name '*.list' -o -name '*.sources' \) \
+              -exec mv -t sources.list.d {} +
+            cp -a /var/lib/apt/lists lists
+            touch before.done
+            echo noted
+          fi
+        executable: /bin/bash
+      register: kicad_staged_noted
+      changed_when: "'noted' in kicad_staged_noted.stdout"
+
+    - name: Require that none of the role's files are there yet
+      ansible.builtin.command:
+        argv: ["grep", "-c", " yes$", "{{ kicad_staged_state }}/paths.before"]
+      register: kicad_staged_role_paths
+      changed_when: false
+      failed_when: kicad_staged_role_paths.stdout | int > 1
+
+    - name: Copy the staged PPA, key and libraries
+      ansible.builtin.copy:
+        src: "{{ kicad_staged_source }}/{{ kicad_staged_item.src }}"
+        dest: "{{ kicad_staged_dir }}/{{ kicad_staged_item.dest }}"
+        mode: "0644"
+        directory_mode: "0755"
+      loop:
+        - {src: "ppa/", dest: "ppa/"}
+        - {src: "kicad-key.asc", dest: "kicad-key.asc"}
+        - {src: "deps/", dest: "ubuntu/"}
+      loop_control:
+        loop_var: kicad_staged_item
+        label: "{{ kicad_staged_item.dest }}"
+
+    - name: Build the stand-in Ubuntu repository with an older-series kicad package
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          root={{ kicad_staged_dir }}/build/kicad
+          rm -rf "$root"
+          mkdir -p "$root/DEBIAN" "$root/usr/share/doc/kicad"
+          cat > "$root/DEBIAN/control" <<'CONTROL'
+          Package: kicad
+          Version: {{ kicad_staged_distro_version }}
+          Architecture: amd64
+          Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+          Description: Stand-in for Ubuntu 22.04's kicad 6.0 (role test)
+          CONTROL
+          echo "stand-in" > "$root/usr/share/doc/kicad/README.standin"
+          chmod -R u=rwX,go=rX "$root"
+          cd {{ kicad_staged_dir }}/ubuntu
+          dpkg-deb --root-owner-group --build "$root" kicad_standin_amd64.deb >/dev/null
+          apt-ftparchive packages . > Packages
+          apt-ftparchive -o APT::FTPArchive::Release::Origin=Ubuntu -o APT::FTPArchive::Release::Label=Ubuntu \
+            -o APT::FTPArchive::Release::Suite=staged release . > Release
+        executable: /bin/bash
+      changed_when: true
+
+    - name: Use only the stand-in Ubuntu repository
+      ansible.builtin.copy:
+        content: "deb [trusted=yes] file:{{ kicad_staged_dir }}/ubuntu ./\n"
+        dest: "/etc/apt/sources.list.d/kicad-staged-ubuntu.list"
+        mode: "0644"
+
+    - name: Refresh the package lists
+      ansible.builtin.apt:
+        update_cache: true
+
+    - name: Install the stand-in Ubuntu kicad 6.0 (what Ubuntu 22.04 has)
+      ansible.builtin.apt:
+        name: "kicad={{ kicad_staged_distro_version }}"
+
+    - name: Create the test account
+      ansible.builtin.user:
+        name: "{{ kicad_staged_user }}"
+        create_home: false
+        shell: /usr/sbin/nologin

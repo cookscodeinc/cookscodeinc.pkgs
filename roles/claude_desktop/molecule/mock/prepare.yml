@@ -1,0 +1,81 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Build the signed mock repository on the controller
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars_files:
+    - "vars/mock.yml"
+  tasks:
+    - name: Create a scratch directory for the mock repository
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: ".claude_desktop_mock"
+      register: claude_desktop_mock_build
+
+    - name: Build and sign the mock repository
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -I
+          - "{{ playbook_dir }}/../../../../tests/molecule/claude_desktop_mock_repo.py"
+          - --out
+          - "{{ claude_desktop_mock_build.path }}/mock"
+      changed_when: true
+      register: claude_desktop_mock_built
+
+    - name: Keep the build result for the later stages
+      ansible.builtin.copy:
+        content: >-
+          {{ claude_desktop_mock_built.stdout | from_json
+             | combine({'build_dir': claude_desktop_mock_build.path}) | to_nice_json }}
+        dest: "{{ claude_desktop_mock_state_file }}"
+        mode: "0600"
+
+- name: Stage the mock repository and a test account on the disposable target
+  hosts: molecule_targets
+  gather_facts: false
+  become: true
+  vars_files:
+    - "vars/mock.yml"
+  tasks:
+    - name: Copy the mock repository and key
+      ansible.builtin.copy:
+        src: "{{ (lookup('ansible.builtin.file', claude_desktop_mock_state_file) | from_json).build_dir }}/mock/"
+        dest: "{{ claude_desktop_mock_dir }}/"
+        owner: root
+        group: root
+        mode: "u=rwX,go=rX"
+
+    - name: Create the Cowork test account
+      ansible.builtin.user:
+        name: "{{ claude_desktop_mock_user }}"
+        create_home: false
+        shell: /usr/sbin/nologin
+
+    - name: Note whether vhost_vsock was loaded before the test
+      ansible.builtin.shell: "set -o pipefail; lsmod | awk '$1 == \"vhost_vsock\"' | wc -l"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      register: claude_desktop_mock_vsock_before
+
+    - name: Keep that for cleanup
+      ansible.builtin.copy:
+        content: "{{ claude_desktop_mock_vsock_before.stdout | trim }}\n"
+        dest: "{{ claude_desktop_mock_dir }}/vhost_vsock_loaded_before"
+        mode: "0644"
+
+    # The package and the upstream manual instructions use this one-line entry; the role must replace it.
+    - name: Register the repository the way the upstream package does
+      ansible.builtin.copy:
+        content: |
+          ### Managed by the claude-desktop package.
+          deb [signed-by={{ claude_desktop_mock_dir }}/key.asc] file://{{ claude_desktop_mock_dir }}/repo stable main
+        dest: /etc/apt/sources.list.d/claude-desktop.list
+        mode: "0644"

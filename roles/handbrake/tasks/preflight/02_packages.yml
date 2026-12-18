@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require handbrake package names for this OS family
+  ansible.builtin.assert:
+    that:
+      - handbrake_pkg_names | length > 0
+    fail_msg: "vars/{{ ansible_facts['os_family'] | lower }}.yml lists no handbrake packages."
+    quiet: true

@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Ubuntu: KiCad's own PPA, one per release series (ppa:kicad/kicad-<series>-releases), for the official Ubuntu
+# releases. Ubuntu's own kicad package is several series behind.
+kicad_os_source: "kicad"
+
+kicad_os_pkg_names:
+  - kicad
+kicad_os_library_pkg_names:
+  - kicad-symbols
+  - kicad-footprints
+  - kicad-templates
+kicad_os_packages3d_pkg_names:
+  - kicad-packages3d
+# What apt installs as Recommends of kicad when kicad_install_recommends is on (kicad-libraries brings the
+# libraries and the 3D models too); removal covers them.
+kicad_os_recommended_pkg_names:
+  - kicad-libraries
+  - kicad-demos
+  - kicad-doc-en
+
+# Repository Configuration for cookscodeinc.utils.repo_add
+kicad_os_repo_id: "kicad"
+kicad_os_repo_name: "KiCad {{ kicad_series }} PPA"
+
+kicad_debian_uris: >-
+  {{ kicad_base_download_url ~ '/kicad/kicad-' ~ kicad_series ~ '-releases/ubuntu'
+      | default('https://ppa.launchpadcontent.net/kicad/kicad-10.0-releases/ubuntu') }}
+kicad_debian_suites: "{{ ansible_distribution_release }}"
+kicad_debian_component: "main"
+kicad_debian_signed_by: >-
+  {{ kicad_key_download_url
+      | default('https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xFDA854F61C4D0D9572BB95E5245D5502FAD7A805') }}

@@ -1,9 +1,15 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-xfce_pkg_names:
+xfce_os_pkg_names:
   - xfce4-panel
   - xfce4-session
   - xfce4-settings
   - xfwm4
   - xfdesktop
+
+# In-session screen locker, and the locker that switches to a separate display (VT) it replaces.
+xfce_os_screen_locker_pkg_names:
+  - xfce4-screensaver
+xfce_os_vt_locker_pkg_names:
+  - light-locker

@@ -21,6 +21,4 @@
 
 - name: Uninstall Postgres
   ansible.builtin.include_tasks: uninstall.yml
-  when:
-    - postgres_state | default('present') == 'absent'
-    - postgres_pkg_names[0] in ansible_facts.packages
+  when: postgres_state | default('present') in ['absent', 'teardown']

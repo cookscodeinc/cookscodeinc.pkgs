@@ -42,6 +42,28 @@ Docker Engine is an open source containerization technology for building and con
 | **`docker_ce_metrics_addr`** | Network host/socket address exposing Prometheus-compatible runtime metrics. | `""` |
 | **`docker_ce_experimental`** | Enables experimental daemon features and command sets. | `false` |
 | **`docker_ce_config_custom`** | Free-form dictionary merged recursively into the generated `daemon.json` file. | `{}` |
+| **`docker_ce_cleanup`** | Installs the daily cleanup timer `cookscodeinc-docker-cleanup` (see "Daily cleanup"); `false` removes it. | `true` |
+| **`docker_ce_cleanup_interval`** | How often the cleanup runs (systemd time span). | `"1d"` |
+| **`docker_ce_cleanup_build_cache_age`** | Build cache older than this is removed. | `"72h"` |
+| **`docker_ce_cleanup_containers`** | Also remove stopped containers older than `docker_ce_cleanup_container_age`. Off by default. | `false` |
+| **`docker_ce_cleanup_container_age`** | Age for the stopped-container step. | `"24h"` |
+| **`docker_ce_cleanup_docker_cli`** | Docker CLI the cleanup service runs. | `"/usr/bin/docker"` |
+| **`docker_ce_cleanup_unit_dir`** | Where the cleanup units are installed. | `"/etc/systemd/system"` |
+
+## Daily cleanup
+
+While `docker_ce_state` is `present`, every run keeps the timer `cookscodeinc-docker-cleanup`, also on hosts where
+Docker was installed before (the install steps are skipped there; the timer is not). Each run of the service:
+
+| Step | Command | Removes |
+| :--- | :--- | :--- |
+| 1 (only when `docker_ce_cleanup_containers`) | `docker container prune --force --filter until=<docker_ce_cleanup_container_age>` | Stopped containers older than the age |
+| 2 | `docker image prune --force` | Dangling (untagged) images only |
+| 3 | `docker builder prune --force --filter until=<docker_ce_cleanup_build_cache_age>` | Build cache older than the age |
+
+Running containers, tagged images and volumes are never touched. Stopped containers are kept by default because one
+can hold data someone still wants; turn step 1 on for hosts where stopped containers are always disposable.
+`absent` and `teardown` remove the timer.
 
 ## Example Playbooks
 

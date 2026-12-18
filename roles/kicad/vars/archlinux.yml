@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Arch Linux: the distribution's kicad in extra (current stable), with the libraries and 3D models as separate
+# packages.
+kicad_os_source: "distribution"
+
+kicad_os_pkg_names:
+  - kicad
+kicad_os_library_pkg_names:
+  - kicad-library
+kicad_os_packages3d_pkg_names:
+  - kicad-library-3d

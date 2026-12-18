@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require a known screen locker choice
+  ansible.builtin.assert:
+    that:
+      - xfce_screen_locker | default('') in ['', 'xfce4-screensaver']
+    fail_msg: "xfce_screen_locker must be empty (leave the locker alone) or xfce4-screensaver."
+    quiet: true
+
+- name: Require screen locker package names for this OS family
+  ansible.builtin.assert:
+    that:
+      - xfce_screen_locker_pkg_names | length > 0
+      - xfce_vt_locker_pkg_names | length > 0
+    fail_msg: >-
+      xfce_screen_locker is {{ xfce_screen_locker }}, but vars/{{ ansible_facts['os_family'] | lower }}.yml names no
+      xfce_os_screen_locker_pkg_names or xfce_os_vt_locker_pkg_names.
+    quiet: true
+  when: xfce_screen_locker | default('') | length > 0

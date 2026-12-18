@@ -1,19 +1,11 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-prometheus_pkg_names:
+prometheus_os_pkg_names:
   - prometheus2
-
-prometheus_exporters:
-  - name: node
-    package: node_exporter
-    port: 9100
-    enabled: true
-  - name: mysql
-    package: mysqld_exporter
-    port: 9104
-    enabled: false
-  - name: postgresql
-    package: postgres_exporter
-    port: 9187
-    enabled: false
+prometheus_os_data_dir: /var/lib/prometheus
+# Exporter packages for this OS family; not installed by the role yet (see README).
+prometheus_os_exporters:
+  - {name: node, package: node_exporter, port: 9100, enabled: true}
+  - {name: mysql, package: mysqld_exporter, port: 9104, enabled: false}
+  - {name: postgresql, package: postgres_exporter, port: 9187, enabled: false}

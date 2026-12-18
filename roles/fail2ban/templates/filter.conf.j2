@@ -1,0 +1,7 @@
+{# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook #}
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+# {{ ansible_managed }}
+[Definition]
+{% for key, value in f2b_filter.items() %}
+{{ key }} = {{ value }}
+{% endfor %}

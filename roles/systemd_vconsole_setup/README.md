@@ -14,7 +14,7 @@
 | `systemd_vconsole_setup_font` | str | Optional console font. | `""` |
 | `systemd_vconsole_setup_apply_config` | bool | Restart the package-provided one-shot service after a configuration change. | `false` |
 
-Never removes the shared systemd or kbd packages, disables the static one-shot unit, or replaces the entire console configuration. Configuration and applying it to a running console are separately opt-in. Absent/teardown remove only the marked block.
+Never removes the shared systemd or kbd packages, disables the static one-shot unit, or replaces the entire console configuration. Configuration and applying it to a running console are separately opt-in. Absent/teardown remove only the marked block and succeed when /etc/vconsole.conf does not exist. When the role created the file (its first line is the role's marker), teardown also removes the file once nothing else is in it.
 
 ## Author Information
 

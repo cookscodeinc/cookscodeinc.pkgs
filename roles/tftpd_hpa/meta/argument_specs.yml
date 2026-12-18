@@ -7,8 +7,12 @@ argument_specs:
     options:
       tftpd_hpa_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
         default: "present"
+        choices:
+          - "present"
+          - "absent"
+          - "teardown"
+        description: "`present` installs; `absent` and `teardown` uninstall the packages."
       tftpd_hpa_port:
         type: "str"
         description: "Service port; retains the existing default value type."

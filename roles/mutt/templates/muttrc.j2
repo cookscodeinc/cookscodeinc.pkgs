@@ -1,9 +1,9 @@
-# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
-# SPDX-License-Identifier: AGPL-3.0-or-later
----
-set imap_user = "{{ mutt_user }}"
-set imap_pass = "{{ mutt_password }}"
-set smtp_url = "smtps://{{ mutt_user }}@{{ smtp_host }}:465/"
-set smtp_pass = "{{ mutt_password }}"
-set from = "{{ mutt_user }}"
-set realname = "{{ mutt_realname }}"
+{# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook #}
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+# {{ ansible_managed }}
+set imap_user = "{{ mutt_account.address }}"
+set imap_pass = "{{ mutt_account.password }}"
+set smtp_url = "smtps://{{ mutt_account.address }}@{{ mutt_account.smtp_host }}:{{ mutt_account.smtp_port | default(465) }}/"
+set smtp_pass = "{{ mutt_account.password }}"
+set from = "{{ mutt_account.address }}"
+set realname = "{{ mutt_account.realname }}"

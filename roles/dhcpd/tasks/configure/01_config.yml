@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Each file is checked by Kea itself (-t) before it replaces the live one, so a bad configuration never reaches the
+# service. Files holding the TSIG secret or the HA password are readable only by root and Kea's user.
+- name: Write the DHCPv4 server configuration
+  ansible.builtin.template:
+    src: "kea-dhcp4.conf.j2"
+    dest: "{{ dhcpd_file.dhcp4 }}"
+    owner: "root"
+    group: "{{ dhcpd_kea_user }}"
+    mode: "0640"
+    validate: "kea-dhcp4 -t %s"
+  no_log: "{{ dhcpd_ha_auth_password | length > 0 }}"
+  notify: Restart the Kea DHCPv4 server
+  become: true
+
+- name: Write the dynamic DNS configuration
+  ansible.builtin.template:
+    src: "kea-dhcp-ddns.conf.j2"
+    dest: "{{ dhcpd_file.ddns }}"
+    owner: "root"
+    group: "{{ dhcpd_kea_user }}"
+    mode: "0640"
+    validate: "kea-dhcp-ddns -t %s"
+  no_log: true
+  notify: Restart the Kea DNS updater
+  when: dhcpd_enable_dydns | bool
+  become: true
+
+- name: Write the control agent configuration (high availability)
+  ansible.builtin.template:
+    src: "kea-ctrl-agent.conf.j2"
+    dest: "{{ dhcpd_file.ctrl_agent }}"
+    owner: "root"
+    group: "{{ dhcpd_kea_user }}"
+    mode: "0640"
+    validate: "kea-ctrl-agent -t %s"
+  no_log: "{{ dhcpd_ha_auth_password | length > 0 }}"
+  notify: Restart the Kea control agent
+  when: __dhcpd_ha | bool
+  become: true

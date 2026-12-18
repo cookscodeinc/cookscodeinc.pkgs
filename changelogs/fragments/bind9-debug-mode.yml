@@ -1,0 +1,5 @@
+---
+minor_changes:
+  - >-
+    bind9 - new ``bind9_debug_mode``: shows the role's settings, zones and zone records and the results of
+    ``named-checkconf`` and ``named-checkzone``, without changing anything.

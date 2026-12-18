@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Preflight: tasks/main.yml imports this before install, uninstall and teardown, so nothing is changed when the
+# inputs are wrong. The steps are imported (not included) so the xfce_screen_locker tag on the import reaches them
+# and --tags=xfce_screen_locker runs the same checks.
+
+# ── PHASE 1: lifecycle state ──────────────────────────────────────────────────
+- name: Check the xfce lifecycle state
+  ansible.builtin.import_tasks: 01_state.yml
+
+# ── PHASE 2: screen locker choice ─────────────────────────────────────────────
+- name: Check the screen locker choice
+  ansible.builtin.import_tasks: 02_screen_locker.yml
+
+# ── PHASE 3: desktop account (only needed to install) ─────────────────────────
+- name: Check the desktop account the settings are written for
+  ansible.builtin.import_tasks: 03_user.yml

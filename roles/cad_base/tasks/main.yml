@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display cad_base role state
+  ansible.builtin.debug:
+    msg: "{{ cad_base_state }}"
+  when: cad_base_debug | bool
+
+- name: Load CAD Base Packages OS-specific variables
+  ansible.builtin.include_vars: "{{ cad_base_vars }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: cad_base_vars
+    label: "Loading variables file: {{ cad_base_vars }}"
+
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Install CAD Base Packages
+  ansible.builtin.include_tasks: state/install.yml
+  when: cad_base_state | default('present') == 'present'
+
+- name: Uninstall CAD Base Packages
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when:
+    - cad_base_state | default('present') == 'absent'
+    - ansible_facts.packages is defined
+
+- name: Teardown CAD Base Packages
+  ansible.builtin.include_tasks: state/teardown.yml
+  when:
+    - cad_base_state | default('present') == 'teardown'
+    - ansible_facts.packages is defined

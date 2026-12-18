@@ -20,6 +20,21 @@
     label: "Deployed configuration: {{ output }}"
   notify: Restart fail2ban
 
+- name: Deploy extra filters
+  ansible.builtin.template:
+    src: filter.conf.j2
+    dest: "{{ fail2ban_directory.filter }}/{{ filter.key }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    f2b_filter: "{{ filter.value }}"
+  loop: "{{ fail2ban_filters | default({}) | dict2items }}"
+  loop_control:
+    loop_var: filter
+    label: "Deployed filter: {{ filter.key }}"
+  notify: Restart fail2ban
+
 - name: Deploy Traffic Jail Configuration overrides
   ansible.builtin.template:
     src: jail.conf.j2
@@ -34,7 +49,7 @@
       {{ fail2ban_directory.jail }}/{{
         '00-' if jail.key == 'DEFAULT' else '10-'
       }}{{ jail.key }}.conf
-  loop: "{{ fail2ban_jail_conf | dict2items }}"
+  loop: "{{ fail2ban_jail_conf | combine(fail2ban_extra_jails | default({})) | dict2items }}"
   loop_control:
     loop_var: jail
     label: "Deployed jail: {{ output }}"

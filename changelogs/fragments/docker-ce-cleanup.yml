@@ -1,0 +1,6 @@
+---
+minor_changes:
+  - >-
+    docker_ce - a daily cleanup timer (cookscodeinc-docker-cleanup) removes dangling images and build cache older than
+    three days, also on hosts where Docker was installed before; removing old stopped containers is opt-in
+    (docker_ce_cleanup_containers). docker_ce_cleanup false, absent and teardown remove it.

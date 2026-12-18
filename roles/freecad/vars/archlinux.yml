@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Arch Linux packages FreeCAD as freecad.
+freecad_os_distro_pkg_patterns:
+  - "^freecad$"
+
+freecad_os_applications_dir: "/usr/local/share/applications"

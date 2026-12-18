@@ -1,0 +1,19 @@
+{#
+# preferences.j2 for cookscodeinc.pkgs
+#
+# SPDX-FileCopyrightText: Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#}
+Explanation: {{ thunderbird_marker }}: Thunderbird comes from Mozilla's repository ({{ thunderbird_apt_url }}).
+Explanation: Priority above 1000 so Mozilla's version wins over the distribution's (Ubuntu's snap
+Explanation: transitional package is numbered higher).
+Package: thunderbird*
+Pin: release o={{ thunderbird_repo_origin }}
+Pin-Priority: {{ thunderbird_pin_priority }}
+{% for thunderbird_origin in thunderbird_distro_origins %}
+
+Explanation: {{ thunderbird_marker }}: never take Thunderbird from {{ thunderbird_origin }} while this file is here.
+Package: thunderbird*
+Pin: release o={{ thunderbird_origin }}
+Pin-Priority: -1
+{% endfor %}

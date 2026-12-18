@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Removes the KiCad packages the role installs (kicad, its libraries and 3D models) and KiCad's repository and
+# key (cookscodeinc.utils.repo_add). Per-user settings and projects (~/.config/kicad, ~/.local/share/kicad) stay.
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Purge KiCad packages
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ kicad_all_pkgs | select('in', ansible_facts.packages) | list }}"
+    pkg_manager_state: absent
+    pkg_manager_remove_level: purge
+    pkg_manager_update_cache: false
+  when: kicad_all_pkgs | select('in', ansible_facts.packages) | list | length > 0
+
+- name: Decommission KiCad Package Repository via repo_add
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.repo_add
+  vars:
+    repo_add_id: "{{ kicad_repo_id }}"
+    repo_add_name: "{{ kicad_repo_name }}"
+    repo_add_state: "absent"
+  when: kicad_repo_id | length > 0

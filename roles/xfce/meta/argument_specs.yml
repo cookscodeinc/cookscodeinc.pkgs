@@ -7,8 +7,10 @@ argument_specs:
     options:
       xfce_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
+        description: "Requested lifecycle state: install and configure, remove packages, or also remove the
+          settings and autostart files the role deployed."
         default: "present"
+        choices: ["present", "absent", "teardown"]
       xfce_user:
         type: "str"
         description: "Account or application user name."
@@ -36,6 +38,13 @@ argument_specs:
         type: "list"
         description: "Desktop autostart application mappings."
         elements: "dict"
+      xfce_screen_locker:
+        type: "str"
+        description: "Screen locker. Empty leaves the installed locker alone. xfce4-screensaver installs Xfce's
+          in-session locker and removes light-locker, which switches to a separate display (VT) to lock. Runs alone
+          with --tags=xfce_screen_locker."
+        default: ""
+        choices: ["", "xfce4-screensaver"]
       xfce_debug:
         type: "bool"
         description: "Display the requested role state without exposing configuration secrets."

@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The arrays and their data are never removed by this role. Removing mdadm while an array is active would leave it
+# unassembled at the next boot, so that stops the run.
+- name: Read the active arrays
+  ansible.builtin.command:
+    argv: ["mdadm", "--detail", "--scan"]
+  register: mdadm_active
+  changed_when: false
+  failed_when: false
+  become: true
+
+- name: "Stop: arrays are active"
+  ansible.builtin.fail:
+    msg: >-
+      mdadm is in use by {{ mdadm_active.stdout_lines | length }} active array(s); removing it would leave them
+      unassembled at the next boot. Nothing was changed.
+  when: mdadm_active.stdout_lines | select('match', '^ARRAY ') | list | length > 0
+
+- name: Stop and disable mdadm service
+  ansible.builtin.systemd:
+    name: "{{ mdadm_service }}"
+    state: stopped
+    enabled: false
+  failed_when: false
+  become: true
+  when: mdadm_manage_service | default(true) | bool
+
+- name: Uninstall mdadm package and dependencies.
+  ansible.builtin.package:
+    name: "{{ mdadm_pkg_names }}"
+    state: absent
+  become: true

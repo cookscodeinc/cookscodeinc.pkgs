@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require usable arrays
+  ansible.builtin.assert:
+    that:
+      - mdadm_array.name | default('') is match('^[A-Za-z0-9_-]{1,32}$')
+      - mdadm_array.level | default(0) | int in mdadm_levels
+      - mdadm_array.devices | default([]) | length >= 2
+      - mdadm_array.devices | default([]) | unique | length == mdadm_array.devices | default([]) | length
+      - >-
+        mdadm_array.devices | default([]) | reject('match', '^' ~ (mdadm_device_prefix | regex_escape))
+        | list | length == 0
+      - mdadm_array.level | int != 5 or mdadm_array.devices | length >= 3
+      - mdadm_array.level | int != 6 or mdadm_array.devices | length >= 4
+      - mdadm_array.level | int != 10 or mdadm_array.devices | length >= 4
+      - mdadm_array.metadata | default('1.2') in ['1.0', '1.1', '1.2']
+      - mdadm_array.uuid | default('') is match('^([0-9a-fA-F]{8}:){3}[0-9a-fA-F]{8}$|^$')
+      - mdadm_array.filesystem is not defined
+    fail_msg: >-
+      {{ mdadm_array.name | default('(no name)') }}: an array needs a name (letters, digits, _ or -), a level of
+      {{ mdadm_levels | join(', ') }} with enough devices (2 for 1; 3 for 5; 4 for 6 and 10), devices listed once
+      each under {{ mdadm_device_prefix }}, metadata 1.0, 1.1 or 1.2 and an optional RAID uuid (as mdadm shows it,
+      xxxxxxxx:xxxxxxxx:xxxxxxxx:xxxxxxxx). No filesystem setting: filesystems are made by
+      cookscodeinc.utils.filesystem.
+    quiet: true
+  loop: "{{ mdadm_arrays }}"
+  loop_control:
+    loop_var: mdadm_array
+    label: "{{ mdadm_array.name | default('?') }}"
+
+- name: Require every array name and every device to be used once
+  ansible.builtin.assert:
+    that:
+      - mdadm_arrays | map(attribute='name') | unique | list | length == mdadm_arrays | length
+      - mdadm_arrays | map(attribute='devices') | flatten | unique | list | length
+        == mdadm_arrays | map(attribute='devices') | flatten | list | length
+    fail_msg: "Each array name and each device may appear only once in mdadm_arrays."
+    quiet: true

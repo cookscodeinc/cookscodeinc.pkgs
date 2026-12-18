@@ -1,0 +1,19 @@
+{#
+# freecad.desktop.j2 for cookscodeinc.pkgs
+#
+# SPDX-FileCopyrightText: Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#}
+[Desktop Entry]
+# {{ freecad_marker }}: FreeCAD {{ freecad_version }} from the unpacked AppImage in {{ freecad_version_dir }}.
+Type=Application
+Name=FreeCAD {{ freecad_version }}
+GenericName=CAD Application
+Comment=Feature based Parametric Modeler
+Exec={{ freecad_bin_dir }}/freecad --single-instance %F
+Icon={{ freecad_version_dir }}/org.freecad.FreeCAD.svg
+Terminal=false
+Categories=Graphics;Science;Education;Engineering;X-CNC;
+StartupNotify=true
+StartupWMClass=FreeCAD
+MimeType=application/x-extension-fcstd;model/obj;image/vnd.dwg;image/vnd.dxf;model/vnd.collada+xml;application/iges;model/iges;model/step;model/step+zip;model/stl;application/vnd.shp;model/vrml;

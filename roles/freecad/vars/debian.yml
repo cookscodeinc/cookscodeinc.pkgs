@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Debian and Ubuntu split FreeCAD into several packages (Ubuntu 22.04: freecad 0.19 and its parts).
+freecad_os_distro_pkg_patterns:
+  - "^freecad$"
+  - "^freecad-python3$"
+  - "^freecad-common$"
+  - "^freecad-runtime$"
+  - "^libfreecad-python3-[0-9.]+$"
+
+freecad_os_applications_dir: "/usr/local/share/applications"

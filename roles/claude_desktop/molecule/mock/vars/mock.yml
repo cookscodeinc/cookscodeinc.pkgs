@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Controller file written by prepare.yml: the throwaway key's fingerprint.
+claude_desktop_mock_state_file: >-
+  {{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/claude_desktop_mock.json
+# Target paths and account used only by this scenario.
+claude_desktop_mock_dir: "/opt/claude-desktop-mock"
+claude_desktop_mock_user: "claude-desktop-mock-user"
+
+# Role settings for the mock repository (play vars, above the role defaults).
+claude_desktop_key_url: "file://{{ claude_desktop_mock_dir }}/key.asc"
+claude_desktop_repo_url: "file://{{ claude_desktop_mock_dir }}/repo"
+claude_desktop_key_fingerprint: >-
+  {{ (lookup('ansible.builtin.file', claude_desktop_mock_state_file) | from_json).fingerprint }}
+claude_desktop_cowork_users:
+  - name: "{{ claude_desktop_mock_user }}"
+claude_desktop_load_vhost_vsock: true

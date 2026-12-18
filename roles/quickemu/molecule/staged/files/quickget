@@ -1,0 +1,22 @@
+#!/bin/sh
+# Stand-in for quickget (staged scenario only): writes the .conf and the files quickget would for a Windows guest.
+set -eu
+name="$1-$2${3:+-$3}"
+if [ "${3:-}" = "missing" ]; then
+  # Stands for a download that stopped half way: the .conf is there, the files are not.
+  printf '%s\n' 'guest_os="windows"' > "$name.conf"
+  exit 0
+fi
+# A file with the ISO 9660 signature (CD001 at byte 32769), like a real ISO.
+iso() { head -c 32769 /dev/zero > "$1"; printf CD001 >> "$1"; }
+mkdir -p "$name"
+if [ "${3:-}" = "blocked" ]; then
+  # Stands for Microsoft blocking the download: quickget warns, carries on and exits 0, leaving no Windows ISO,
+  # and the driver ISO is an error page.
+  printf '%s\n' '<html><body>blocked</body></html>' > "$name/virtio-win.iso"
+else
+  iso "$name/$name.iso"
+  iso "$name/virtio-win.iso"
+fi
+printf '%s\n' '#!/usr/bin/quickemu --vm' 'guest_os="windows"' "disk_img=\"$name/disk.qcow2\"" \
+  "iso=\"$name/$name.iso\"" "fixed_iso=\"$name/virtio-win.iso\"" > "$name.conf"

@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Remove the scenario's fixtures from the disposable target
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  vars_files:
+    - "vars/mock.yml"
+  tasks:
+    - name: Remove the mock packages if a failed stage left any installed
+      ansible.builtin.apt:
+        name: "{{ nvidia_mock_packages }}"
+        state: absent
+
+    - name: Remove the role's files if a failed stage left any
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.nvidia"
+      vars:
+        nvidia_state: "teardown"
+        nvidia_manage_packages: true
+
+    - name: Remove the mock repository
+      ansible.builtin.file:
+        path: "{{ nvidia_mock_dir }}"
+        state: absent
+
+- name: Remove the controller scratch directory
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars_files:
+    - "vars/mock.yml"
+  tasks:
+    - name: Remove the mock build
+      ansible.builtin.file:
+        path: "{{ (lookup('ansible.builtin.file', nvidia_mock_state_file) | from_json).build_dir }}"
+        state: absent
