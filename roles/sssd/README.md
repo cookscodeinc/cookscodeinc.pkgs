@@ -99,7 +99,7 @@ Maintained by **Jared W. Cook** as part of the core infrastructure and container
 
 **Helpful Commands**
 ``` shell
-sudo sssctl domain-status example.com
+sudo sssctl domain-status EXAMPLE.COM
 ```
 
 ``` shell
@@ -120,10 +120,10 @@ Helpful files:
 
 Check SUDO Users
 ``` shell
-LDAPTLS_REQCERT=never ldapsearch -x -H ldaps://server2.example.com:636 -b "ou=SUDOers,dc=jcook3701,dc=com" "(objectClass=sudoRole)"
+LDAPTLS_REQCERT=never ldapsearch -x -H ldaps://ldap.example.com:636 -b "ou=SUDOers,dc=jcook3701,dc=com" "(objectClass=sudoRole)"
 ```
 
 Check Samba Users
 ``` shell
-LDAPTLS_REQCERT=never ldapsearch -x -H ldaps://server2.example.com:636 -b "ou=People,ou=Users,dc=jcook3701,dc=com" "(objectClass=sambaSAMAccount)"
+LDAPTLS_REQCERT=never ldapsearch -x -H ldaps://ldap.example.com:636 -b "ou=People,ou=Users,dc=jcook3701,dc=com" "(objectClass=sambaSAMAccount)"
 -->

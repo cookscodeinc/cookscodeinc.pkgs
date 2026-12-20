@@ -89,7 +89,7 @@ change them.
     - role: cookscodeinc.pkgs.helm
       vars:
         helm_manage_chart_repositories: true
-        helm_repository_user: user
+        helm_repository_user: owner
         helm_chart_repositories:
           - name: bitnami
             url: https://charts.bitnami.com/bitnami

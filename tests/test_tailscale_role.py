@@ -190,7 +190,7 @@ def test_status_entry_point_is_documented() -> None:
 
 
 def test_a_machine_set_to_another_control_server_is_moved() -> None:
-    """manual run 2026-12-11: server1 was set to another control server."""
+    """manual run 2026-12-11: a host was set to another control server."""
     up = next(t for t in configure() if t["name"].startswith("Authenticate"))
     assert "'--force-reauth'" in up["vars"]["__tailscale_up_argv"]
     login = "https://headscale.example.com"

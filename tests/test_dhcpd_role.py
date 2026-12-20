@@ -25,14 +25,14 @@ HOME = {
     "dhcpd_ntp_servers": ["10.0.0.2"],
     "dhcpd_extra_options": [{"name": "tftp-server-name", "data": "192.0.2.25"}],
     "dhcpd_reservations": [
-        {"hostname": "server1", "mac": "AA:BB:CC:DD:EE:01", "ip": "192.0.2.25"}
+        {"hostname": "dhcp-a", "mac": "AA:BB:CC:DD:EE:01", "ip": "192.0.2.25"}
     ],
     "dhcpd_enable_dydns": True,
     "dhcpd_tsig_key_name": "192.0.2.25",
     "dhcpd_tsig_secret": "c2VjcmV0c2VjcmV0c2VjcmV0",
     "dhcpd_is_primary": True,
     "dhcpd_peer_server_ip": "192.0.2.24",
-    "dhcpd_ha_this_name": "server1",
+    "dhcpd_ha_this_name": "dhcp-a",
     "dhcpd_ha_peer_name": "server3",
     "dhcpd_ha_listen_ip": "192.0.2.25",
     "dhcpd_kea_hooks_dir": "/usr/lib/x86_64-linux-gnu/kea/hooks",
@@ -106,7 +106,7 @@ def test_dhcp4_pool_options_and_fixed_addresses() -> None:
     assert subnet["option-data"] == [{"name": "routers", "data": "10.0.0.1"}]
     assert subnet["reservations"] == [
         {
-            "hostname": "server1",
+            "hostname": "dhcp-a",
             "hw-address": "aa:bb:cc:dd:ee:01",
             "ip-address": "192.0.2.25",
         }
@@ -129,9 +129,9 @@ def test_hot_standby_pair_lists_both_servers() -> None:
     assert hooks[0]["library"].endswith("/libdhcp_lease_cmds.so")
     ha = hooks[1]["parameters"]["high-availability"][0]
     assert ha["mode"] == "hot-standby"
-    assert ha["this-server-name"] == "server1"
+    assert ha["this-server-name"] == "dhcp-a"
     assert [(p["name"], p["role"], p["url"]) for p in ha["peers"]] == [
-        ("server1", "primary", "http://192.0.2.25:8000/"),
+        ("dhcp-a", "primary", "http://192.0.2.25:8000/"),
         ("server3", "standby", "http://192.0.2.24:8000/"),
     ]
     standby = render(
@@ -139,12 +139,12 @@ def test_hot_standby_pair_lists_both_servers() -> None:
         dhcpd_is_primary=False,
         dhcpd_peer_server_ip="192.0.2.25",
         dhcpd_ha_this_name="server3",
-        dhcpd_ha_peer_name="server1",
+        dhcpd_ha_peer_name="dhcp-a",
         dhcpd_ha_listen_ip="192.0.2.24",
     )["Dhcp4"]["hooks-libraries"][1]["parameters"]["high-availability"][0]
     assert {p["name"]: p["role"] for p in standby["peers"]} == {
         "server3": "standby",
-        "server1": "primary",
+        "dhcp-a": "primary",
     }
 
 

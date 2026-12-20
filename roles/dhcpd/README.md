@@ -57,13 +57,13 @@ dhcpd_domain_name: "example.com"
 dhcpd_dns_servers: ["10.0.0.2", "192.0.2.24"]
 dhcpd_ntp_servers: ["10.0.0.2"]
 dhcpd_reservations:
-  - {hostname: "server1", mac: "aa:bb:cc:dd:ee:01", ip: "192.0.2.25"}
+  - {hostname: "host-a", mac: "aa:bb:cc:dd:ee:01", ip: "192.0.2.25"}
 dhcpd_enable_dydns: true
 dhcpd_tsig_key_name: "192.0.2.25"
 dhcpd_tsig_secret: "{{ vault_dhcpd_tsig_secret }}"
 dhcpd_is_primary: true
 dhcpd_peer_server_ip: "192.0.2.24"
-dhcpd_ha_this_name: "server1"
+dhcpd_ha_this_name: "dhcp-a"
 dhcpd_ha_peer_name: "server3"
 ```
 

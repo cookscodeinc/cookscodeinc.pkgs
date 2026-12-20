@@ -50,7 +50,7 @@ its GitHub CLI configuration.
 
 For example, on a typical Linux system:
 
-- `user` uses `/home/user/.config/gh`.
+- `owner` uses `/home/owner/.config/gh`.
 - `agent` uses `/home/agent/.config/gh`.
 
 The role uses actual home directories from the system account database
@@ -65,7 +65,7 @@ For example:
 
 ```yaml
 bootstrap_system_users:
-  - name: "user"
+  - name: "owner"
     gh:
       enabled: true
       host: "github.com"
@@ -185,7 +185,7 @@ The role does not delete Linux user accounts.
 Inspect a configured user's settings:
 
 ```shell
-sudo -iu user gh config list
+sudo -iu owner gh config list
 ```
 
 Inspect the automation account:
