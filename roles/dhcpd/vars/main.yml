@@ -33,7 +33,7 @@ __dhcpd_interfaces: >-
 # Two servers when a peer is set (Kea high availability, hot standby, through kea-ctrl-agent).
 __dhcpd_ha: "{{ dhcpd_peer_server_ip | length > 0 }}"
 __dhcpd_search: "{{ dhcpd_domain_search if dhcpd_domain_search | length > 0 else [dhcpd_domain_name] }}"
-# Reverse zone of the address space, e.g. 10.0.0 -> 0.0.10.in-addr.arpa.
+# Reverse zone of the address space, e.g. 192.0.2 -> 2.0.192.in-addr.arpa.
 __dhcpd_reverse_zone: "{{ (dhcpd_ip_address_space.split('.') | reverse | join('.')) ~ '.in-addr.arpa' }}"
 __dhcpd_zones: >-
   {{ dhcpd_dydns_zones if dhcpd_dydns_zones | length > 0 else [dhcpd_domain_name, __dhcpd_reverse_zone] }}

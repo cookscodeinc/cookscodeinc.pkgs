@@ -27,7 +27,7 @@ argument_specs:
         required: false
         default: ""
         description: "The local IP address and subnet mask assigned to this host's tunnel
-          interface (e.g., '10.0.0.1/24')."
+          interface (e.g., '192.0.2.1/24')."
 
       wireguard_port:
         type: "int"
@@ -88,7 +88,7 @@ argument_specs:
             type: "list"
             elements: "str"
             required: true
-            description: "Subnets routed through this specific peer connection (e.g., `['10.0.0.2/32']`)."
+            description: "Subnets routed through this specific peer connection (e.g., `['192.0.2.2/32']`)."
           endpoint:
             type: "str"
             required: false

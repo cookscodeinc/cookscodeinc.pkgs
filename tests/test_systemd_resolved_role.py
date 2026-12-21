@@ -16,7 +16,7 @@ def render(**extra: object) -> str:
         trim_blocks=True,
         keep_trailing_newline=True,
     )
-    context = {"systemd_resolved_dns_servers": ["10.0.0.2"], "systemd_resolved_domain_name": "example.com"}
+    context = {"systemd_resolved_dns_servers": ["192.0.2.2"], "systemd_resolved_domain_name": "example.com"}
     context.update(extra)
     return env.get_template("10-dns-overrides.conf.j2").render(context)
 
@@ -24,14 +24,14 @@ def render(**extra: object) -> str:
 def test_default_output_is_unchanged() -> None:
     assert [line for line in render(systemd_resolved_routing_domains=[]).splitlines() if line] == [
         "[Resolve]",
-        "DNS=10.0.0.2",
+        "DNS=192.0.2.2",
         "Domains=example.com",
     ]
 
 
 def test_routing_domains_are_written_as_routing_only() -> None:
-    text = render(systemd_resolved_routing_domains=["example.com", "0.0.10.in-addr.arpa"])
-    assert "Domains=example.com ~example.com ~0.0.10.in-addr.arpa" in text.splitlines()
+    text = render(systemd_resolved_routing_domains=["example.com", "2.0.192.in-addr.arpa"])
+    assert "Domains=example.com ~example.com ~2.0.192.in-addr.arpa" in text.splitlines()
 
 
 def test_host_entry_is_opt_in_and_replaces_the_loopback_line() -> None:

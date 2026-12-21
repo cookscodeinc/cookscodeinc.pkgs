@@ -11,7 +11,7 @@ import yaml
 ROLE = Path(__file__).resolve().parents[1] / "roles/bind9"
 
 RECORDS = [
-    {"hostname": "ns1", "ip": "10.0.0.2", "aliases": ["dns"]},
+    {"hostname": "ns1", "ip": "192.0.2.2", "aliases": ["dns"]},
     {"hostname": "box", "ip": "192.0.2.25", "aliases": []},
     {"hostname": "agent-ci", "ip": "192.0.2.66", "subdomain": "agents", "aliases": ["ci"]},
 ]
@@ -27,10 +27,10 @@ def render(template: str, **extra: object) -> str:
         "ansible_date_time": {"year": "2026", "month": "12", "day": "12"},
         "bind9_primary_hostname": "ns1",
         "bind9_secondary_hostname": "",
-        "bind9_primary_ip": "10.0.0.2",
+        "bind9_primary_ip": "192.0.2.2",
         "bind9_secondary_ip": "",
         "bind9_domain_name": "example.com",
-        "bind9_ip_address_space": "10.0.0",
+        "bind9_ip_address_space": "192.0.2",
         "bind9_zone_records": RECORDS,
     }
     context.update(extra)
@@ -46,7 +46,7 @@ def test_forward_zone_names_subdomain_records_and_their_aliases() -> None:
     assert ["box", "IN", "A", "192.0.2.25"] in rows
     assert ["agent-ci.agents", "IN", "A", "192.0.2.66"] in rows
     assert ["ci.agents", "IN", "A", "192.0.2.66"] in rows
-    assert ["dns", "IN", "A", "10.0.0.2"] in rows
+    assert ["dns", "IN", "A", "192.0.2.2"] in rows
 
 
 def test_main_reverse_zone_takes_only_its_own_network() -> None:
@@ -54,7 +54,7 @@ def test_main_reverse_zone_takes_only_its_own_network() -> None:
     rows = records(text)
     assert ["25", "IN", "PTR", "box.example.com."] in rows
     assert "2 IN PTR ns1.example.com." in text
-    assert not any(row[0] == "66" for row in rows), "a 192.0.2.x record must not land in the 10.0.0 zone"
+    assert not any(row[0] == "66" for row in rows), "a 192.0.2.x record must not land in the 192.0.2 zone"
 
 
 def test_extra_reverse_zone_has_subdomain_ptr_and_no_name_servers() -> None:
@@ -75,7 +75,7 @@ def test_extra_reverse_zones_are_defined_like_the_main_one() -> None:
         bind9_dydns_update_servers=[],
         bind9_enable_dydns=False,
         bind9_key_directory={"dnssec": "/var/lib/bind/keys/dnssec"},
-        bind9_primary_servers=["10.0.0.2"],
+        bind9_primary_servers=["192.0.2.2"],
     )
     zones = ast.literal_eval(rendered.strip())
     assert zones == [
@@ -90,7 +90,7 @@ def test_extra_reverse_zones_are_defined_like_the_main_one() -> None:
             "key_directory": "/var/lib/bind/keys/dnssec/2.0.192.in-addr.arpa",
             "dnssec_policy": "default",
             "inline_signing": "yes",
-            "masters_list": ["10.0.0.2"],
+            "masters_list": ["192.0.2.2"],
         }
     ]
 

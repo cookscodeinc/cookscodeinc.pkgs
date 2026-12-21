@@ -8,7 +8,7 @@
 | :--- | :--- | :--- |
 | `wireguard_state` | The desired deployment state of WireGuard configuration files and services. Choices: `present`, `absent`. | `"present"` |
 | `wireguard_interface` | The name of the WireGuard interface configuration file (maps to `/etc/wireguard/{{ wireguard_interface }}.conf`). | `"wg0"` |
-| `wireguard_address` | The local IP address and subnet mask assigned to this host's tunnel interface (e.g., `10.0.0.1/24`). | `""` |
+| `wireguard_address` | The local IP address and subnet mask assigned to this host's tunnel interface (e.g., `192.0.2.1/24`). | `""` |
 | `wireguard_port` | The UDP port WireGuard will listen on for incoming VPN connections. | `51820` |
 | `wireguard_private_key` | The local private key for this node. If left empty, tasks will automatically generate a persistent key inside `/etc/wireguard/keys/`. | `null` |
 | `wireguard_ip_forward` | Controls whether to configure kernel IP forwarding (`sysctl`) to route traffic between peers. | `false` |
