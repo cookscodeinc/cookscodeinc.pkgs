@@ -158,7 +158,7 @@ def test_removal_reaches_every_vm() -> None:
 BRIDGED = {
     **VM,
     "bridge": "qbr-windows",
-    "bridge_address": "192.0.2.113/28",
+    "bridge_address": "192.168.100.113/28",
     "macaddr": "52:54:00:AB:00:72",
 }
 
@@ -181,7 +181,7 @@ def test_bridge_service_creates_the_bridge_with_the_host_address() -> None:
     ]
     assert "ip link add qbr-windows type bridge" in starts[0]
     assert (
-        starts[1] == "/usr/sbin/ip address replace 192.0.2.113/28 dev qbr-windows"
+        starts[1] == "/usr/sbin/ip address replace 192.168.100.113/28 dev qbr-windows"
     )
     assert starts[2] == "/usr/sbin/ip link set qbr-windows up"
     assert "Before=quickemu-example-vm.service" in text
