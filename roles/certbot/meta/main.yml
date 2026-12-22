@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+galaxy_info:
+  author: "Jared W. Cook"
+  description: "Trusted Let's Encrypt certificates by the Cloudflare DNS-01 challenge, renewed on the distro's timer."
+  company: "Cook's Code, Inc."
+  license: "AGPL-3.0-or-later"
+  min_ansible_version: "2.15"
+  role_name: "certbot"
+  platforms:
+    - name: "Debian"
+      versions: ["all"]
+    - name: "Ubuntu"
+      versions: ["all"]
+    - name: "Fedora"
+      versions: ["all"]
+  galaxy_tags: ["certbot", "letsencrypt", "tls", "cloudflare"]
+
+dependencies: []

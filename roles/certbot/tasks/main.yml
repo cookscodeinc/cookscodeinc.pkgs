@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Load the certbot OS-specific variables
+  ansible.builtin.include_vars: "{{ certbot_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: certbot_vars_file
+
+- name: Run the preflight checks
+  ansible.builtin.include_tasks: "preflight/main.yml"
+
+- name: Get and renew the certificates
+  ansible.builtin.include_tasks: "state/install.yml"
+  when: certbot_state == "present"
+
+- name: Stop renewing the certificates
+  ansible.builtin.include_tasks: "state/uninstall.yml"
+  when: certbot_state == "absent"
+
+- name: Delete the certificates and remove certbot
+  ansible.builtin.include_tasks: "state/teardown.yml"
+  when: certbot_state == "teardown"

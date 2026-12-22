@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require well-formed certificates
+  ansible.builtin.assert:
+    that:
+      - certbot_certificates is sequence
+      - certbot_certificates | map(attribute='name') | select('match', '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$')
+        | list | length == certbot_certificates | length
+      - certbot_certificates | map(attribute='name') | unique | list | length == certbot_certificates | length
+      - certbot_certificates | rejectattr('domains', 'defined') | list | length == 0
+      - certbot_certificates | map(attribute='domains') | map('length') | select('eq', 0) | list | length == 0
+      - >-
+        certbot_certificates | map(attribute='domains') | flatten
+        | reject('match', '^(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$') | list | length == 0
+      - certbot_key_type in ['ecdsa', 'rsa']
+      - certbot_dns_propagation_seconds | int >= 10
+    fail_msg: >-
+      certbot_certificates is a list of {name, domains}: plain unique names, at least one full lower-case domain each
+      (a wildcard *.example.com is allowed). certbot_key_type is ecdsa or rsa; propagation at least 10 seconds.
+    quiet: true
+
+- name: Require a contact address and the Cloudflare token to get certificates
+  ansible.builtin.assert:
+    that:
+      - certbot_email is match('^[^@\s]+@[^@\s]+\.[a-z]{2,}$')
+      - certbot_dns_cloudflare_api_token | length >= 20
+      - certbot_dns_cloudflare_api_token is not search('\s')
+    fail_msg: >-
+      Set certbot_email and certbot_dns_cloudflare_api_token (Zone DNS Edit on the zones, from encrypted inventory).
+    quiet: true
+  no_log: true
+  when:
+    - certbot_state == "present"
+    - certbot_certificates | length > 0

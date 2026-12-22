@@ -1,0 +1,6 @@
+---
+minor_changes:
+  - >-
+    certbot - new role: trusted Let's Encrypt certificates by the Cloudflare DNS-01 challenge (works for servers
+    that are not reachable from the internet), token stored root-only and never logged, optional deploy hook, renewal
+    on the distribution's timer. absent stops renewing and keeps the certificates; teardown deletes them.
