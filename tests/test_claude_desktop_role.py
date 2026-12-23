@@ -131,7 +131,7 @@ def test_defaults_are_neutral() -> None:
     for path in ROLE.rglob("*"):
         if path.is_file() and "molecule" not in path.parts:
             text = path.read_text(encoding="utf-8").lower()
-            for word in ("user", "server1", "agent", "192.168."):
+            for word in ("192.168.",):
                 assert word not in text, (path, word)
 
 

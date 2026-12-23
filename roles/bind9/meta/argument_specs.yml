@@ -141,7 +141,7 @@ argument_specs:
         default: []
         required: false
         description: "More reverse zones, one per /24 network given as its first three octets (for example
-          192.0.2), each with PTR records for the zone records whose address is in it."
+          192.168.100), each with PTR records for the zone records whose address is in it."
       bind9_prefix_length:
         type: str
         default: "24"

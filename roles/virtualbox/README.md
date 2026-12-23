@@ -47,7 +47,7 @@ Deploys VirtualBox 7.1 alongside compilation headers and the official Extension 
     - role: cookscodeinc.pkgs.virtualbox
       vars:
         virtualbox_users:
-          - name: "user"
+          - name: "owner"
           - name: "sysadmin"
 ```
 

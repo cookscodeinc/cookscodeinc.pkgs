@@ -132,14 +132,14 @@ Other existing kubeadm, joining, CRI, and service-related variables remain in
 ```yaml
 ---
 - name: Install Kubernetes with Calico
-  hosts: server1
+  hosts: k8s-host
   become: true
   roles:
     - role: cookscodeinc.pkgs.kubernetes
       vars:
         kubernetes_state: present
         kubernetes_cni_provider: calico
-        kubernetes_kubeconfig_user: user
+        kubernetes_kubeconfig_user: owner
 ```
 
 To use Cilium instead, select `kubernetes_cni_provider: cilium` **only on a new

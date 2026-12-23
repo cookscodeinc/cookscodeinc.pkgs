@@ -97,7 +97,7 @@ def pattern() -> str:
 
 
 def test_pattern_matches_only_the_roles_backup_copies() -> None:
-    """Names from server2' /etc/bind (2026-12-11)."""
+    """Names from a real /etc/bind (2026-12-11)."""
     rule = re.compile(pattern())
     for name in (
         "named.conf.1235480.2026-08-06@08:08:00~",

@@ -323,7 +323,7 @@ def test_an_installer_array_is_adopted_by_uuid_and_its_conf_line_kept_as_it_is(t
     (tmp_path / "md").mkdir()
     (tmp_path / "md" / f"md-uuid-{MD0}").write_text(f"{tmp_path}/dev/nvme0n1p1 {tmp_path}/dev/nvme1n1p1\n")
     (tmp_path / "etc").mkdir()
-    original = f"# installer\nARRAY /dev/md0 metadata=1.2 name=server1:0 UUID={MD0}\n"
+    original = f"# installer\nARRAY /dev/md0 metadata=1.2 name=host-a:0 UUID={MD0}\n"
     (tmp_path / "etc" / "mdadm.conf").write_text(original)
     code, out, log = run(tmp_path, "configure/01_array", adopted(devices, create_approved=True),
                          members=f"{tmp_path}/dev/nvme0n1p1\n{tmp_path}/dev/nvme1n1p1\n")
