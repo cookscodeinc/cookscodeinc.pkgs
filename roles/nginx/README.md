@@ -15,7 +15,9 @@ nginx running. Which sites a host serves is decided in the inventory, not in the
   PHP through FastCGI, and locations limited to listed client addresses (everyone else gets 403).
 * **Several locations per site** (`locations`), for example a public folder with a few files inside it that only one
   subnet may read.
-* **Checked before loading:** `nginx -t` runs after every change; nginx reloads only when the files changed.
+* **Checked before loading:** `nginx -t` runs on every run; nginx reloads only when the files changed. When nginx
+  refuses the configuration, the run stops, a running nginx keeps the one it has, and the role leaves the note
+  `/etc/nginx/.cookscodeinc-reload-pending`. The next run that passes reloads nginx and removes the note.
 
 ## Supported systems
 

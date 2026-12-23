@@ -14,5 +14,7 @@ nginx_modules_include: "{{ nginx_os_modules_include | default('') }}"
 # The package's own example site, removed while nginx_remove_default_site is true ('' = none).
 nginx_default_site: "{{ nginx_os_default_site | default('') }}"
 nginx_main_conf: "/etc/nginx/nginx.conf"
+# There while nginx -t refused the configuration and nginx has not loaded the repaired one yet.
+nginx_reload_pending_file: "/etc/nginx/.cookscodeinc-reload-pending"
 # First line of every file the role writes; the role only replaces or removes site files that carry it.
 nginx_marker: "# Managed by cookscodeinc.pkgs.nginx"

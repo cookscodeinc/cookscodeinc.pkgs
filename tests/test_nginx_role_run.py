@@ -47,7 +47,7 @@ print(json.dumps(answer))
 """
 NGINX = """#!/bin/sh
 echo "[\\"nginx\\", \\"$*\\"]" >> "$RECORD"
-[ ! -e "$ETC.refuse" ]
+if [ -e "$ETC.refuse" ]; then echo "nginx: [emerg] unknown directive" >&2; exit 1; fi
 """
 SITES = [
     {"name": "files", "server_name": "_", "root": "/srv/files"},
@@ -107,7 +107,8 @@ class Host:
         playbook = str(Path(sys.executable).parent / "ansible-playbook")
         command = [playbook, "-i", "localhost,", "-c", "local", str(self.tmp / "play.yml")]
         result = subprocess.run(command, capture_output=True, text=True, check=False, env=env)
-        assert (result.returncode != 0) is fails, result.stdout + result.stderr
+        self.output = result.stdout + result.stderr
+        assert (result.returncode != 0) is fails, self.output
         self.changed = int(re.search(r"changed=(\d+)", result.stdout).group(1))
         return [json.loads(line) for line in self.record.read_text().splitlines()]
 
@@ -154,6 +155,26 @@ def test_a_site_taken_off_the_list_goes_and_a_foreign_file_stays(host: Host) -> 
 def test_a_refused_configuration_is_never_loaded(host: Host) -> None:
     Path(f"{host.etc}.refuse").touch()
     assert host.run("present", SITES[:1], fails=True) == [INSTALL, CHECK]
+    assert "nginx refused this configuration" in host.output
+
+
+def test_nginx_reloads_once_the_refused_configuration_is_put_right(host: Host) -> None:
+    """The refused run already wrote the site, so the next run changes no file. It must reload nginx all the same,
+    once, or nginx goes on with the older configuration."""
+    Path(f"{host.etc}.refuse").touch()
+    host.run("present", SITES[:1], fails=True)
+    host.run("present", SITES[:1], fails=True)
+    Path(f"{host.etc}.refuse").unlink()
+    assert host.run("present", SITES[:1]) == [INSTALL, CHECK, START, RELOAD]
+    assert host.run("present", SITES[:1]) == [INSTALL, CHECK, START]
+    assert host.changed == 0
+
+
+def test_teardown_forgets_a_refused_configuration(host: Host) -> None:
+    Path(f"{host.etc}.refuse").touch()
+    host.run("present", SITES, fails=True)
+    host.run("teardown")
+    assert host.files() == {"nginx.conf", "sites-available/default", FOREIGN}
 
 
 def test_absent_keeps_the_configuration(host: Host) -> None:

@@ -41,6 +41,12 @@
     loop_var: nginx_managed_site
     label: "{{ nginx_managed_site.path | basename }}"
 
+- name: Remove the role's note about a refused configuration
+  ansible.builtin.file:
+    path: "{{ nginx_reload_pending_file }}"
+    state: absent
+  become: true
+
 - name: Purge the nginx packages
   ansible.builtin.include_role:
     name: cookscodeinc.utils.pkg_manager

@@ -86,7 +86,7 @@ def test_validation_runs_before_every_state() -> None:
 def test_configuration_is_checked_before_nginx_starts() -> None:
     tasks = [t["name"] for t in load("tasks/state/install.yml")]
     assert tasks.index("Configure nginx") < tasks.index("Ensure nginx is started and enabled at boot")
-    (check,) = load("tasks/configure/03_check.yml")
+    check = load("tasks/configure/03_check.yml")[0]["block"][0]
     assert check["ansible.builtin.command"]["argv"] == ["nginx", "-t"]
 
 
