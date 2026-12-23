@@ -82,7 +82,9 @@ argument_specs:
       nfs_utils_mountd_options:
         type: "str"
         default: ""
-        description: "Compatibility only; nfs.conf [mountd] has no options key. Empty writes nothing."
+        description: >-
+          Compatibility only. Written as options in nfs.conf [mountd], which rpc.mountd ignores (not written while
+          empty), and on servers as RPCMOUNTDOPTS in the service's defaults file (always written).
 
       nfs_utils_server_protocols:
         type: "dict"

@@ -131,5 +131,6 @@ openldap_template_debug: false
 # Mount options written to each automount map entry (after -fstype=...). {sec} is replaced by the share's
 # auth_mode. A share can set its own "options". Defaults are today's strings. For user mounts on a
 # multiuser SMB share, "sec={sec},multiuser,cruid=0,noperm,vers=3.11" lets the server decide permissions.
+# Only new entries get them: an entry that is in the directory already keeps its options (see the README).
 openldap_autofs_cifs_options: "sec={sec},multiuser,vers=3.11"
 openldap_autofs_nfs_options: "sync,sec={sec},noatime"
