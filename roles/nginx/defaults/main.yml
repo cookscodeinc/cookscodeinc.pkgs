@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 # Lifecycle: present installs nginx, writes nginx.conf and the sites below and keeps nginx running; absent removes
-# the package (its configuration files stay); teardown purges the package and removes the site files the role wrote.
+# nginx and keeps every file under /etc/nginx; teardown also removes the site files the role wrote, never others.
 # Web content (site roots such as /var/www) is never touched.
 nginx_state: "present"
 nginx_debug: false

@@ -32,7 +32,7 @@
   ansible.builtin.include_tasks: state/uninstall.yml
   when:
     - nginx_state | default('present') == 'absent'
-    - nginx_pkg_names[0] in ansible_facts.packages | default({})
+    - nginx_removal_pkg_names | intersect(ansible_facts.packages | default({}) | list) | length > 0
 
 - name: Teardown Nginx
   ansible.builtin.include_tasks: state/teardown.yml

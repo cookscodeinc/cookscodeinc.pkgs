@@ -7,5 +7,6 @@ minor_changes:
   - >-
     nginx - brought to the role standards: OS-family names in vars/<os_family>.yml (Debian, EL, Arch), lifecycle in
     tasks/state, packages through cookscodeinc.utils.pkg_manager, nginx -t before nginx loads a change, several
-    locations per site with client limits, and removal of sites the role wrote that are no longer listed. teardown
-    purges the package and removes the role's site files.
+    locations per site with client limits, and removal of sites the role wrote that are no longer listed. absent
+    removes the program too on Ubuntu 22.04 and keeps every file under /etc/nginx; teardown also removes the role's
+    site files, never others.

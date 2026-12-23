@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Removes the package; its configuration files (nginx.conf and the sites) stay, so installing again picks them up.
+# Removes the program with the packages that came with it. Every file under /etc/nginx stays, so installing again
+# picks up nginx.conf and the sites.
 - name: Stop and disable nginx
   ansible.builtin.service:
     name: "{{ nginx_service }}"
@@ -14,6 +15,6 @@
   ansible.builtin.include_role:
     name: cookscodeinc.utils.pkg_manager
   vars:
-    pkg_manager_pkgs: "{{ nginx_pkg_names }}"
+    pkg_manager_pkgs: "{{ nginx_removal_pkg_names }}"
     pkg_manager_state: absent
     pkg_manager_update_cache: false

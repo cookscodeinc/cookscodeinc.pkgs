@@ -13,8 +13,8 @@ argument_specs:
           - "absent"
           - "teardown"
         description: >-
-          `present` installs and configures; `absent` removes the package (configuration stays); `teardown` purges
-          the package and removes the site files the role wrote.
+          `present` installs and configures; `absent` removes nginx and keeps every file under /etc/nginx;
+          `teardown` also removes the site files the role wrote.
       nginx_debug:
         type: "bool"
         description: "Display the requested role state and site names."

@@ -4,6 +4,12 @@
 # Debian and Ubuntu: sites in sites-available, enabled by a link in sites-enabled (the package's own layout).
 nginx_os_pkg_names:
   - nginx
+# The package nginx pulls in nginx-core (the program) and nginx-common (the service and /etc/nginx); removing nginx
+# alone leaves both.
+nginx_os_removal_pkg_names:
+  - nginx
+  - nginx-core
+  - nginx-common
 nginx_os_service: "nginx"
 nginx_os_user: "www-data"
 nginx_os_site_dir: "/etc/nginx/sites-available"

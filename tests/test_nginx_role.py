@@ -60,7 +60,7 @@ def test_packages_go_through_pkg_manager() -> None:
         text = (ROLE / f"tasks/state/{state}.yml").read_text(encoding="utf-8")
         assert "cookscodeinc.utils.pkg_manager" in text
         assert "ansible.builtin.package:" not in text
-    assert "pkg_manager_remove_level: purge" in (ROLE / "tasks/state/teardown.yml").read_text(encoding="utf-8")
+        assert "pkg_manager_remove_level" not in text  # a purge may delete all of /etc/nginx
 
 
 def test_configure_is_numbered_like_kerberos() -> None:

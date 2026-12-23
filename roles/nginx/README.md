@@ -28,7 +28,7 @@ includes) are in `vars/<os_family>.yml`.
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `nginx_state` | str | `present` installs and configures; `absent` removes the package (configuration stays); `teardown` purges the package and removes the site files the role wrote. Choices: `present`, `absent`, `teardown`. | `"present"` |
+| `nginx_state` | str | `present` installs and configures; `absent` removes nginx and keeps every file under `/etc/nginx`; `teardown` also removes the site files the role wrote. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `nginx_debug` | bool | Display the requested state and the site names. | `false` |
 | `nginx_top_level_domain` | str | Top-level domain component. | `"com"` |
 | `nginx_second_level_domain` | str | Second-level domain component. | `"example"` |
@@ -57,9 +57,12 @@ includes) are in `vars/<os_family>.yml`.
 
 - `present`: installs the package, writes `nginx.conf` and the sites, removes sites the role wrote that are no longer
   listed (and the package's example site), checks the configuration and keeps nginx started and enabled.
-- `absent`: stops nginx and removes the package. `nginx.conf` and the site files stay, so installing again uses them.
-- `teardown`: stops nginx, removes the site files and links the role wrote, and purges the package. Site files
-  without the role's marker and web content (site roots such as `/var/www`) are never touched.
+- `absent`: stops nginx and removes the program with the packages that came with it (on Debian and Ubuntu `nginx`,
+  `nginx-core` and `nginx-common`). Every file under `/etc/nginx` stays, so installing again uses them.
+- `teardown`: the same, and removes the site files and links the role wrote. Site files without the role's marker,
+  `nginx.conf`, the package's own files under `/etc/nginx` and web content (site roots such as `/var/www`) stay. The
+  packages are removed, not purged: on Debian and Ubuntu a purge may delete all of `/etc/nginx`, other people's
+  site files included.
 
 ## Example Playbook
 

@@ -1,8 +1,10 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Purges the package and removes the site files and links the role wrote (files carrying nginx_marker). Site files
-# someone else wrote and web content (site roots such as /var/www) are never touched.
+# Removes the program with the packages that came with it, and the site files and links the role wrote (files carrying
+# nginx_marker). Site files someone else wrote and web content (site roots such as /var/www) are never touched, so
+# this is never a purge: on Debian and Ubuntu, purging nginx-common may delete all of /etc/nginx. nginx.conf stays
+# too: the package manager does not put back a deleted one, and the next install could not start nginx.
 - name: Stop and disable nginx
   ansible.builtin.service:
     name: "{{ nginx_service }}"
@@ -47,11 +49,10 @@
     state: absent
   become: true
 
-- name: Purge the nginx packages
+- name: Remove the nginx packages
   ansible.builtin.include_role:
     name: cookscodeinc.utils.pkg_manager
   vars:
-    pkg_manager_pkgs: "{{ nginx_pkg_names }}"
+    pkg_manager_pkgs: "{{ nginx_removal_pkg_names }}"
     pkg_manager_state: absent
-    pkg_manager_remove_level: purge
     pkg_manager_update_cache: false

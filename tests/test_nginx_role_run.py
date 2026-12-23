@@ -27,22 +27,25 @@ from pathlib import Path
 name = %r
 args = {k: v for k, v in json.load(open(sys.argv[1])).items() if not k.startswith("_ansible")}
 etc, package = Path(os.environ["ETC"]), Path(os.environ["ETC"] + ".installed")
+installed = package.read_text().split() if package.exists() else []
 answer = {"changed": False}
 if name == "package_facts":
-    answer["ansible_facts"] = {"packages": {"nginx": [{}]} if package.exists() else {}}
+    answer["ansible_facts"] = {"packages": {name: [{}] for name in installed}}
 else:
     with open(os.environ["RECORD"], "a") as record:
         record.write(json.dumps([name, args]) + "\\n")
 if name == "packages":
-    answer["changed"] = package.exists() != (args["state"] == "present")
-    if args["state"] == "present" and not package.exists():
+    # Like Ubuntu 22.04: nginx pulls in nginx-core (the program) and nginx-common (the service, /etc/nginx).
+    left = [name for name in installed if name not in args["names"]]
+    if args["state"] == "present":
+        left = ["nginx", "nginx-common", "nginx-core"]
+    answer["changed"] = left != installed
+    package.write_text(" ".join(left))
+    if args["state"] == "present" and not (etc / "sites-available/default").exists():
         for folder in ("sites-available", "sites-enabled"):
             (etc / folder).mkdir(parents=True, exist_ok=True)
         (etc / "sites-available/default").write_text("the package's example site")
         (etc / "sites-enabled/default").symlink_to(etc / "sites-available/default")
-        package.touch()
-    elif args["state"] == "absent" and package.exists():
-        package.unlink()
 print(json.dumps(answer))
 """
 NGINX = """#!/bin/sh
@@ -112,11 +115,15 @@ class Host:
         self.changed = int(re.search(r"changed=(\d+)", result.stdout).group(1))
         return [json.loads(line) for line in self.record.read_text().splitlines()]
 
+    def packages(self) -> list[str]:
+        return Path(f"{self.etc}.installed").read_text().split()
+
     def files(self) -> set[str]:
         return {str(p.relative_to(self.etc)) for p in self.etc.rglob("*") if not p.is_dir()}
 
 
 INSTALL = ["packages", {"names": ["nginx"], "state": "present", "level": "standard"}]
+REMOVE = ["packages", {"names": ["nginx", "nginx-core", "nginx-common"], "state": "absent", "level": "standard"}]
 CHECK = ["nginx", "-t"]
 START = ["service", {"name": "nginx", "state": "started", "enabled": True}]
 STOP = ["service", {"name": "nginx", "state": "stopped", "enabled": False}]
@@ -179,17 +186,24 @@ def test_teardown_forgets_a_refused_configuration(host: Host) -> None:
 
 def test_absent_keeps_the_configuration(host: Host) -> None:
     before = host.files()
-    gone = ["packages", {"names": ["nginx"], "state": "absent", "level": "standard"}]
-    assert host.run("absent") == [STOP, gone]
+    assert host.run("absent") == [STOP, REMOVE]
+    assert host.packages() == []
     assert host.files() == before
     assert host.run("absent") == []
     assert host.changed == 0
 
 
+def test_absent_finishes_a_removal_that_left_the_program(host: Host) -> None:
+    """The role once removed the package nginx alone, which leaves the program on Ubuntu 22.04."""
+    Path(f"{host.etc}.installed").write_text("nginx-common nginx-core")
+    assert host.run("absent") == [STOP, REMOVE]
+    assert host.packages() == []
+
+
 def test_teardown_removes_what_the_role_wrote(host: Host) -> None:
-    purge = ["packages", {"names": ["nginx"], "state": "absent", "level": "purge"}]
-    assert host.run("teardown") == [STOP, purge]
-    assert not host.files() & (FILES | PANEL)
-    assert FOREIGN in host.files()
+    """Never a purge: on Debian and Ubuntu that may take all of /etc/nginx, and with it somebody else's site."""
+    assert host.run("teardown") == [STOP, REMOVE]
+    assert host.packages() == []
+    assert host.files() == {"nginx.conf", "sites-available/default", FOREIGN}
     host.run("teardown")
     assert host.changed == 0
