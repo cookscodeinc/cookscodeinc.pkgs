@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# absent stops renewing: the timer, the stored token and the deploy hook go; certificates and packages stay, so a web
+# server that uses them keeps working until they expire.
+- name: Gather the service units
+  ansible.builtin.service_facts:
+  become: true
+
+- name: Stop the renewal timer
+  ansible.builtin.systemd_service:
+    name: "{{ certbot_timer }}"
+    enabled: false
+    state: "stopped"
+  become: true
+  when: >-
+    certbot_timer in ansible_facts.services
+    or (certbot_timer | regex_replace('\.timer$', '.service')) in ansible_facts.services
+
+- name: Remove the stored token and the deploy hook
+  ansible.builtin.file:
+    path: "{{ certbot_path }}"
+    state: "absent"
+  loop:
+    - "{{ certbot_credentials_file }}"
+    - "{{ certbot_deploy_hook_file }}"
+  loop_control:
+    loop_var: certbot_path
+  become: true

@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+certbot_os_pkg_names:
+  - "certbot"
+  - "python3-certbot-dns-cloudflare"
+certbot_os_timer: "certbot.timer"
