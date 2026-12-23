@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Let's Encrypt certificates by the Cloudflare DNS-01 challenge."
+    author: "Jared W. Cook"
+    options:
+      certbot_state:
+        type: "str"
+        default: "present"
+        choices: ["present", "absent", "teardown"]
+        description: "present gets and renews; absent stops renewing (certificates stay); teardown also deletes the
+          listed certificates and removes certbot."
+      certbot_email:
+        type: "str"
+        default: ""
+        description: "ACME account contact address."
+      certbot_certificates:
+        type: "list"
+        elements: "dict"
+        default: []
+        description: "Certificates to keep, each {name, domains}; files under /etc/letsencrypt/live/<name>/."
+      certbot_dns_cloudflare_api_token:
+        type: "str"
+        default: ""
+        no_log: true
+        description: "Cloudflare token with Zone DNS Edit (and Zone Read) on the zones; from encrypted inventory."
+      certbot_dns_propagation_seconds:
+        type: "int"
+        default: 30
+        description: "Seconds to wait for the TXT record before validation."
+      certbot_staging:
+        type: "bool"
+        default: false
+        description: "Use Let's Encrypt's staging service (untrusted test certificates)."
+      certbot_key_type:
+        type: "str"
+        default: "ecdsa"
+        choices: ["ecdsa", "rsa"]
+        description: "Key type of new certificates."
+      certbot_deploy_hook:
+        type: "str"
+        default: ""
+        description: "Shell command run after a certificate is issued or renewed, or empty for none."

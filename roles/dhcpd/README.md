@@ -49,22 +49,22 @@ clients two answers. Switch the other one off at the same time.
 ## Example: the home network, primary on one host
 
 ```yaml
-dhcpd_ip_address_space: "10.0.0"
-dhcpd_router_ip_address: "10.0.0.1"
-dhcpd_pool_start: "10.0.0.100"
+dhcpd_ip_address_space: "192.0.2"
+dhcpd_router_ip_address: "192.0.2.1"
+dhcpd_pool_start: "192.0.2.100"
 dhcpd_pool_end: "192.0.2.199"
 dhcpd_domain_name: "example.com"
-dhcpd_dns_servers: ["10.0.0.2", "192.0.2.24"]
-dhcpd_ntp_servers: ["10.0.0.2"]
+dhcpd_dns_servers: ["192.0.2.2", "192.0.2.24"]
+dhcpd_ntp_servers: ["192.0.2.2"]
 dhcpd_reservations:
-  - {hostname: "server1", mac: "aa:bb:cc:dd:ee:01", ip: "192.0.2.25"}
+  - {hostname: "host-a", mac: "aa:bb:cc:dd:ee:01", ip: "192.0.2.25"}
 dhcpd_enable_dydns: true
 dhcpd_tsig_key_name: "192.0.2.25"
 dhcpd_tsig_secret: "{{ vault_dhcpd_tsig_secret }}"
 dhcpd_is_primary: true
 dhcpd_peer_server_ip: "192.0.2.24"
-dhcpd_ha_this_name: "server1"
-dhcpd_ha_peer_name: "server3"
+dhcpd_ha_this_name: "dhcp-a"
+dhcpd_ha_peer_name: "dhcp-b"
 ```
 
 The bind9 role accepts updates signed with a key named after each entry of `bind9_dydns_update_servers`

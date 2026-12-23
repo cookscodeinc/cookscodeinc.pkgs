@@ -8,7 +8,7 @@ argument_specs:
       This role installs, configures, and manages NFS server exports or client mounts.
       It features bimodal operation, allowing it to function natively or dynamically
       reconfigure itself to route kernel cryptographic upcalls through GSSProxy.
-    author: "user"
+    author: "Jared W. Cook"
     options:
       nfs_utils_state:
         type: "str"

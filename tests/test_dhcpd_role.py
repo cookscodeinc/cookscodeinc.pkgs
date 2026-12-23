@@ -16,24 +16,24 @@ ROLE = Path(__file__).resolve().parents[1] / "roles" / "dhcpd"
 
 HOME = {
     "dhcpd_interfaces": ["enp3s0"],
-    "dhcpd_ip_address_space": "10.0.0",
-    "dhcpd_router_ip_address": "10.0.0.1",
-    "dhcpd_pool_start": "10.0.0.100",
+    "dhcpd_ip_address_space": "192.0.2",
+    "dhcpd_router_ip_address": "192.0.2.1",
+    "dhcpd_pool_start": "192.0.2.100",
     "dhcpd_pool_end": "192.0.2.199",
     "dhcpd_domain_name": "example.com",
-    "dhcpd_dns_servers": ["10.0.0.2", "192.0.2.24"],
-    "dhcpd_ntp_servers": ["10.0.0.2"],
+    "dhcpd_dns_servers": ["192.0.2.2", "192.0.2.24"],
+    "dhcpd_ntp_servers": ["192.0.2.2"],
     "dhcpd_extra_options": [{"name": "tftp-server-name", "data": "192.0.2.25"}],
     "dhcpd_reservations": [
-        {"hostname": "server1", "mac": "AA:BB:CC:DD:EE:01", "ip": "192.0.2.25"}
+        {"hostname": "dhcp-a", "mac": "AA:BB:CC:DD:EE:01", "ip": "192.0.2.25"}
     ],
     "dhcpd_enable_dydns": True,
     "dhcpd_tsig_key_name": "192.0.2.25",
     "dhcpd_tsig_secret": "c2VjcmV0c2VjcmV0c2VjcmV0",
     "dhcpd_is_primary": True,
     "dhcpd_peer_server_ip": "192.0.2.24",
-    "dhcpd_ha_this_name": "server1",
-    "dhcpd_ha_peer_name": "server3",
+    "dhcpd_ha_this_name": "dhcp-a",
+    "dhcpd_ha_peer_name": "dhcp-b",
     "dhcpd_ha_listen_ip": "192.0.2.25",
     "dhcpd_kea_hooks_dir": "/usr/lib/x86_64-linux-gnu/kea/hooks",
 }
@@ -101,22 +101,22 @@ def test_dhcp4_pool_options_and_fixed_addresses() -> None:
     conf = render("kea-dhcp4.conf.j2")["Dhcp4"]
     assert conf["interfaces-config"]["interfaces"] == ["enp3s0"]
     subnet = conf["subnet4"][0]
-    assert subnet["subnet"] == "10.0.0.0/24"
-    assert subnet["pools"] == [{"pool": "10.0.0.100 - 192.0.2.199"}]
-    assert subnet["option-data"] == [{"name": "routers", "data": "10.0.0.1"}]
+    assert subnet["subnet"] == "192.0.2.0/24"
+    assert subnet["pools"] == [{"pool": "192.0.2.100 - 192.0.2.199"}]
+    assert subnet["option-data"] == [{"name": "routers", "data": "192.0.2.1"}]
     assert subnet["reservations"] == [
         {
-            "hostname": "server1",
+            "hostname": "dhcp-a",
             "hw-address": "aa:bb:cc:dd:ee:01",
             "ip-address": "192.0.2.25",
         }
     ]
     options = {o["name"]: o["data"] for o in conf["option-data"]}
     assert options == {
-        "domain-name-servers": "10.0.0.2, 192.0.2.24",
+        "domain-name-servers": "192.0.2.2, 192.0.2.24",
         "domain-name": "example.com",
         "domain-search": "example.com",
-        "ntp-servers": "10.0.0.2",
+        "ntp-servers": "192.0.2.2",
         "tftp-server-name": "192.0.2.25",
     }
     assert conf["lease-database"]["type"] == "memfile"
@@ -129,22 +129,22 @@ def test_hot_standby_pair_lists_both_servers() -> None:
     assert hooks[0]["library"].endswith("/libdhcp_lease_cmds.so")
     ha = hooks[1]["parameters"]["high-availability"][0]
     assert ha["mode"] == "hot-standby"
-    assert ha["this-server-name"] == "server1"
+    assert ha["this-server-name"] == "dhcp-a"
     assert [(p["name"], p["role"], p["url"]) for p in ha["peers"]] == [
-        ("server1", "primary", "http://192.0.2.25:8000/"),
-        ("server3", "standby", "http://192.0.2.24:8000/"),
+        ("dhcp-a", "primary", "http://192.0.2.25:8000/"),
+        ("dhcp-b", "standby", "http://192.0.2.24:8000/"),
     ]
     standby = render(
         "kea-dhcp4.conf.j2",
         dhcpd_is_primary=False,
         dhcpd_peer_server_ip="192.0.2.25",
-        dhcpd_ha_this_name="server3",
-        dhcpd_ha_peer_name="server1",
+        dhcpd_ha_this_name="dhcp-b",
+        dhcpd_ha_peer_name="dhcp-a",
         dhcpd_ha_listen_ip="192.0.2.24",
     )["Dhcp4"]["hooks-libraries"][1]["parameters"]["high-availability"][0]
     assert {p["name"]: p["role"] for p in standby["peers"]} == {
-        "server3": "standby",
-        "server1": "primary",
+        "dhcp-b": "standby",
+        "dhcp-a": "primary",
     }
 
 
@@ -178,8 +178,8 @@ def test_ddns_updates_forward_and_reverse_zones_with_the_key() -> None:
     forward = conf["forward-ddns"]["ddns-domains"]
     reverse = conf["reverse-ddns"]["ddns-domains"]
     assert [d["name"] for d in forward] == ["example.com."]
-    assert [d["name"] for d in reverse] == ["0.0.10.in-addr.arpa."]
-    assert forward[0]["dns-servers"] == [{"ip-address": "10.0.0.2"}]
+    assert [d["name"] for d in reverse] == ["2.0.192.in-addr.arpa."]
+    assert forward[0]["dns-servers"] == [{"ip-address": "192.0.2.2"}]
     assert forward[0]["key-name"] == "192.0.2.25"
 
 

@@ -105,7 +105,7 @@ argument_specs:
             description: "Own bridge for this VM, made by the service quickemu-bridge-<bridge> (at most 15 characters)."
           bridge_address:
             type: "str"
-            description: "The host's address on the bridge, with prefix length (for example 192.0.2.113/28)."
+            description: "The host's address on the bridge, with prefix length (for example 192.168.100.113/28)."
           macaddr:
             type: "str"
             description: "Fixed MAC on the bridge, between 52:54:00:ab:00:00 and 52:54:00:ab:ff:ff."

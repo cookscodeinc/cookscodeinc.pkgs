@@ -19,7 +19,7 @@ Used to forward only TCP 443 to the public Headscale listener (`192.0.2.25:443`)
 | Variable | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | **`unifi_port_forward_state`** | `string` | `"present"` | `present` creates or updates the rules; `absent` deletes them by name. |
-| **`unifi_port_forward_controller`** | `string` | `""` | Gateway base URL, e.g. `https://10.0.0.1`. |
+| **`unifi_port_forward_controller`** | `string` | `""` | Gateway base URL, e.g. `https://192.0.2.1`. |
 | **`unifi_port_forward_site`** | `string` | `"default"` | UniFi site name. |
 | **`unifi_port_forward_username`** | `string` | `""` | Local-only admin user. |
 | **`unifi_port_forward_password`** | `string` | `""` | That admin's password (no_log). |
@@ -35,7 +35,7 @@ Used to forward only TCP 443 to the public Headscale listener (`192.0.2.25:443`)
   roles:
     - role: cookscodeinc.pkgs.unifi_port_forward
       vars:
-        unifi_port_forward_controller: "https://10.0.0.1"
+        unifi_port_forward_controller: "https://192.0.2.1"
         unifi_port_forward_username: "{{ vault_unifi_api_username }}"
         unifi_port_forward_password: "{{ vault_unifi_api_password }}"
         unifi_port_forward_rules:

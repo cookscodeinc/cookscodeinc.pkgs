@@ -151,7 +151,7 @@ def test_a_changed_setting_is_noticed() -> None:
 def test_settings_flags() -> None:
     argv = evaluate(
         "__tailscale_settings_argv",
-        tailscale_advertise_routes=["10.0.0.0/24"],
+        tailscale_advertise_routes=["192.0.2.0/24"],
         tailscale_hostname="build-1",
     )
     assert argv == [
@@ -159,7 +159,7 @@ def test_settings_flags() -> None:
         "--accept-routes=false",
         "--advertise-exit-node=false",
         "--ssh=false",
-        "--advertise-routes=10.0.0.0/24",
+        "--advertise-routes=192.0.2.0/24",
         "--hostname=build-1",
     ]
 
@@ -190,7 +190,7 @@ def test_status_entry_point_is_documented() -> None:
 
 
 def test_a_machine_set_to_another_control_server_is_moved() -> None:
-    """manual run 2026-12-11: server1 was set to another control server."""
+    """manual run 2026-12-11: a host was set to another control server."""
     up = next(t for t in configure() if t["name"].startswith("Authenticate"))
     assert "'--force-reauth'" in up["vars"]["__tailscale_up_argv"]
     login = "https://headscale.example.com"

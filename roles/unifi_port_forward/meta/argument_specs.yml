@@ -15,7 +15,7 @@ argument_specs:
       unifi_port_forward_controller:
         type: "str"
         default: ""
-        description: "Gateway base URL, e.g. https://10.0.0.1."
+        description: "Gateway base URL, e.g. https://192.0.2.1."
       unifi_port_forward_site:
         type: "str"
         default: "default"

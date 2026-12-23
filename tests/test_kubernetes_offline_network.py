@@ -12,7 +12,7 @@ import yaml
 
 ROLE = Path(__file__).resolve().parents[1] / "roles/kubernetes"
 HELPER = runpy.run_path(str(ROLE / "files/kubernetes_offline_network.py"))
-API = "https://192.0.2.18:6443"
+API = "https://192.168.100.18:6443"
 PODS = "10.240.0.0/16"
 SERVICES = "10.241.0.0/20"
 IMAGES = {
@@ -91,7 +91,7 @@ def make_contract(root: Path) -> dict[str, Any]:
     return {
         "manifests": manifests,
         "images": IMAGES,
-        "api_address": "192.0.2.18",
+        "api_address": "192.168.100.18",
         "api_port": 6443,
         "pods": PODS,
         "services": SERVICES,
@@ -158,9 +158,9 @@ def test_reject_contract_drift(tmp_path: Path, mutation: str) -> None:
     if mutation == "hash":
         contract["manifests"]["cilium"]["sha256"] = "0" * 64
     elif mutation == "node":
-        contract["node_cidr"] = "192.0.2.16/28"
+        contract["node_cidr"] = "192.168.100.16/28"
     elif mutation == "api":
-        contract["api_address"] = "192.0.2.19"
+        contract["api_address"] = "192.168.100.19"
     elif mutation == "dns":
         contract["services"] = "10.242.0.0/20"
     else:

@@ -4,7 +4,7 @@
 
 A loop_var with the same name as a variable in the role's defaults or vars makes Ansible warn ("The loop variable ...
 is already in use") on every run and hides the role's own value inside the loop. The mdadm role set mdadm_device in
-vars/main.yml while 01_array.yml looped with loop_var mdadm_device (seen on server1, 2026-12-16).
+vars/main.yml while 01_array.yml looped with loop_var mdadm_device (seen on a host, 2026-12-16).
 """
 
 from pathlib import Path
