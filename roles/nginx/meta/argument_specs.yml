@@ -14,7 +14,7 @@ argument_specs:
           - "teardown"
         description: >-
           `present` installs and configures; `absent` removes nginx and keeps every file under /etc/nginx;
-          `teardown` also removes the site files the role wrote.
+          `teardown` also removes the site files and links the role made.
       nginx_debug:
         type: "bool"
         description: "Display the requested role state and site names."
@@ -33,7 +33,7 @@ argument_specs:
         default: "{{ nginx_second_level_domain }}.{{ nginx_top_level_domain }}"
       nginx_remove_default_site:
         type: "bool"
-        description: "Remove the package's own example site (Debian's sites-enabled/default)."
+        description: "Disable the package's own example site (remove Debian's link sites-enabled/default)."
         default: true
       nginx_main_config:
         type: "dict"
@@ -56,5 +56,5 @@ argument_specs:
         elements: "dict"
         description: >-
           Sites, one <name>.conf each (keys in defaults/main.yml and the README). A site the role wrote that is no
-          longer listed is removed.
+          longer listed is removed; a file of that name the role did not write stops the run.
         default: []

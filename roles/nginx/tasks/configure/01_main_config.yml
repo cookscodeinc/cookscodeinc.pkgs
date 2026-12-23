@@ -1,6 +1,25 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# The note is there from the first write until nginx -t has passed (03_check.yml). A run that finds it knows that an
+# earlier one stopped in between, so a running nginx may still have the older files. It is no change of its own: a run
+# that gets to its end takes it away again.
+- name: Look for the note of a run that stopped
+  ansible.builtin.stat:
+    path: "{{ nginx_reload_pending_file }}"
+  register: nginx_reload_pending
+  become: true
+
+- name: Leave a note until the configuration is checked
+  ansible.builtin.copy:
+    content: "A run stopped before nginx -t had passed; the next one that passes reloads nginx and removes this file.\n"
+    dest: "{{ nginx_reload_pending_file }}"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  changed_when: false
+  become: true
+
 - name: Write nginx.conf
   ansible.builtin.template:
     src: "nginx.conf.j2"
@@ -11,12 +30,22 @@
   become: true
   notify: Reload NGINX
 
-- name: Remove the package's example site
+- name: Look at the package's example site
+  ansible.builtin.stat:
+    path: "{{ nginx_default_site }}"
+  register: nginx_default_site_stat
+  become: true
+  when:
+    - nginx_remove_default_site | bool
+    - nginx_default_site | length > 0
+
+# The package enables it with a link; a plain file of that name was put there by somebody.
+- name: Disable the package's example site
   ansible.builtin.file:
     path: "{{ nginx_default_site }}"
     state: absent
   become: true
   when:
-    - nginx_remove_default_site | bool
-    - nginx_default_site | length > 0
+    - nginx_default_site_stat is not skipped
+    - nginx_default_site_stat.stat.islnk | default(false)
   notify: Reload NGINX

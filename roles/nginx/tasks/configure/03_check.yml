@@ -1,8 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# The files are already written when nginx refuses them, so the run that comes after the repair may change nothing and
-# would not reload. The note left here makes that run reload.
 - name: Check the configuration
   block:
     - name: Check the whole configuration before nginx loads it
@@ -12,24 +10,17 @@
       changed_when: false
       become: true
   rescue:
-    - name: Note that nginx still has to load this configuration
-      ansible.builtin.copy:
-        content: "nginx -t refused the configuration; the next run that passes reloads nginx and removes this file.\n"
-        dest: "{{ nginx_reload_pending_file }}"
-        owner: "root"
-        group: "root"
-        mode: "0644"
-      become: true
-
     - name: Stop before nginx loads a configuration it refuses
       ansible.builtin.fail:
         msg: >-
           nginx refused this configuration, so it was not loaded and a running nginx keeps the one it has:
           {{ nginx_check.stderr | default(nginx_check.msg | default('')) }}
 
-- name: Reload nginx when an earlier run was refused
+# The run that comes after a repair may change no file and would not reload; the note makes it reload.
+- name: Take the note away and reload nginx when an earlier run left it
   ansible.builtin.file:
     path: "{{ nginx_reload_pending_file }}"
     state: absent
+  changed_when: nginx_reload_pending.stat.exists
   become: true
   notify: Reload NGINX

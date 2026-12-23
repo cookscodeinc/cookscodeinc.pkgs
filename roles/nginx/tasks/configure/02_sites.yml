@@ -14,15 +14,6 @@
     loop_var: nginx_site_folder
     label: "{{ nginx_site_folder }}"
 
-- name: Find the site files the role wrote before
-  ansible.builtin.find:
-    paths: "{{ nginx_site_dir }}"
-    patterns: ["*.conf"]
-    contains: "^{{ nginx_marker }}$"
-    read_whole_file: false
-  register: nginx_managed_sites
-  become: true
-
 - name: Write each site
   ansible.builtin.template:
     src: "nginx_site.j2"
@@ -50,35 +41,14 @@
   when: nginx_site_link_dir | length > 0
   notify: Reload NGINX
 
-# A listed site keeps its file; a file the role wrote for a site no longer listed is removed with its link.
+# preflight/03_site_files.yml found what the role made before; what no listed site needs any more goes.
 - name: Remove sites the role wrote that are no longer listed
   ansible.builtin.file:
-    path: "{{ nginx_stale_site }}"
+    path: "{{ nginx_stale_path }}"
     state: absent
   become: true
-  loop: "{{ nginx_stale_sites }}"
+  loop: "{{ (nginx_own_links | difference(nginx_site_links)) + (nginx_own_sites | difference(nginx_site_files)) }}"
   loop_control:
-    loop_var: nginx_stale_site
-    label: "{{ nginx_stale_site | basename }}"
-  vars:
-    nginx_stale_sites: >-
-      {{ nginx_managed_sites.files | map(attribute='path') | map('basename')
-         | reject('in', nginx_sites | map(attribute='name') | map('regex_replace', '$', '.conf') | list)
-         | map('regex_replace', '^', nginx_site_dir ~ '/') | list }}
-  notify: Reload NGINX
-
-- name: Remove the enable links of those sites
-  ansible.builtin.file:
-    path: "{{ nginx_site_link_dir }}/{{ nginx_stale_site }}"
-    state: absent
-  become: true
-  loop: "{{ nginx_stale_links }}"
-  loop_control:
-    loop_var: nginx_stale_site
-    label: "{{ nginx_stale_site }}"
-  vars:
-    nginx_stale_links: >-
-      {{ nginx_managed_sites.files | map(attribute='path') | map('basename')
-         | reject('in', nginx_sites | map(attribute='name') | map('regex_replace', '$', '.conf') | list) | list }}
-  when: nginx_site_link_dir | length > 0
+    loop_var: nginx_stale_path
+    label: "{{ nginx_stale_path }}"
   notify: Reload NGINX

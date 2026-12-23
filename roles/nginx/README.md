@@ -9,31 +9,41 @@ nginx running. Which sites a host serves is decided in the inventory, not in the
 * **Distribution package** through `cookscodeinc.utils.pkg_manager`.
 * **Sites from the inventory:** each entry of `nginx_sites` becomes `<name>.conf` in the OS family's site folder
   (Debian/Ubuntu: `sites-available`, enabled by a link in `sites-enabled`; EL: `conf.d`; Arch: `/etc/nginx/sites`).
-  A site the role wrote earlier and that is no longer listed is removed. Every file the role writes starts with
-  `# Managed by cookscodeinc.pkgs.nginx`; site files without that line are never replaced or removed.
-* **Site types:** static folders with directory listings, reverse proxies (WebSocket upgrade optional), redirects,
-  PHP through FastCGI, and locations limited to listed client addresses (everyone else gets 403).
+  A site the role wrote earlier and that is no longer listed is removed. `nginx.conf` is always the role's: a change
+  made in it by hand is lost.
+* **Other people's sites stay.** Every file the role writes starts with `# Managed by cookscodeinc.pkgs.nginx`. A site
+  file without that line, and a link that points at another file, is never replaced or removed. When a listed site
+  has the name of such a file or link, the run stops before it changes anything and names it.
+* **Site types:** static folders with directory listings, reverse proxies (WebSocket upgrade optional), redirects and
+  PHP through FastCGI, each for everyone or only for listed client addresses (everyone else gets 403; redirects
+  cannot be limited).
 * **Several locations per site** (`locations`), for example a public folder with a few files inside it that only one
   subnet may read.
 * **Checked before loading:** `nginx -t` runs on every run; nginx reloads only when the files changed. When nginx
-  refuses the configuration, the run stops, a running nginx keeps the one it has, and the role leaves the note
-  `/etc/nginx/.cookscodeinc-reload-pending`. The next run that passes reloads nginx and removes the note.
+  refuses the configuration, the run stops and a running nginx keeps the one it has.
+* **No forgotten reload:** from its first write until `nginx -t` has passed, a run keeps the note
+  `/etc/nginx/.cookscodeinc-reload-pending`. A run that stops in between leaves it there, and the next run that passes
+  reloads nginx and removes it.
 
 ## Supported systems
 
 Debian, Ubuntu, EL 8/9 and Arch Linux. OS-specific names (packages, service, worker user, site folders, module
 includes) are in `vars/<os_family>.yml`.
 
+**EL and Arch Linux are unproven:** their names come from the packages' own descriptions, and the role has never run on
+such a machine. On both, the package manager may set a changed `nginx.conf` aside when it removes nginx (`.rpmsave`,
+`.pacsave`); the next `present` writes a new one.
+
 ## Role Variables
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `nginx_state` | str | `present` installs and configures; `absent` removes nginx and keeps every file under `/etc/nginx`; `teardown` also removes the site files the role wrote. Choices: `present`, `absent`, `teardown`. | `"present"` |
+| `nginx_state` | str | `present` installs and configures; `absent` removes nginx and keeps every file under `/etc/nginx`; `teardown` also removes the site files and links the role made. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `nginx_debug` | bool | Display the requested state and the site names. | `false` |
 | `nginx_top_level_domain` | str | Top-level domain component. | `"com"` |
 | `nginx_second_level_domain` | str | Second-level domain component. | `"example"` |
 | `nginx_domain_name` | str | Domain appended to a site's `server_name` that has no dot. | `"{{ nginx_second_level_domain }}.{{ nginx_top_level_domain }}"` |
-| `nginx_remove_default_site` | bool | Remove the package's own example site (Debian's `sites-enabled/default`). | `true` |
+| `nginx_remove_default_site` | bool | Disable the package's own example site: remove Debian's link `sites-enabled/default`. The file it points at stays, and so does a plain file of that name. | `true` |
 | `nginx_main_config` | dict | Global `nginx.conf` settings: `worker_processes`, `pid`, `error_log`, `events` (`worker_connections`, `multi_accept`) and `http` (`sendfile`, `tcp_nopush`, `ssl_protocols`, `gzip`, `access_log`). | see `defaults/main.yml` |
 | `nginx_sites` | list | Sites (below). | `[]` |
 
@@ -44,25 +54,67 @@ includes) are in `vars/<os_family>.yml`.
 | `name` | File name, `a-z 0-9 . _ -`. Required and unique. | |
 | `server_name` | `_` (catch-all) or a name with a dot as given; otherwise `<name>.<nginx_domain_name>`. | `_` |
 | `listen` | Port. | `80` |
-| `root` | Folder served by static locations. | `/var/www/html` |
-| `location_path` | Path of the single location. | `/` |
+| `root` | Folder the site's files and PHP programs are in. Not used by a site that is one proxy or one redirect. | `/var/www/html` |
+| `location_path` | Path of the single location, or of an entry of `locations` (required there). Not used by a site with `fastcgi_pass`. | `/` |
 | `autoindex`, `autoindex_exact_size`, `autoindex_localtime` | Directory listings (`on` / `off`). | `on`, `off`, `on` |
 | `proxy_pass`, `is_websocket`, `append_port` | Reverse proxy target, WebSocket upgrade, keep the port in `Host`. | |
-| `restricted`, `allowed_ips` / `allowed_subnet` | Only the listed clients; everyone else gets 403. | |
+| `restricted`, `allowed_ips` (list) and / or `allowed_subnet` | Only the listed clients; everyone else gets 403 (below). | |
 | `redirect_target`, `redirect_code` | Redirect. | code `301` |
-| `fastcgi_pass` | PHP through FastCGI (socket or address). | `unix:/run/php/php-fpm.sock` |
-| `locations` | Several locations instead of the single one; each has `location_path` and the location keys above. | |
+| `fastcgi_pass` | PHP through FastCGI, a socket (`unix:/run/php/php-fpm.sock`) or an address. On a site: files ending in `.php` run, all others are served as files. In an entry of `locations`: everything under its `location_path` goes to PHP, so give a pattern such as `~ \.php$`. | |
+| `locations` | Several locations instead of the single one; each has `location_path` and the location keys: `autoindex*`, `proxy_pass` and its options, `restricted` and its clients, `redirect_*`, `fastcgi_pass`. | |
+
+A site without `locations`, and each entry of `locations`, has at most one of `proxy_pass`, `redirect_target` and
+`fastcgi_pass`; without any of them it serves files.
+
+### Client limits
+
+- **On a site**, `restricted` covers everything the site answers: files, PHP, the proxy and every entry of `locations`.
+  An entry with its own `restricted` uses its own clients instead of the site's; no entry can open itself again.
+- **In an entry of `locations`**, it covers what nginx answers from that entry. nginx prefers a pattern (`~ ...`) to a
+  plain path, takes the first pattern that fits, and looks at no pattern under a `^~ ...` path. So in a site with
+  patterns, write the limited entries as patterns too and list them before the open ones:
+
+```yaml
+nginx_sites:
+  - name: "app"
+    server_name: "app"
+    root: "/srv/app"
+    locations:
+      - location_path: "/"
+        autoindex: "off"
+      - location_path: "~ ^/admin/.*\\.php$"
+        fastcgi_pass: "unix:/run/php/php-fpm.sock"
+        restricted: true
+        allowed_ips: ["192.0.2.0/24"]
+      - location_path: "~ ^/admin/"
+        restricted: true
+        allowed_ips: ["192.0.2.0/24"]
+      - location_path: "~ \\.php$"
+        fastcgi_pass: "unix:/run/php/php-fpm.sock"
+```
+
+The role refuses these before it changes anything, with the site's name, instead of writing a site that is more open
+than its settings:
+
+- `restricted` without clients, and clients without `restricted`;
+- `redirect_target` in a site or location that is restricted: nginx answers a redirect before it looks at the client's
+  address, so everyone would get it;
+- `proxy_pass`, `redirect_target` or `fastcgi_pass` on a site that has `locations`, or two of them in one place;
+- a limited plain path in a site with patterns, and a limited pattern listed after an open one or beside an open
+  `^~` path.
 
 ## States
 
 - `present`: installs the package, writes `nginx.conf` and the sites, removes sites the role wrote that are no longer
-  listed (and the package's example site), checks the configuration and keeps nginx started and enabled.
-- `absent`: stops nginx and removes the program with the packages that came with it (on Debian and Ubuntu `nginx`,
-  `nginx-core` and `nginx-common`). Every file under `/etc/nginx` stays, so installing again uses them.
-- `teardown`: the same, and removes the site files and links the role wrote. Site files without the role's marker,
-  `nginx.conf`, the package's own files under `/etc/nginx` and web content (site roots such as `/var/www`) stay. The
-  packages are removed, not purged: on Debian and Ubuntu a purge may delete all of `/etc/nginx`, other people's
-  site files included.
+  listed (and the link to the package's example site), checks the configuration and keeps nginx started and enabled.
+- `absent`: stops nginx and removes the program with the packages that came with it: `nginx`, `nginx-core` and
+  `nginx-common` on Debian and Ubuntu, `nginx` and `nginx-core` on EL, `nginx` on Arch Linux. It does so whoever
+  installed them. On Debian and Ubuntu every nginx needs `nginx-common`, so another one such as `nginx-extras` goes
+  too. Every file under `/etc/nginx` stays, so installing again uses them.
+- `teardown`: the same, and removes the site files the role wrote and the links that point at them. Everything else
+  stays: other site files and links, `nginx.conf`, the package's own files under `/etc/nginx` and web content (site
+  roots such as `/var/www`). The packages are removed, not purged: on Debian and Ubuntu a purge may delete all of
+  `/etc/nginx`, other people's site files included.
 
 ## Example Playbook
 
@@ -97,12 +149,13 @@ includes) are in `vars/<os_family>.yml`.
 
 ## Testing
 
-- `tests/test_nginx_role.py` checks the `tasks/preflight` checks run before every state (`01_state`, `02_inputs`) and
-  the numbered `tasks/configure` steps (`01_main_config` to `03_check`), renders the sites (static, proxy, restricted
-  locations, server names) and checks the OS-family vars and the package steps through `pkg_manager`.
+- `tests/test_nginx_role.py` checks the `tasks/preflight` checks run before every state (`01_state` to
+  `03_site_files`) and the numbered `tasks/configure` steps (`01_main_config` to `03_check`), renders the sites (static,
+  proxy, restricted locations, server names) and checks the OS-family vars and the package steps through `pkg_manager`.
 - `tests/test_nginx_role_run.py` runs the role with real Ansible in a scratch folder: `present`, a repeat that changes
-  nothing, a site taken off the list, a configuration `nginx -t` refuses, `absent` and `teardown`. The package, the
-  service and the nginx program are stand-ins there.
+  nothing, a site taken off the list, client limits written or refused, somebody else's files and links, a
+  configuration `nginx -t` refuses, a run that is killed half-way, `absent` and `teardown`. The package, the service and
+  the nginx program are stand-ins there.
 - `tests/test_role_pattern.py` checks the role pattern (OS-family vars, `tasks/state/*`).
 - `molecule test -s runtime` installs it on a disposable target.
 

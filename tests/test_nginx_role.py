@@ -55,6 +55,19 @@ def test_os_family_names(family: str) -> None:
         assert "sites-enabled" not in conf
 
 
+@pytest.mark.parametrize(
+    ("family", "removed"),
+    [
+        ("debian", ["nginx", "nginx-core", "nginx-common"]),
+        ("redhat", ["nginx", "nginx-core"]),
+        ("archlinux", ["nginx"]),
+    ],
+)
+def test_the_packages_that_hold_the_program_are_removed(family: str, removed: list[str]) -> None:
+    names = load(f"vars/{family}.yml")
+    assert names.get("nginx_os_removal_pkg_names", names["nginx_os_pkg_names"]) == removed
+
+
 def test_packages_go_through_pkg_manager() -> None:
     for state in ("install", "uninstall", "teardown"):
         text = (ROLE / f"tasks/state/{state}.yml").read_text(encoding="utf-8")
@@ -77,10 +90,12 @@ def test_validation_runs_before_every_state() -> None:
     assert preflight < min(names.index(f"state/{state}.yml") for state in ("install", "uninstall", "teardown"))
     assert "when" not in load("tasks/main.yml")[preflight]
     steps = [t["ansible.builtin.include_tasks"] for t in load("tasks/preflight/main.yml")]
-    assert steps == ["01_state.yml", "02_inputs.yml"]
+    assert steps == ["01_state.yml", "02_inputs.yml", "03_site_files.yml"]
     assert "when" not in load("tasks/preflight/01_state.yml")[0]  # state and folders: every state
     (sites,) = load("tasks/preflight/02_inputs.yml")
     assert sites["when"] == "nginx_state | default('present') == 'present'"  # the sites: only when writing them
+    (files,) = load("tasks/preflight/03_site_files.yml")
+    assert files["when"] == "nginx_state | default('present') in ['present', 'teardown']"  # absent touches no file
 
 
 def test_configuration_is_checked_before_nginx_starts() -> None:
@@ -90,20 +105,13 @@ def test_configuration_is_checked_before_nginx_starts() -> None:
     assert check["ansible.builtin.command"]["argv"] == ["nginx", "-t"]
 
 
-def test_unlisted_sites_the_role_wrote_are_removed_and_others_kept() -> None:
-    tasks = {t["name"]: t for t in load("tasks/configure/02_sites.yml")}
-    found = tasks["Find the site files the role wrote before"]["ansible.builtin.find"]
-    assert found["contains"] == "^{{ nginx_marker }}$"
-    stale = tasks["Remove sites the role wrote that are no longer listed"]["vars"]["nginx_stale_sites"]
-    assert "nginx_managed_sites.files" in stale and "reject('in'" in stale
-    teardown = (ROLE / "tasks/state/teardown.yml").read_text(encoding="utf-8")
-    assert 'contains: "^{{ nginx_marker }}$"' in teardown
-
-
 @pytest.mark.parametrize(
     ("server_name", "expected"),
-    [("_", "server_name _;"), ("cockpit", "server_name cockpit.example.test;"),
-     ("files.example.org", "server_name files.example.org;")],
+    [
+        ("_", "server_name _;"),
+        ("cockpit", "server_name cockpit.example.test;"),
+        ("files.example.org", "server_name files.example.org;"),
+    ],
 )
 def test_server_names(server_name: str, expected: str) -> None:
     assert expected in site(server_name=server_name)
@@ -124,8 +132,11 @@ def test_restricted_location_inside_a_public_site() -> None:
         root="/var/www/html",
         locations=[
             {"location_path": "/pub/", "autoindex": "on"},
-            {"location_path": "~ ^/pub/(start\\.cmd|autounattend.*\\.xml)$", "restricted": True,
-             "allowed_ips": ["192.0.2.0/24"]},
+            {
+                "location_path": "~ ^/pub/(start\\.cmd|autounattend.*\\.xml)$",
+                "restricted": True,
+                "allowed_ips": ["192.0.2.0/24"],
+            },
         ],
     )
     assert "location /pub/ {" in text
@@ -171,7 +182,8 @@ def test_vm_definitions_keep_their_sites(machine: str, server_name: str, root: s
 
 def test_every_loop_names_its_variable_and_has_a_label() -> None:
     for path in sorted((ROLE / "tasks").rglob("*.yml")):
-        for task in yaml.safe_load(path.read_text(encoding="utf-8")):
+        tasks = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for task in tasks + [inner for outer in tasks for inner in outer.get("block", [])]:
             if any(key == "loop" or key.startswith("with_") for key in task):
                 control = task.get("loop_control", {})
                 assert control.get("loop_var", "").startswith("nginx_"), (path.name, task["name"])

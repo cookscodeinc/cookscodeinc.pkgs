@@ -50,6 +50,7 @@ print(json.dumps(answer))
 """
 NGINX = """#!/bin/sh
 echo "[\\"nginx\\", \\"$*\\"]" >> "$RECORD"
+if [ -e "$ETC.kill" ]; then kill -9 "$(cat "$ETC.pid")"; fi
 if [ -e "$ETC.refuse" ]; then echo "nginx: [emerg] unknown directive" >&2; exit 1; fi
 """
 SITES = [
@@ -109,14 +110,22 @@ class Host:
         }
         playbook = str(Path(sys.executable).parent / "ansible-playbook")
         command = [playbook, "-i", "localhost,", "-c", "local", str(self.tmp / "play.yml")]
-        result = subprocess.run(command, capture_output=True, text=True, check=False, env=env)
-        self.output = result.stdout + result.stderr
-        assert (result.returncode != 0) is fails, self.output
-        self.changed = int(re.search(r"changed=(\d+)", result.stdout).group(1))
+        pipes = {"stdout": subprocess.PIPE, "stderr": subprocess.STDOUT}
+        with subprocess.Popen(command, text=True, env=env, **pipes) as process:
+            Path(f"{self.etc}.pid").write_text(str(process.pid))
+            self.output = process.communicate()[0]
+        assert (process.returncode != 0) is fails, self.output
+        self.changed = sum(map(int, re.findall(r"changed=(\d+)", self.output)))
         return [json.loads(line) for line in self.record.read_text().splitlines()]
 
     def packages(self) -> list[str]:
         return Path(f"{self.etc}.installed").read_text().split()
+
+    def site(self, name: str) -> str:
+        """A written site without its two comment lines, every run of white space as one blank."""
+        lines = (self.etc / f"sites-available/{name}.conf").read_text().splitlines()
+        assert lines[0] == MARKER
+        return " ".join(" ".join(lines[2:]).split())
 
     def files(self) -> set[str]:
         return {str(p.relative_to(self.etc)) for p in self.etc.rglob("*") if not p.is_dir()}
@@ -133,14 +142,24 @@ PANEL = {"sites-available/panel.conf", "sites-enabled/panel.conf"}
 FOREIGN = "sites-available/foreign.conf"
 
 
-@pytest.fixture
-def host(tmp_path: Path) -> Host:
+def installed(folder: Path) -> Host:
     """A host where the role put two sites, beside a site file somebody else wrote."""
-    host = Host(tmp_path)
+    host = Host(folder)
     (host.etc / "sites-available").mkdir(parents=True)
     (host.etc / FOREIGN).write_text("server { listen 81; }\n")
     assert host.run("present", SITES) == [INSTALL, CHECK, START, RELOAD]
     return host
+
+
+@pytest.fixture
+def host(tmp_path: Path) -> Host:
+    return installed(tmp_path)
+
+
+@pytest.fixture(scope="module")
+def untouched_host(tmp_path_factory: pytest.TempPathFactory) -> Host:
+    """One host for all runs that are refused before they change anything."""
+    return installed(tmp_path_factory.mktemp("untouched"))
 
 
 def test_present_writes_the_sites_and_a_repeat_changes_nothing(host: Host) -> None:
@@ -159,6 +178,154 @@ def test_a_site_taken_off_the_list_goes_and_a_foreign_file_stays(host: Host) -> 
     assert host.changed == 0
 
 
+CLIENTS = {"restricted": True, "allowed_ips": ["192.0.2.0/24"]}
+OTHERS = {"restricted": True, "allowed_ips": ["198.51.100.7"], "allowed_subnet": "203.0.113.0/24"}
+PHP = {"fastcgi_pass": "unix:/run/php/php-fpm.sock"}
+LIMIT = "allow 192.0.2.0/24; deny all; "
+PHP_LINES = (
+    "include fastcgi_params; fastcgi_split_path_info ^(.+\\.php)(/.+)$; fastcgi_pass unix:/run/php/php-fpm.sock; "
+    "fastcgi_index index.php; fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name; "
+)
+FILE_LINES = "autoindex on; autoindex_exact_size off; autoindex_localtime on; "
+
+
+def test_client_limits_reach_everything_a_site_answers(host: Host) -> None:
+    """On the site the limit stands before the first location, where nginx hands it down to all of them."""
+    host.run(
+        "present",
+        [
+            {"name": "php", "root": "/srv/app", **CLIENTS, **PHP},
+            {
+                "name": "places",
+                **CLIENTS,
+                "locations": [{"location_path": "/"}, {"location_path": "/admin/", **OTHERS}],
+            },
+            {"name": "folder", **CLIENTS, "location_path": "/private/"},
+            {"name": "proxy", **CLIENTS, "proxy_pass": "http://127.0.0.1:9090"},
+        ],
+    )
+    head = "server { listen 80; server_name _; " + LIMIT
+    assert host.site("php") == f"{head}root /srv/app; location ~ \\.php$ {{ {PHP_LINES}}} }}"
+    assert host.site("places") == (
+        f"{head}root /var/www/html; location / {{ {FILE_LINES}}} "
+        f"location /admin/ {{ allow 198.51.100.7; allow 203.0.113.0/24; deny all; {FILE_LINES}}} }}"
+    )
+    assert host.site("folder") == f"{head}root /var/www/html; location /private/ {{ {FILE_LINES}}} }}"
+    assert host.site("proxy").startswith(f"{head}location / {{ proxy_pass http://127.0.0.1:9090; ")
+
+
+def test_php_and_limits_inside_locations(host: Host) -> None:
+    """PHP in an entry of locations runs; it is not a folder that hands out the programs' text."""
+    places = [
+        {"location_path": "/", "autoindex": "off"},
+        {"location_path": "~ ^/admin/.*\\.php$", **PHP, **CLIENTS},
+        {"location_path": "~ ^/admin/", **CLIENTS},
+        {"location_path": "~ \\.php$", **PHP},
+        {"location_path": "/api/", "proxy_pass": "http://127.0.0.1:9090"},
+        {"location_path": "= /old", "redirect_target": "/new"},
+    ]
+    host.run("present", [{"name": "app", "root": "/srv/app", "locations": places}])
+    text = host.site("app")
+    assert text.startswith("server { listen 80; server_name _; root /srv/app; location / { autoindex off; ")
+    assert f"location ~ ^/admin/.*\\.php$ {{ {LIMIT}{PHP_LINES}}} " in text
+    assert f"location ~ ^/admin/ {{ {LIMIT}{FILE_LINES}}} " in text
+    assert f"location ~ \\.php$ {{ {PHP_LINES}}} " in text
+    assert "location /api/ { proxy_pass http://127.0.0.1:9090; " in text
+    assert text.endswith("location = /old { return 301 /new; } }")
+
+
+def in_locations(*places: dict[str, Any]) -> dict[str, Any]:
+    return {"locations": list(places)}
+
+
+@pytest.mark.parametrize(
+    ("settings", "reason"),
+    [
+        pytest.param({"restricted": True}, "clients go together", id="no-clients"),
+        pytest.param({"restricted": True, "allowed_ips": []}, "clients go together", id="empty-list"),
+        pytest.param({"allowed_subnet": "192.0.2.0/24"}, "clients go together", id="clients-without-restricted"),
+        pytest.param({"restricted": True, "allowed_ips": "192.0.2.1"}, "clients go together", id="clients-not-a-list"),
+        pytest.param(
+            in_locations({"location_path": "/a/", "restricted": True}), "clients go together", id="location-no-clients"
+        ),
+        pytest.param({**CLIENTS, "redirect_target": "/new"}, "redirect every client", id="limited-redirect"),
+        pytest.param(
+            {**CLIENTS, **in_locations({"location_path": "/a/", "redirect_target": "/new"})},
+            "redirect every client",
+            id="redirect-in-a-limited-site",
+        ),
+        pytest.param(
+            {**PHP, **in_locations({"location_path": "/a/", **CLIENTS})}, "has fastcgi_pass", id="php-beside-locations"
+        ),
+        pytest.param({**PHP, "proxy_pass": "http://127.0.0.1:1"}, "has proxy_pass, fastcgi_pass", id="two-at-once"),
+        pytest.param(in_locations(CLIENTS), "needs a location_path", id="no-path"),
+        pytest.param(
+            in_locations({"location_path": "/admin/", **CLIENTS}, {"location_path": "~ \\.php$", **PHP}),
+            "answers from the open one",
+            id="open-pattern-beside-limited-path",
+        ),
+        pytest.param(
+            in_locations({"location_path": "~ \\.php$", **PHP}, {"location_path": "~ ^/admin/", **CLIENTS}),
+            "answers from the open one",
+            id="open-pattern-first",
+        ),
+        pytest.param(
+            in_locations({"location_path": "~ ^/pub/private/", **CLIENTS}, {"location_path": "^~ /pub/"}),
+            "answers from the open one",
+            id="open-final-path",
+        ),
+    ],
+)
+def test_a_site_more_open_than_its_settings_is_refused(
+    untouched_host: Host, settings: dict[str, Any], reason: str
+) -> None:
+    host = untouched_host
+    before = host.files()
+    assert host.run("present", [SITES[0], {"name": "leaky", **settings}], fails=True) == []
+    message = " ".join(host.output.split())
+    assert "Site leaky" in message and reason in message
+    assert host.files() == before and host.changed == 0
+
+
+@pytest.mark.parametrize("place", ["sites-available", "sites-enabled", "link"])
+def test_somebody_elses_file_with_the_name_of_a_site_stops_the_run(host: Host, place: str) -> None:
+    """Nothing is changed, not even the site beside it; once the file is moved away the run goes through."""
+    path = host.etc / ("sites-enabled" if place == "link" else place) / "shop.conf"
+    if place == "link":
+        path.symlink_to(host.etc / FOREIGN)
+    else:
+        path.write_text("server { listen 82; }\n")
+    before = {name: (host.etc / name).read_text() for name in host.files()}
+    sites = [{**SITES[0], "root": "/srv/new"}, {"name": "shop", "server_name": "shop"}]
+    assert host.run("present", sites, fails=True) == []
+    assert f"{path}: a site in nginx_sites has this name" in " ".join(host.output.split())
+    assert {name: (host.etc / name).read_text() for name in host.files()} == before
+    path.rename(host.tmp / "shop.conf")
+    if place == "sites-available":  # its link still names the place the role now writes to
+        (host.etc / "sites-enabled/shop.conf").symlink_to("../sites-available/shop.conf")
+    assert host.run("present", sites) == [INSTALL, CHECK, START, RELOAD]
+    assert "root /srv/new;" in host.site("files")
+    assert (host.etc / "sites-enabled/shop.conf").read_text().startswith(MARKER)
+
+
+@pytest.mark.parametrize("state", ["present", "teardown"])
+def test_a_link_somebody_pointed_at_another_file_stays(host: Host, state: str) -> None:
+    link = host.etc / "sites-enabled/panel.conf"
+    link.unlink()
+    link.symlink_to(host.etc / FOREIGN)
+    host.run(state, SITES[:1])
+    assert link.resolve() == (host.etc / FOREIGN).resolve()
+    assert not (host.etc / "sites-available/panel.conf").exists()
+    assert (host.etc / "sites-enabled/files.conf").exists() is (state == "present")
+
+
+def test_a_plain_file_in_the_place_of_the_example_site_stays(host: Host) -> None:
+    default = host.etc / "sites-enabled/default"
+    default.write_text("server { listen 83; }\n")
+    assert host.run("present", SITES) == [INSTALL, CHECK, START]
+    assert default.read_text() == "server { listen 83; }\n" and host.changed == 0
+
+
 def test_a_refused_configuration_is_never_loaded(host: Host) -> None:
     Path(f"{host.etc}.refuse").touch()
     assert host.run("present", SITES[:1], fails=True) == [INSTALL, CHECK]
@@ -172,6 +339,17 @@ def test_nginx_reloads_once_the_refused_configuration_is_put_right(host: Host) -
     host.run("present", SITES[:1], fails=True)
     host.run("present", SITES[:1], fails=True)
     Path(f"{host.etc}.refuse").unlink()
+    assert host.run("present", SITES[:1]) == [INSTALL, CHECK, START, RELOAD]
+    assert host.run("present", SITES[:1]) == [INSTALL, CHECK, START]
+    assert host.changed == 0
+
+
+def test_nginx_reloads_after_a_run_that_was_killed_before_the_check(host: Host) -> None:
+    """The killed run wrote the site and got no further, so the next one changes no file."""
+    Path(f"{host.etc}.kill").touch()
+    host.run("present", SITES[:1], fails=True)
+    Path(f"{host.etc}.kill").unlink()
+    assert host.files() == {"nginx.conf", "sites-available/default", ".cookscodeinc-reload-pending", FOREIGN, *FILES}
     assert host.run("present", SITES[:1]) == [INSTALL, CHECK, START, RELOAD]
     assert host.run("present", SITES[:1]) == [INSTALL, CHECK, START]
     assert host.changed == 0
