@@ -20,6 +20,8 @@
   changed_when: false
   become: true
 
+# Always the role's file. What it replaces stays beside it as nginx.conf.<number>.<date>@<time>~, which nginx does not
+# include; the role never removes such a copy.
 - name: Write nginx.conf
   ansible.builtin.template:
     src: "nginx.conf.j2"
@@ -27,6 +29,7 @@
     owner: "root"
     group: "root"
     mode: "0644"
+    backup: true
   become: true
   notify: Reload NGINX
 

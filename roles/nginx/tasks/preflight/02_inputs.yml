@@ -19,6 +19,24 @@
           - nginx_sites | map(attribute='name') | unique | list | length == nginx_sites | length
         fail_msg: "Every entry of nginx_sites needs a unique name made of a-z, 0-9, '.', '_' and '-'."
 
+    # A misspelt key would be ignored: "restrict" instead of "restricted" would leave the site open to everyone.
+    - name: Validate the keys of each site and location
+      ansible.builtin.assert:
+        that:
+          - nginx_place_unknown | length == 0
+        fail_msg: >-
+          Site {{ nginx_place_label | trim }}: the role does not know {{ nginx_place_unknown | join(', ') }} here.
+          It knows {{ nginx_place_known | join(', ') }}.
+        quiet: true
+      loop: "{{ nginx_places }}"
+      loop_control:
+        loop_var: nginx_place
+        label: "{{ nginx_place_label }}"
+      vars:
+        nginx_place_known: >-
+          {{ (nginx_site_only_keys if nginx_place.1 == nginx_place.0 else []) + nginx_location_keys }}
+        nginx_place_unknown: "{{ nginx_place.1 | list | reject('in', nginx_place_known) | list }}"
+
     - name: Validate who may use each site and location
       ansible.builtin.assert:
         that:

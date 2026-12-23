@@ -15,4 +15,7 @@ minor_changes:
     site files and links, never others.
   - >-
     nginx - a run stops before it changes anything when a listed site has the name of a file or link the role did not
-    make, or when nginx could not keep the client limits a site asks for.
+    make, when somebody else's link points at a site file the run would remove, when a site has a key the role does
+    not know, or when nginx could not keep the client limits a site asks for.
+  - >-
+    nginx - when nginx.conf is written anew, the file it replaces is kept beside it.

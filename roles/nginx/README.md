@@ -9,11 +9,17 @@ nginx running. Which sites a host serves is decided in the inventory, not in the
 * **Distribution package** through `cookscodeinc.utils.pkg_manager`.
 * **Sites from the inventory:** each entry of `nginx_sites` becomes `<name>.conf` in the OS family's site folder
   (Debian/Ubuntu: `sites-available`, enabled by a link in `sites-enabled`; EL: `conf.d`; Arch: `/etc/nginx/sites`).
-  A site the role wrote earlier and that is no longer listed is removed. `nginx.conf` is always the role's: a change
-  made in it by hand is lost.
+  A site the role wrote earlier and that is no longer listed is removed.
+* **`nginx.conf` is always the role's, and the one it replaces is kept.** When a run writes other content, the file that
+  was there stays beside it as `/etc/nginx/nginx.conf.<number>.<date>@<time>~`: the package's own on the first run,
+  afterwards an older one of the role or one that somebody changed by hand. nginx does not read these copies, and no
+  state of the role removes them; deleting old ones is up to you.
 * **Other people's sites stay.** Every file the role writes starts with `# Managed by cookscodeinc.pkgs.nginx`. A site
-  file without that line, and a link that points at another file, is never replaced or removed. When a listed site
-  has the name of such a file or link, the run stops before it changes anything and names it.
+  file whose first line is another one, and a link that points at another file, is never replaced or removed. When a
+  listed site has the name of such a file or link, the run stops before it changes anything and names it.
+* **No link is left pointing at nothing.** nginx refuses its whole configuration when a link it includes has no file any
+  more. When `present` or `teardown` would remove a site file of the role and somebody made another link to it (in
+  `conf.d` or in the site folder nginx reads), the run stops before it changes anything and names the link.
 * **Site types:** static folders with directory listings, reverse proxies (WebSocket upgrade optional), redirects and
   PHP through FastCGI, each for everyone or only for listed client addresses (everyone else gets 403; redirects
   cannot be limited).
@@ -61,7 +67,7 @@ such a machine. On both, the package manager may set a changed `nginx.conf` asid
 | `restricted`, `allowed_ips` (list) and / or `allowed_subnet` | Only the listed clients; everyone else gets 403 (below). | |
 | `redirect_target`, `redirect_code` | Redirect. | code `301` |
 | `fastcgi_pass` | PHP through FastCGI, a socket (`unix:/run/php/php-fpm.sock`) or an address. On a site: files ending in `.php` run, all others are served as files. In an entry of `locations`: everything under its `location_path` goes to PHP, so give a pattern such as `~ \.php$`. | |
-| `locations` | Several locations instead of the single one; each has `location_path` and the location keys: `autoindex*`, `proxy_pass` and its options, `restricted` and its clients, `redirect_*`, `fastcgi_pass`. | |
+| `locations` | Several locations instead of the single one. Each has `location_path` and may have every key of this table except `name`, `server_name`, `listen`, `root` and `locations`. | |
 
 A site without `locations`, and each entry of `locations`, has at most one of `proxy_pass`, `redirect_target` and
 `fastcgi_pass`; without any of them it serves files.
@@ -96,6 +102,8 @@ nginx_sites:
 The role refuses these before it changes anything, with the site's name, instead of writing a site that is more open
 than its settings:
 
+- a key that is not in the table above, such as `restrict` or `allowed_ip`, or one that an entry of `locations`
+  cannot have;
 - `restricted` without clients, and clients without `restricted`;
 - `redirect_target` in a site or location that is restricted: nginx answers a redirect before it looks at the client's
   address, so everyone would get it;
@@ -112,9 +120,9 @@ than its settings:
   installed them. On Debian and Ubuntu every nginx needs `nginx-common`, so another one such as `nginx-extras` goes
   too. Every file under `/etc/nginx` stays, so installing again uses them.
 - `teardown`: the same, and removes the site files the role wrote and the links that point at them. Everything else
-  stays: other site files and links, `nginx.conf`, the package's own files under `/etc/nginx` and web content (site
-  roots such as `/var/www`). The packages are removed, not purged: on Debian and Ubuntu a purge may delete all of
-  `/etc/nginx`, other people's site files included.
+  stays: other site files and links, `nginx.conf` and its copies, the package's own files under `/etc/nginx` and web
+  content (site roots such as `/var/www`). The packages are removed, not purged: on Debian and Ubuntu a purge may
+  delete all of `/etc/nginx`, other people's site files included.
 
 ## Example Playbook
 
@@ -151,11 +159,12 @@ than its settings:
 
 - `tests/test_nginx_role.py` checks the `tasks/preflight` checks run before every state (`01_state` to
   `03_site_files`) and the numbered `tasks/configure` steps (`01_main_config` to `03_check`), renders the sites (static,
-  proxy, restricted locations, server names) and checks the OS-family vars and the package steps through `pkg_manager`.
+  proxy, restricted locations, server names) and checks the OS-family vars, the package steps through `pkg_manager` and
+  that the table of site keys above, `defaults/main.yml` and the template have the keys of `vars/main.yml`.
 - `tests/test_nginx_role_run.py` runs the role with real Ansible in a scratch folder: `present`, a repeat that changes
-  nothing, a site taken off the list, client limits written or refused, somebody else's files and links, a
-  configuration `nginx -t` refuses, a run that is killed half-way, `absent` and `teardown`. The package, the service and
-  the nginx program are stand-ins there.
+  nothing, a site taken off the list, client limits written or refused, unknown keys, somebody else's files and links,
+  the copy of a replaced `nginx.conf`, a configuration `nginx -t` refuses, a run that is killed half-way, `absent` and
+  `teardown`. The package, the service (which answers only to root), the nginx program and `sudo` are stand-ins there.
 - `tests/test_role_pattern.py` checks the role pattern (OS-family vars, `tasks/state/*`).
 - `molecule test -s runtime` installs it on a disposable target.
 

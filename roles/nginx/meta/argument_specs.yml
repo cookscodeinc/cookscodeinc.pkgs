@@ -55,6 +55,7 @@ argument_specs:
         type: "list"
         elements: "dict"
         description: >-
-          Sites, one <name>.conf each (keys in defaults/main.yml and the README). A site the role wrote that is no
-          longer listed is removed; a file of that name the role did not write stops the run.
+          Sites, one <name>.conf each (keys in defaults/main.yml and the README; any other key stops the run). A site
+          the role wrote that is no longer listed is removed; a file of that name the role did not write stops the
+          run.
         default: []

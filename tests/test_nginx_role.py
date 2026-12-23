@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """cookscodeinc.pkgs.nginx follows the role standards and takes its sites from the inventory (decided)."""
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -159,6 +160,24 @@ def test_every_default_is_specified_and_documented() -> None:
         assert f"`{name}`" in readme, name
 
 
+def test_the_known_site_keys_are_the_documented_ones() -> None:
+    """vars/main.yml has the one list; the README's table, the comment in the defaults and the template follow it."""
+    keys = load("vars/main.yml")
+    site_only = set(keys["nginx_site_only_keys"])
+    known = site_only | set(keys["nginx_location_keys"])
+    readme = (ROLE / "README.md").read_text(encoding="utf-8")
+    table = readme.split("### Site keys\n", 1)[1].split("\n### ", 1)[0]
+    rows = [line.split("|")[1:3] for line in table.splitlines() if line.startswith("| `")]
+    assert {key for names, _ in rows for key in re.findall(r"`(\w+)`", names)} == known
+    (locations,) = [meaning for names, meaning in rows if "`locations`" in names]
+    assert set(re.findall(r"`(\w+)`", locations.split(" except ", 1)[1])) == site_only
+    comment = (ROLE / "defaults/main.yml").read_text(encoding="utf-8").split("Keys of an entry", 1)[1]
+    assert known <= set(re.findall(r"\w+", comment.split("# Example:", 1)[0]))
+    template = (ROLE / "templates/nginx_site.j2").read_text(encoding="utf-8")
+    read = set(re.findall(r"\b(?:site|place|location)\.(\w+)", template))
+    assert read - {"acme_root"} == known - {"name"}  # acme_root: only in a macro that nothing calls
+
+
 @pytest.mark.parametrize(
     ("machine", "server_name", "root", "location"),
     [
@@ -173,6 +192,8 @@ def test_vm_definitions_keep_their_sites(machine: str, server_name: str, root: s
     text = (ROLE.parent / f"vagrant/vars/vms/{machine}.yml").read_text(encoding="utf-8")
     (role,) = yaml.safe_load(text)["vagrant_roles"]
     (entry,) = role["vars"]["nginx_sites"]
+    keys = load("vars/main.yml")
+    assert set(entry) <= {*keys["nginx_site_only_keys"], *keys["nginx_location_keys"]}
     conf = render("nginx_site.j2", nginx_site=entry)
     for line in ("listen 80;", f"server_name {server_name};", f"root {root};", f"location {location} {{"):
         assert line in conf

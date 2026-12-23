@@ -3,7 +3,8 @@
 """The nginx role run with real Ansible in a scratch folder that stands for /etc/nginx.
 
 Every file and link is really written and removed. Stand-ins: the shared package role, the service and package_facts
-modules and the `nginx` program (they record what was asked of them); files are not given to root.
+modules and the `nginx` program (they record what was asked of them), and `sudo`: the play itself does not ask for root,
+and the service and nginx answer only to a task that does. Files are not given to root.
 """
 
 import json
@@ -29,6 +30,9 @@ args = {k: v for k, v in json.load(open(sys.argv[1])).items() if not k.startswit
 etc, package = Path(os.environ["ETC"]), Path(os.environ["ETC"] + ".installed")
 installed = package.read_text().split() if package.exists() else []
 answer = {"changed": False}
+if name == "service" and "AS_ROOT" not in os.environ:
+    print(json.dumps({"failed": True, "msg": "Interactive authentication required"}))
+    sys.exit()
 if name == "package_facts":
     answer["ansible_facts"] = {"packages": {name: [{}] for name in installed}}
 else:
@@ -48,7 +52,13 @@ if name == "packages":
         (etc / "sites-enabled/default").symlink_to(etc / "sites-available/default")
 print(json.dumps(answer))
 """
+SUDO = """#!/bin/sh
+# sudo OPTIONS /bin/sh -c COMMAND
+while [ "$1" != /bin/sh ]; do shift; done
+AS_ROOT=yes exec "$@"
+"""
 NGINX = """#!/bin/sh
+if [ -z "$AS_ROOT" ]; then echo "nginx: [emerg] permission denied" >&2; exit 1; fi
 echo "[\\"nginx\\", \\"$*\\"]" >> "$RECORD"
 if [ -e "$ETC.kill" ]; then kill -9 "$(cat "$ETC.pid")"; fi
 if [ -e "$ETC.refuse" ]; then echo "nginx: [emerg] unknown directive" >&2; exit 1; fi
@@ -82,14 +92,14 @@ class Host:
             (tmp / folder).mkdir()
         for name in ("service", "package_facts", "packages"):
             (tmp / f"library/standin_{name}.py").write_text(STANDIN % name)
-        (tmp / "bin/nginx").write_text(NGINX)
-        (tmp / "bin/nginx").chmod(0o755)
+        for name, text in (("nginx", NGINX), ("sudo", SUDO)):
+            (tmp / "bin" / name).write_text(text)
+            (tmp / "bin" / name).chmod(0o755)
 
     def run(self, state: str, sites: list[dict[str, Any]] | None = None, *, fails: bool = False) -> list[Any]:
         """Run the role; returns what the stand-ins were asked, in order."""
         self.record.write_text("")
         values = {
-            "ansible_become": False,
             "ansible_python_interpreter": sys.executable,
             "nginx_state": state,
             "nginx_sites": sites or [],
@@ -100,6 +110,7 @@ class Host:
         env = {
             **os.environ,
             "PATH": f"{self.tmp}/bin:{os.environ['PATH']}",
+            "ANSIBLE_BECOME_ALLOW_SAME_USER": "True",
             "ANSIBLE_COLLECTIONS_PATH": str(self.tmp / "coll"),
             "ANSIBLE_LIBRARY": str(self.tmp / "library"),
             "ANSIBLE_LOCALHOST_WARNING": "False",
@@ -178,6 +189,20 @@ def test_a_site_taken_off_the_list_goes_and_a_foreign_file_stays(host: Host) -> 
     assert host.changed == 0
 
 
+def test_the_nginx_conf_that_is_replaced_is_kept(host: Host) -> None:
+    """Once for each change, beside the new one, and through teardown."""
+    conf = host.etc / "nginx.conf"
+    conf.write_text("# changed by hand\n")
+    assert host.run("present", SITES) == [INSTALL, CHECK, START, RELOAD]
+    assert conf.read_text().startswith(MARKER + "\n")
+    (copy,) = host.etc.glob("nginx.conf?*")
+    assert re.fullmatch(r"nginx\.conf\.\d+\.[\d-]+@[\d:]+~", copy.name)
+    assert copy.read_text() == "# changed by hand\n"
+    assert host.run("present", SITES) == [INSTALL, CHECK, START]
+    host.run("teardown")
+    assert host.files() == {"nginx.conf", copy.name, "sites-available/default", FOREIGN}
+
+
 CLIENTS = {"restricted": True, "allowed_ips": ["192.0.2.0/24"]}
 OTHERS = {"restricted": True, "allowed_ips": ["198.51.100.7"], "allowed_subnet": "203.0.113.0/24"}
 PHP = {"fastcgi_pass": "unix:/run/php/php-fpm.sock"}
@@ -241,6 +266,21 @@ def in_locations(*places: dict[str, Any]) -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("settings", "reason"),
     [
+        pytest.param(
+            {"restrict": True, "allowed_ip": ["192.0.2.0/24"], "root": "/srv/app"},
+            "Site leaky: the role does not know allowed_ip, restrict here.",
+            id="unknown-keys",
+        ),
+        pytest.param(
+            in_locations({"location_path": "/"}, {"location_path": "/a/", "restrict": True}),
+            "Site leaky /a/: the role does not know restrict here.",
+            id="unknown-key-in-a-location",
+        ),
+        pytest.param(
+            in_locations({"location_path": "/a/", "root": "/srv/private"}),
+            "Site leaky /a/: the role does not know root here.",
+            id="site-key-in-a-location",
+        ),
         pytest.param({"restricted": True}, "clients go together", id="no-clients"),
         pytest.param({"restricted": True, "allowed_ips": []}, "clients go together", id="empty-list"),
         pytest.param({"allowed_subnet": "192.0.2.0/24"}, "clients go together", id="clients-without-restricted"),
@@ -306,6 +346,50 @@ def test_somebody_elses_file_with_the_name_of_a_site_stops_the_run(host: Host, p
     assert host.run("present", sites) == [INSTALL, CHECK, START, RELOAD]
     assert "root /srv/new;" in host.site("files")
     assert (host.etc / "sites-enabled/shop.conf").read_text().startswith(MARKER)
+
+
+def test_a_file_that_quotes_the_roles_line_is_somebody_elses(host: Host) -> None:
+    """The role's line counts only as the first one, and there it counts in every text encoding."""
+    path = host.etc / "sites-available/quote.conf"
+    text = f"# f\u00fcr sp\u00e4ter\nserver {{ listen 82; }}\n{MARKER}\n".encode("latin-1")
+    path.write_bytes(text)
+    assert host.run("present", [*SITES, {"name": "quote"}], fails=True) == []
+    assert f"{path}: a site in nginx_sites has this name" in " ".join(host.output.split())
+    own = host.etc / "sites-available/panel.conf"
+    own.write_bytes(own.read_bytes() + b"# f\xfcr\n")
+    assert host.run("present", SITES) == [INSTALL, CHECK, START, RELOAD]
+    assert b"\xfc" not in own.read_bytes()
+    host.run("teardown")
+    assert host.files() == {"nginx.conf", "sites-available/default", FOREIGN, "sites-available/quote.conf"}
+    assert path.read_bytes() == text
+
+
+@pytest.mark.parametrize(
+    ("link", "target"),
+    [
+        ("sites-enabled/alias", "../sites-available/panel.conf"),
+        ("sites-enabled/alias.conf", "panel.conf"),
+        ("conf.d/alias.conf", "../sites-available/panel.conf"),
+    ],
+)
+def test_a_site_file_that_somebody_elses_link_needs_is_not_removed(host: Host, link: str, target: str) -> None:
+    """nginx refuses everything when a link it includes points at nothing, so the run stops before it removes the file."""
+    path = host.etc / link
+    path.parent.mkdir(exist_ok=True)
+    path.symlink_to(target)
+    before = host.files()
+    for state, sites in (("present", SITES[:1]), ("teardown", None)):
+        assert host.run(state, sites, fails=True) == []
+        message = " ".join(host.output.split())
+        assert f"{path}: the role did not make this link" in message
+        assert f"this run removes ({host.etc}/sites-available/panel.conf)" in message
+        assert host.files() == before and host.changed == 0
+    assert host.run("present", SITES) == [INSTALL, CHECK, START]  # nothing goes, nothing breaks
+    path.rename(path.with_name(".alias.off"))  # nginx does not read this one
+    (host.etc / "sites-enabled/second-name").symlink_to("../sites-available/files.conf")  # that file stays
+    assert host.run("present", SITES[:1]) == [INSTALL, CHECK, START, RELOAD]
+    assert not (host.etc / "sites-available/panel.conf").exists()
+    assert (host.etc / "sites-enabled/second-name").exists()
 
 
 @pytest.mark.parametrize("state", ["present", "teardown"])

@@ -13,6 +13,28 @@ nginx_site_dir: "{{ nginx_os_site_dir | default('/etc/nginx/conf.d') }}"
 nginx_site_link_dir: "{{ nginx_os_site_link_dir | default('') }}"
 nginx_sites_include: "{{ nginx_os_sites_include | default('') }}"
 nginx_modules_include: "{{ nginx_os_modules_include | default('') }}"
+# Every key the role knows: in an entry of a site's locations, and the ones only the site itself has. Another key stops
+# the run (preflight/02_inputs.yml). The README's table of site keys says what each one does.
+nginx_location_keys:
+  - location_path
+  - autoindex
+  - autoindex_exact_size
+  - autoindex_localtime
+  - proxy_pass
+  - is_websocket
+  - append_port
+  - restricted
+  - allowed_ips
+  - allowed_subnet
+  - redirect_target
+  - redirect_code
+  - fastcgi_pass
+nginx_site_only_keys:
+  - name
+  - server_name
+  - listen
+  - root
+  - locations
 # The file of each listed site, and the link that enables it (none without a link folder).
 nginx_site_files: >-
   {{ nginx_sites | map(attribute='name') | map('regex_replace', '^(.+)$', nginx_site_dir ~ '/\1.conf') | list }}
@@ -24,5 +46,5 @@ nginx_default_site: "{{ nginx_os_default_site | default('') }}"
 nginx_main_conf: "/etc/nginx/nginx.conf"
 # There from the first file a run writes until nginx -t has passed; left by a run that stopped in between.
 nginx_reload_pending_file: "/etc/nginx/.cookscodeinc-reload-pending"
-# First line of every file the role writes; the role replaces and removes only site files that carry it.
+# First line of every file the role writes; the role replaces and removes only site files that start with it.
 nginx_marker: "# Managed by cookscodeinc.pkgs.nginx"

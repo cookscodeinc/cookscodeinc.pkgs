@@ -33,7 +33,8 @@ nginx_main_config:
     access_log: "/var/log/nginx/access.log"
 
 # Sites, passed from the inventory. One file per entry, named <name>.conf; a site the role wrote earlier that is no
-# longer listed is removed, and a file of that name the role did not write stops the run. Keys of an entry:
+# longer listed is removed, and a file of that name the role did not write stops the run. Keys of an entry (any other
+# key stops the run):
 #   name                  file name, a-z 0-9 . _ - (required)
 #   server_name           host name ("_" = catch-all; without a dot nginx_domain_name is appended)
 #   listen                port (default 80)
@@ -45,8 +46,8 @@ nginx_main_config:
 #                         gets 403 (not together with a redirect)
 #   redirect_target, redirect_code                         redirect
 #   fastcgi_pass                                           PHP through FastCGI
-#   locations             list of locations instead of the single one, each with location_path and the location
-#                         keys above (for example a restricted location inside a public static site)
+#   locations             list of locations instead of the single one, each with location_path and any key above but
+#                         name, server_name, listen and root (for example a restricted one in a public site)
 # "Client limits" in the README says which combinations the role refuses.
 # Example:
 #   nginx_sites:
