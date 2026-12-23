@@ -120,10 +120,10 @@ Helpful files:
 
 Check SUDO Users
 ``` shell
-LDAPTLS_REQCERT=never ldapsearch -x -H ldaps://ldap.example.com:636 -b "ou=SUDOers,dc=jcook3701,dc=com" "(objectClass=sudoRole)"
+LDAPTLS_REQCERT=never ldapsearch -x -H ldaps://ldap.example.com:636 -b "ou=SUDOers,dc=example,dc=com" "(objectClass=sudoRole)"
 ```
 
 Check Samba Users
 ``` shell
-LDAPTLS_REQCERT=never ldapsearch -x -H ldaps://ldap.example.com:636 -b "ou=People,ou=Users,dc=jcook3701,dc=com" "(objectClass=sambaSAMAccount)"
+LDAPTLS_REQCERT=never ldapsearch -x -H ldaps://ldap.example.com:636 -b "ou=People,ou=Users,dc=example,dc=com" "(objectClass=sambaSAMAccount)"
 -->
