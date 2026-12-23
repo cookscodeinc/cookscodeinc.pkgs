@@ -19,7 +19,7 @@ Samba's own documentation recommends against new classic (NT4) domains; modern W
 
 ## Passwords
 
-- The role has no default password. `standalone`, `addc` and a joining `ads_member` stop before they change anything while a password they need is empty, or is one an older version of this role printed as a default or an example (`tasks/preflight/02_inputs.yml`). Set them from an encrypted inventory.
+- The role has no default password. `standalone`, `addc` and a joining `ads_member` stop before they change anything while a password they need is empty or blank, or is one an older version of this role printed as a default or an example, also with blanks or a line end around it (`tasks/preflight/02_inputs.yml`). Set them from an encrypted inventory.
 - In those modes no password is on a command line, where every user of the host could read it: the programs get it on standard input. (The classic NT4 modes still pass `samba_ldap_secret` as an argument.)
 
 | Mode | Passwords it needs |
@@ -67,7 +67,9 @@ samba_admin_password: "{{ vault_samba_admin_password }}"   # becomes the passwor
 - `samba_addc_dns_backend` is passed to samba-tool; the built-in DNS server forwards to `samba_dns_forwarders`.
 - Samba advises against serving file shares from a domain controller; use a member server for them.
 
-**Taking it off again.** `samba_state: absent` and `teardown` unmask the services and put `/etc/krb5.conf` and `/etc/resolv.conf` back from the copies the role kept (`.pre-addc`), so the host can become a file server. `absent` keeps `/etc/samba` and the domain's directory, and `addc` picks that domain up again; `teardown` deletes both. Use `teardown` before you give the host another mode.
+**Taking it off again.** `samba_state: absent` and `teardown` unmask the services and put `/etc/krb5.conf` and `/etc/resolv.conf` back from the copies the role kept (`.pre-addc`), so the host can become a file server. `absent` keeps `/etc/samba` and the domain's directory, and `addc` picks that domain up again; `teardown` deletes both.
+
+**Another mode for this host.** Run `teardown` first, with `samba_deployment_mode` still `addc`. The role refuses every other mode, before it changes anything, while the host's `smb.conf` is a domain controller's (also after `absent`, which keeps that file) or a domain controller's setup broke off there.
 
 ### Member file server (`ads_member`)
 
@@ -101,7 +103,7 @@ Linux clients join with the sssd role (`sssd_id_provider: ad`, `sssd_ad_join: tr
 ## Testing
 
 - `tests/test_sso_share_mount_options.py` renders the `standalone`, `nt4_pdc`, `addc` and `ads_member` settings with the defaults and with the options on, and checks the domain controller preparation order.
-- `tests/test_samba_modes_run.py` runs the `standalone`, `ads_member` and `addc` modes with real Ansible and stand-ins for the Samba programs and the services: what is written, what is called, that a repeat changes nothing, which passwords are refused, that no password is in the list of running processes, a domain controller that is taken off and becomes a file server, and a setup and a join that broke off.
+- `tests/test_samba_modes_run.py` runs the `standalone`, `ads_member` and `addc` modes with real Ansible and stand-ins for the Samba programs and the services: what is written, what is called, that a repeat changes nothing, which passwords are refused, that no password is in the list of running processes, a domain controller that is refused another mode until it is taken off, and then becomes a file server, and a setup and a join that broke off.
 - `tests/test_role_pattern.py` and `tests/test_role_interfaces.py` check the collection's role standards.
 - `testparm /etc/samba/smb.conf` checks a written configuration on the server.
 

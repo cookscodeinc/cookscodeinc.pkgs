@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Another mode would start the file services beside the domain controller's service and leave its krb5.conf and its name
+# resolution on the host. Only teardown takes all of that off, and absent keeps smb.conf and the domain's accounts.
+- name: Look for a domain controller's smb.conf on this host
+  ansible.builtin.command:
+    argv:
+      - "grep"
+      - "--quiet"
+      - "--ignore-case"
+      - "--extended-regexp"
+      - "^[[:space:]]*server role[[:space:]]*=[[:space:]]*active directory domain controller"
+      - "{{ samba_file.samba_conf }}"
+  register: _samba_preflight_dc_conf
+  changed_when: false
+  check_mode: false
+  failed_when: _samba_preflight_dc_conf.rc not in [0, 1, 2] # 2: there is no smb.conf
+
+- name: Look for a domain controller's setup that broke off on this host
+  ansible.builtin.stat:
+    path: "{{ samba_file.addc_unfinished }}"
+  register: _samba_preflight_dc_unfinished
+
+- name: Refuse to give a domain controller another mode
+  ansible.builtin.assert:
+    that:
+      - _samba_preflight_dc_conf.rc != 0
+      - not _samba_preflight_dc_unfinished.stat.exists
+    fail_msg: >-
+      This host is set up as an Active Directory domain controller, and samba_deployment_mode is
+      {{ samba_deployment_mode }}. Nothing was changed. Run teardown first: samba_state teardown with
+      samba_deployment_mode still addc. It deletes the domain's accounts from this host.
+    quiet: true

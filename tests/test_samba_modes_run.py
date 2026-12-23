@@ -3,7 +3,8 @@
 """The Samba role's file server modes run with real Ansible in a scratch folder that stands for the machine's root.
 
 Every file is really written. Stand-ins: the package, service, user, group and mount modules and the Samba programs
-(they record how they were called and keep a little state, such as "this host has joined"); files are not given to root.
+(they record how they were called and keep a little state, such as "this host has joined"); files are not given to root,
+and the step that makes a share's folder knows only the accounts the role made.
 The programs read passwords as the real ones do: from the terminal or standard input (samba-tool user, smbpasswd), or from
 the open file PASSWD_FD names (net ads join, samba-tool domain join). Each looks for passwords in the list of running
 processes, where every user of a host can read them.
@@ -36,6 +37,15 @@ elif name == "service_facts":
 else:
     with open(os.environ["RECORD"], "a") as record:
         record.write(json.dumps([name, args]) + "\\n")
+account = os.path.join(os.environ["ROOT"], "state", "account-" + str(args.get("owner", args.get("name"))))
+if name == "user":
+    open(account, "w").close()
+elif name == "share_folder":
+    if not os.path.exists(account):
+        answer = {"failed": True, "msg": "chown failed: failed to look up user " + args["owner"]}
+    elif not os.path.isdir(args["path"]):
+        os.makedirs(args["path"])
+        answer["changed"] = True
 if name == "systemd":  # keeps masks as systemd does, and refuses to start a masked service
     state = os.path.join(os.environ["ROOT"], "state")
     os.makedirs(state, exist_ok=True)
@@ -127,14 +137,16 @@ class Machine:
             text = re.sub(r"(?<![\w/}])/(etc|var|run|srv)(?=/)", rf"{self.root}/\1", path.read_text(encoding="utf-8"))
             for module in MODULES:
                 text = text.replace(f"ansible.builtin.{module}:\n", f"ansible.legacy.standin_{module}:\n")
-            text = re.sub(r"^ +(owner|group): .*\n", "", text, flags=re.M)
+            folder = '    path: "{{ share.path }}"\n'
+            text = text.replace(f"ansible.builtin.file:\n{folder}", f"ansible.legacy.standin_share_folder:\n{folder}")
+            text = re.sub(r'^ +(owner|group): (?!"{{ share\.).*\n', "", text, flags=re.M)
             path.write_text(text.replace('mode: "0600" }', 'mode: "0700" }'), encoding="utf-8")  # only root opens those
         packages = company / "utils/roles/pkg_manager/tasks/main.yml"
         packages.parent.mkdir(parents=True)
         packages.write_text('- name: "Stand-in"\n  ansible.builtin.debug:\n    msg: "ok"\n')
         for folder in ("bin", "library", "root/etc/samba", "root/etc/default", "root/etc/systemd"):
             (tmp / folder).mkdir(parents=True)
-        for module in MODULES:
+        for module in (*MODULES, "share_folder"):
             (tmp / f"library/standin_{module}.py").write_text(MODULE % module)
         for program in PROGRAMS:
             (tmp / "bin" / program).write_text(PROGRAM % sys.executable)
@@ -184,7 +196,9 @@ class Machine:
     def done(self) -> list[Any]:
         """The programs and services the last run called, in order."""
         entries = [json.loads(line) for line in self.record.read_text().splitlines()]
-        return [entry for entry in entries if entry[0] not in ("package", "apt", "group", "user", "mount")]
+        return [
+            entry for entry in entries if entry[0] not in ("package", "apt", "group", "user", "mount", "share_folder")
+        ]
 
     def packages(self) -> list[str]:
         """The packages the last run asked for."""
@@ -233,6 +247,16 @@ def test_standalone_server_with_its_own_password_database(machine: Machine) -> N
     assert machine.changed == 0
     assert services(done) == [(name, "started") for name in FILE_SERVICES]
     assert not [entry for entry in done if entry[0] == "smbpasswd" and "-a" in entry[1]]
+
+
+def test_the_owner_of_a_share_folder_is_there_before_the_folder(machine: Machine) -> None:
+    share = {"name": "media", "path": f"{machine.root}/srv/media"}
+    mode = {"samba_deployment_mode": "standalone", "samba_admin_password": SECRET, "samba_is_file_server": True}
+    machine.conf.write_text("the package's smb.conf\n")
+    machine.run("samba", **mode, samba_shares=[share])
+    assert (machine.root / "srv/media").is_dir() and "[media]" in machine.conf.read_text()
+    machine.run("samba", **mode, samba_shares=[share])
+    assert machine.changed == 0
 
 
 def test_standalone_server_keeps_the_first_smb_conf(machine: Machine) -> None:
@@ -407,6 +431,44 @@ def test_a_former_domain_controller_becomes_a_file_server(machine: Machine) -> N
         assert services(done) == [(name, "restarted") for name in FILE_SERVICES]
 
 
+@pytest.mark.parametrize("mode", ["standalone", "nt4_pdc", "nt4_member", "ads_member", "client"])
+def test_a_domain_controller_gets_another_mode_only_after_teardown(machine: Machine, mode: str) -> None:
+    """Otherwise its service would go on beside the file services. absent keeps smb.conf and the accounts: the same."""
+    other = {"samba_deployment_mode": mode, "samba_admin_password": SECRET}
+
+    def refused() -> bool:
+        before = {path: path.read_bytes() for path in machine.root.rglob("*") if path.is_file()}
+        said = machine.stops("samba", **other)
+        assert f"samba_deployment_mode is {mode}. Nothing was changed. Run teardown first" in said
+        assert {path: path.read_bytes() for path in machine.root.rglob("*") if path.is_file()} == before
+        return not machine.record.read_text()
+
+    machine.run("samba", **ADDC)
+    assert refused()
+    machine.run("samba", **ADDC, samba_state="absent")
+    assert refused()
+    machine.run("samba", **ADDC, samba_state="teardown")
+    machine.run("samba", **other)
+
+
+def test_an_unfinished_domain_controller_gets_no_other_mode(machine: Machine) -> None:
+    """It broke off before there was an smb.conf; the services are masked and the name resolution is changed already."""
+    (machine.state / "breaks-samba-tool-domain-provision").touch()
+    machine.stops("samba", **ADDC)
+    assert not machine.conf.exists()
+    said = machine.stops("samba", samba_deployment_mode="standalone", samba_admin_password=SECRET)
+    assert "Run teardown first" in said and not machine.record.read_text()
+
+
+def test_the_directory_of_an_earlier_domain_does_not_stop_a_file_server(machine: Machine) -> None:
+    """Only smb.conf says what the host is now; accounts that were left behind do not stop a server that works."""
+    directory = machine.root / "var/lib/samba/private/sam.ldb"
+    directory.parent.mkdir(parents=True)
+    directory.write_text("accounts")
+    machine.conf.write_text("# not a server role = active directory domain controller\nserver role = auto\n")
+    machine.run("samba", samba_deployment_mode="nt4_pdc")
+
+
 @pytest.mark.parametrize("mode", ["standalone", "nt4_pdc", "ads_member"])
 def test_file_server_modes_unmask_what_they_start(machine: Machine, mode: str) -> None:
     """Samba's Debian package masks the file services itself while smb.conf is a domain controller's."""
@@ -456,6 +518,22 @@ USER = {"username": "example-user", "uid": 5001, "gid": 5100}
             "samba_addc_provision_users: example-user",
         ),
         ({**MEMBER, "samba_admin_password": ""}, "samba_admin_password"),
+        ({**STANDALONE, "samba_admin_password": "SecretPassword123\n"}, "samba_admin_password"),
+        ({**STANDALONE, "samba_admin_password": "  "}, "samba_admin_password"),
+        ({**LDAPSAM, "samba_ldap_secret": " LdapBindSecretPassword"}, "samba_ldap_secret"),
+        ({**MEMBER, "samba_admin_password": "\n"}, "samba_admin_password"),
+        (
+            {
+                **ADDC,
+                "samba_admin_password": "SecretPassword123 ",
+                "samba_addc_provision_users": [
+                    {**USER, "password": "SamplePassword123!\n"},
+                    {**USER, "username": "second-user", "password": USER_SECRET},
+                    {**USER, "username": "third-user", "password": "\t"},
+                ],
+            },
+            "samba_admin_password, samba_addc_provision_users: example-user, samba_addc_provision_users: third-user",
+        ),
     ],
 )
 def test_an_empty_or_published_password_is_refused(machine: Machine, settings: dict[str, Any], named: str) -> None:

@@ -8,26 +8,28 @@
       - samba_unusable_passwords | length == 0
     fail_msg: >-
       samba_deployment_mode {{ samba_deployment_mode }} needs your own password in
-      {{ samba_unusable_passwords | join(', ') }} (from an encrypted inventory). It is empty, or it is one this role
-      once printed as a default or an example.
+      {{ samba_unusable_passwords | join(', ') }} (from an encrypted inventory). It is empty or blank, or it is one
+      this role once printed as a default or an example.
     quiet: true
   vars:
-    samba_refused_passwords: "{{ [none, ''] + samba_published_passwords }}"
     samba_uses_admin_password: >-
       {{ samba_deployment_mode == 'addc'
          or (samba_deployment_mode == 'ads_member' and samba_ads_member_join | bool)
          or (samba_deployment_mode == 'standalone' and samba_standalone_passdb == 'tdbsam') }}
     samba_uses_ldap_secret: "{{ samba_deployment_mode == 'standalone' and samba_standalone_passdb == 'ldapsam' }}"
     samba_domain_users: "{{ samba_addc_provision_users if samba_deployment_mode == 'addc' else [] }}"
+    # Each password the mode needs: [the setting it comes from, the password].
+    samba_needed_passwords: >-
+      {{ ([['samba_admin_password', samba_admin_password]] if samba_uses_admin_password | bool else [])
+         + ([['samba_ldap_secret', samba_ldap_secret]] if samba_uses_ldap_secret | bool else [])
+         + (samba_domain_users | map(attribute='username')
+            | map('regex_replace', '^', 'samba_addc_provision_users: ')
+            | zip(samba_domain_users | map(attribute='password', default='')) | list) }}
+    # Blanks and line ends around a password do not make a published one your own.
     samba_unusable_passwords: >-
-      {{ (['samba_admin_password']
-           if samba_uses_admin_password | bool and samba_admin_password in samba_refused_passwords else [])
-         + (['samba_ldap_secret']
-             if samba_uses_ldap_secret | bool and samba_ldap_secret in samba_refused_passwords else [])
-         + (((samba_domain_users | rejectattr('password', 'defined') | list)
-             + (samba_domain_users | selectattr('password', 'defined')
-                | selectattr('password', 'in', samba_refused_passwords) | list))
-            | map(attribute='username') | map('regex_replace', '^', 'samba_addc_provision_users: ') | list) }}
+      {{ samba_needed_passwords | map(attribute=0)
+         | zip(samba_needed_passwords | map(attribute=1) | map('default', '', true) | map('string') | map('trim'))
+         | selectattr(1, 'in', [''] + samba_published_passwords) | map(attribute=0) | list }}
 
 - name: Require an ID range for the domain that is apart from the range of all other domains
   ansible.builtin.assert:
