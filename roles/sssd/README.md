@@ -102,7 +102,7 @@ sssd_ad_join_password: "{{ vault_sssd_ad_join_password }}"
 sssd_ad_ldap_id_mapping: false   # Samba AD provisioned with --use-rfc2307 (the samba role's addc mode)
 ```
 
-The join runs as configure step `03_ad_join` (after `02_keys`, before the services start in `04_service`), so the AD provider finds its machine keytab on first start.
+The join runs as configure step `03_ad_join`. With `sssd_ad_join` the role does not start SSSD before that step; the step starts it after the join, so the AD provider finds its machine keytab on first start. Without `sssd_ad_join` SSSD starts in `01_seed`, as before.
 
 ## Requirements
 
@@ -113,6 +113,7 @@ The join runs as configure step `03_ad_join` (after `02_keys`, before the servic
 ## Testing
 
 - `tests/test_sso_share_mount_options.py` renders the ticket location, KCM storage and AD provider options with the defaults and with the options on, and checks the configure step order.
+- `tests/test_samba_modes_run.py` runs the role with real Ansible and a stand-in for `adcli`: with `sssd_ad_join` the host joins before SSSD starts and only once, without it nothing joins.
 - `tests/test_role_pattern.py` and `tests/test_role_interfaces.py` check the collection's role standards.
 
 ## Helpful Debugging Commands

@@ -34,6 +34,9 @@ minor_changes:
     ``sssd_ad_ldap_id_mapping`` writes ``ldap_id_mapping`` (default empty, nothing written).
 bugfixes:
   - >-
+    systemd_resolved - the Samba domain controller's DNS step used ``samba_addc_realm``, which no role defines, so
+    ``samba_deployment_mode: addc`` stopped there. It uses the samba role's ``samba_realm``.
+  - >-
     samba - ``addc`` wrote smb.conf to an undefined ``samba_file.conf`` and notified a handler name that did not
     exist; the handler and the final service step passed the whole service list as one name; the template wrote
     ``dns backend``, which is a samba-tool option and not an smb.conf setting. RHEL ``samba_os_service_nt4`` was one

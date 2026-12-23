@@ -76,6 +76,7 @@ Linux clients join with the sssd role (`sssd_id_provider: ad`, `sssd_ad_join: tr
 ## Testing
 
 - `tests/test_sso_share_mount_options.py` renders the `standalone`, `nt4_pdc`, `addc` and `ads_member` settings with the defaults and with the options on, and checks the domain controller preparation order and the member join.
+- `tests/test_samba_modes_run.py` runs the `standalone`, `ads_member` and `addc` modes with real Ansible and stand-ins for the Samba programs and the services: what is written, what is called, and that a repeat changes nothing.
 - `tests/test_role_pattern.py` and `tests/test_role_interfaces.py` check the collection's role standards.
 - `testparm /etc/samba/smb.conf` checks a written configuration on the server.
 

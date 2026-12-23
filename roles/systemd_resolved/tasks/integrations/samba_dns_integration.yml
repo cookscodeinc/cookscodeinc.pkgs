@@ -24,5 +24,5 @@
     dest: /etc/resolv.conf
     content: |
       nameserver {{ ansible_default_ipv4.address }}
-      search {{ samba_addc_realm | lower }}
+      search {{ samba_realm | lower }}
     mode: "0644"

@@ -25,3 +25,10 @@
   no_log: true
   become: true
   when: _sssd_ad_testjoin.rc != 0
+
+- name: Start SSSD now that the host has joined
+  ansible.builtin.service:
+    name: "{{ sssd_service | default('sssd') }}"
+    state: started
+    enabled: true
+  become: true

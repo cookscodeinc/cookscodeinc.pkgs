@@ -67,12 +67,12 @@ def test_autofs_leaves_the_sssd_cache_folder_when_asked() -> None:
 
 
 SHARES = [
-    {"name": "install", "src": "server2.example.com", "client_mount_parent": "/media/network_share"},
+    {"name": "install", "src": "files.example.com", "client_mount_parent": "/mnt/shares"},
     {
         "name": "media",
-        "src": "server2.example.com",
+        "src": "files.example.com",
         "fstype": "nfs",
-        "client_mount_parent": "/media/network_share",
+        "client_mount_parent": "/mnt/shares",
     },
 ]
 
@@ -83,7 +83,7 @@ def map_lines(**extra: object) -> list[str]:
         "features/autofs.ldif.j2",
         "autofs_ldif",
         openldap_autofs_mounts=extra.pop("shares", SHARES),
-        openldap_second_level_domain="jcook3701",
+        openldap_second_level_domain="example",
         openldap_top_level_domain="com",
         **extra,
     )
@@ -92,17 +92,16 @@ def map_lines(**extra: object) -> list[str]:
 
 def test_automount_entries_are_unchanged_by_default() -> None:
     assert map_lines() == [
-        "automountInformation: -fstype=cifs,sec=krb5,multiuser,vers=3.11 //server2.example.com/install",
-        "automountInformation: -fstype=nfs,sync,sec=krb5p,noatime //server2.example.com/media",
+        "automountInformation: -fstype=cifs,sec=krb5,multiuser,vers=3.11 //files.example.com/install",
+        "automountInformation: -fstype=nfs,sync,sec=krb5p,noatime //files.example.com/media",
     ]
 
 
 def test_automount_options_and_nfs_export_can_be_set() -> None:
     shares = [dict(SHARES[0]), dict(SHARES[1], export="/srv/media", options="sec={sec},vers=4.2,noatime")]
     assert map_lines(shares=shares, openldap_autofs_cifs_options="sec={sec},multiuser,cruid=0,noperm,vers=3.11") == [
-        "automountInformation: -fstype=cifs,sec=krb5,multiuser,cruid=0,noperm,vers=3.11"
-        " //server2.example.com/install",
-        "automountInformation: -fstype=nfs,sec=krb5p,vers=4.2,noatime server2.example.com:/srv/media",
+        "automountInformation: -fstype=cifs,sec=krb5,multiuser,cruid=0,noperm,vers=3.11 //files.example.com/install",
+        "automountInformation: -fstype=nfs,sec=krb5p,vers=4.2,noatime files.example.com:/srv/media",
     ]
 
 
@@ -116,11 +115,11 @@ def test_samba_nt4_kerberos_is_opt_in() -> None:
         "global_nt4_pdc_settings",
         samba_security_mode="user",
         samba_nt4_kerberos=True,
-        samba_realm="example.com",
+        samba_realm="EXAMPLE.COM",
         samba_file={"keytab": "/etc/samba.keytab"},
     )
     for expected in (
-        "realm = example.com",
+        "realm = EXAMPLE.COM",
         "kerberos method = dedicated keytab",
         "dedicated keytab file = /etc/samba.keytab",
     ):
@@ -134,7 +133,7 @@ def standalone_lines(**extra: object) -> list[str]:
         "global_standalone_settings",
         samba_server_role="standalone server",
         samba_security_mode="user",
-        samba_realm="example.com",
+        samba_realm="EXAMPLE.COM",
         samba_file={"keytab": "/etc/samba.keytab"},
         samba_ldap_suffix="dc=example,dc=com",
         samba_ldap_proto="ldaps",
@@ -166,7 +165,7 @@ def test_samba_standalone_ldapsam_and_kerberos() -> None:
         "passdb backend = ldapsam:ldaps://ldap.example.com:636",
         "ldap suffix = dc=example,dc=com",
         "ldap ssl = off",
-        "realm = example.com",
+        "realm = EXAMPLE.COM",
         "kerberos method = dedicated keytab",
         "dedicated keytab file = /etc/samba.keytab",
     ):
