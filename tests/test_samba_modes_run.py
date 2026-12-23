@@ -2,8 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The Samba role's file server modes run with real Ansible in a scratch folder that stands for the machine's root.
 
-Every file is really written. Stand-ins: the package, service, user and group modules and the Samba programs (they
-record how they were called and keep a little state, such as "this host has joined"); files are not given to root.
+Every file is really written. Stand-ins: the package, service, user, group and mount modules and the Samba programs
+(they record how they were called and keep a little state, such as "this host has joined"); files are not given to root.
+The programs read passwords as the real ones do: from the terminal or standard input (samba-tool user, smbpasswd), or from
+the open file PASSWD_FD names (net ads join, samba-tool domain join). Each looks for passwords in the list of running
+processes, where every user of a host can read them.
 """
 
 import json
@@ -19,7 +22,7 @@ import pytest
 import yaml
 
 ROLES = Path(__file__).resolve().parents[1] / "roles"
-MODULES = ("package", "package_facts", "service_facts", "service", "systemd", "group", "user")
+MODULES = ("package", "package_facts", "service_facts", "service", "systemd", "group", "user", "apt")
 MODULE = """#!/usr/bin/python3
 # WANT_JSON
 import json, os, sys
@@ -27,24 +30,56 @@ name = %r
 args = {k: v for k, v in json.load(open(sys.argv[1])).items() if not k.startswith("_ansible")}
 answer = {"changed": False}
 if name == "package_facts":
-    answer["ansible_facts"] = {"packages": {"sssd": [{}]}}
+    answer["ansible_facts"] = {"packages": {"sssd": [{}], "samba": [{}]}, **json.loads(os.environ["FACTS"])}
 elif name == "service_facts":
     answer["ansible_facts"] = {"services": {}}
 else:
     with open(os.environ["RECORD"], "a") as record:
         record.write(json.dumps([name, args]) + "\\n")
+if name == "systemd":  # keeps masks as systemd does, and refuses to start a masked service
+    state = os.path.join(os.environ["ROOT"], "state")
+    os.makedirs(state, exist_ok=True)
+    mask = os.path.join(state, "masked-" + args["name"])
+    if args.get("masked") is True:
+        open(mask, "w").close()
+    elif args.get("masked") is False and os.path.exists(mask):
+        os.remove(mask)
+        answer["changed"] = True
+    if args.get("state") in ("started", "restarted") and os.path.exists(mask):
+        answer = {"failed": True, "msg": "Unit " + args["name"] + ".service is masked."}
+    if "state" in args and os.path.exists(os.path.join(state, "missing-" + args["name"])):
+        answer = {"failed": True, "msg": "Could not find the requested service " + args["name"] + ": host"}
 print(json.dumps(answer))
 """
 PROGRAM = """#!%s
 import json, os, sys
+from getpass import getpass
 from pathlib import Path
 name, args, root = Path(sys.argv[0]).name, sys.argv[1:], Path(os.environ["ROOT"])
-given = "" if sys.stdin.isatty() else sys.stdin.read()
+call = " ".join(args)
+given, lost = "", None
+if name == "samba-tool" and args[0] == "user" and args[1] in ("create", "setpassword"):
+    given = getpass("New Password: ") + "\\n" + getpass("Retype Password: ") + "\\n"
+elif call.startswith(("ads join", "domain join")):
+    lost = None if "PASSWD_FD" in os.environ else "no password"
+    given = "" if lost else os.read(int(os.environ["PASSWD_FD"]), 127).decode()
+elif not sys.stdin.isatty():
+    given = sys.stdin.read()
+shown = []
+for process in Path("/proc").glob("[0-9]*/cmdline"):
+    try:
+        shown += [word for word in json.loads(os.environ["PASSWORDS"]) if word.encode() in process.read_bytes()]
+    except OSError:
+        pass
 with open(os.environ["RECORD"], "a") as record:
     record.write(json.dumps([name, args, given] if given else [name, args]) + "\\n")
+    if shown:
+        record.write(json.dumps(["SHOWN", name, args[:3]]) + "\\n")
 conf, state = root / "etc/samba/smb.conf", root / "state"
 state.mkdir(exist_ok=True)
-call = " ".join(args)
+breaks = state / ("breaks-" + "-".join([name, *args[:2]]))
+if lost or breaks.exists():
+    sys.exit(lost or "broke off")
 if name == "testparm":
     text = conf.read_text()
     print("ACTIVE DIRECTORY DOMAIN CONTROLLER" if "active directory domain controller" in text else "STANDALONE")
@@ -53,12 +88,18 @@ elif name == "samba-tool" and args[0] == "domain":
         sys.exit("ERROR: smb.conf already exists")
     conf.write_text("server role = active directory domain controller\\n")
     (root / "var/lib/samba/private").mkdir(parents=True, exist_ok=True)
+    (root / "var/lib/samba/private/sam.ldb").write_text("accounts")
     (root / "var/lib/samba/private/krb5.conf").write_text("written by samba-tool\\n")
+elif name == "samba-tool" and args[:2] == ["user", "create"]:
+    if (state / ("domain-user-" + args[2])).exists():
+        sys.exit("ERROR(ldb): Failed to add user: already exists")
+    (state / ("domain-user-" + args[2])).touch()
+    print("User '" + args[2] + "' created successfully")
 elif name == "net" and call == "ads testjoin":
     sys.exit(0 if (state / "joined").exists() else 255)
 elif name == "net" and call.startswith("ads join"):
     (state / "joined").touch()
-elif name == "net" and call == "ads keytab create":
+elif name == "net" and call == "ads keytab create" and not (state / "writes-no-keytab").exists():
     (root / "etc/samba.keytab").write_text("keys")
 elif name == "adcli":
     if args[0] == "testjoin":
@@ -68,11 +109,10 @@ elif name == "pdbedit":
     sys.exit(0 if (state / "samba-user").exists() else 1)
 elif name == "smbpasswd" and "-a" in args:
     (state / "samba-user").touch()
-elif name == "smbpasswd" and "-w" in args:
-    print("Setting stored password for the directory's manager")
 """
 PROGRAMS = ("testparm", "samba-tool", "net", "adcli", "pdbedit", "smbpasswd")
-SECRET = "Example-Secret-1"
+SECRET, USER_SECRET = "Example-Secret-1", "Example-Secret-2"
+FILE_SERVICES = ("smbd", "nmbd", "winbind")
 
 
 class Machine:
@@ -99,10 +139,17 @@ class Machine:
         for program in PROGRAMS:
             (tmp / "bin" / program).write_text(PROGRAM % sys.executable)
             (tmp / "bin" / program).chmod(0o755)
-        self.conf = self.root / "etc/samba/smb.conf"
+        mount = tmp / "coll/ansible_collections/ansible/posix/plugins/modules/mount.py"
+        mount.parent.mkdir(parents=True)
+        mount.write_text(MODULE % "mount")
+        self.conf, self.state = self.root / "etc/samba/smb.conf", self.root / "state"
+        self.state.mkdir()
+        self.facts: dict[str, str] = {}
 
-    def run(self, role: str, **variables: Any) -> list[Any]:
-        """Run the role; returns the programs and services it called, in order."""
+    def masked(self) -> set[str]:
+        return {path.name.removeprefix("masked-") for path in self.state.glob("masked-*")}
+
+    def play(self, role: str, **variables: Any) -> subprocess.CompletedProcess[str]:
         self.record.write_text("")
         values = {
             "ansible_become": False,
@@ -124,15 +171,38 @@ class Machine:
             "ANSIBLE_NOCOWS": "1",
             "ROOT": str(self.root),
             "RECORD": str(self.record),
+            "PASSWORDS": json.dumps([SECRET, USER_SECRET]),
+            "FACTS": json.dumps(self.facts),
         }
         playbook = str(Path(sys.executable).parent / "ansible-playbook")
         command = [playbook, "-i", "files.example.com,", "-c", "local", str(self.tmp / "play.yml")]
         result = subprocess.run(command, capture_output=True, text=True, check=False, env=env)
+        assert not {word for word in (SECRET, USER_SECRET) if word in result.stdout + result.stderr}
+        assert not [entry for entry in self.done() if entry[0] == "SHOWN"], "a password is in the process list"
+        return result
+
+    def done(self) -> list[Any]:
+        """The programs and services the last run called, in order."""
+        entries = [json.loads(line) for line in self.record.read_text().splitlines()]
+        return [entry for entry in entries if entry[0] not in ("package", "apt", "group", "user", "mount")]
+
+    def packages(self) -> list[str]:
+        """The packages the last run asked for."""
+        entries = [json.loads(line) for line in self.record.read_text().splitlines()]
+        return [name for module, args, *_ in entries if module == "package" for name in args["name"]]
+
+    def run(self, role: str, **variables: Any) -> list[Any]:
+        """Run the role to its end; returns what it called."""
+        result = self.play(role, **variables)
         assert result.returncode == 0, result.stdout + result.stderr
-        assert SECRET not in result.stdout + result.stderr
         self.changed = int(re.search(r"changed=(\d+)", result.stdout).group(1))
-        done = [json.loads(line) for line in self.record.read_text().splitlines()]
-        return [entry for entry in done if entry[0] not in ("package", "group", "user")]
+        return self.done()
+
+    def stops(self, role: str, **variables: Any) -> str:
+        """Run the role, which has to stop; returns what it said."""
+        result = self.play(role, **variables)
+        assert result.returncode != 0, result.stdout
+        return " ".join((result.stdout + result.stderr).split())
 
 
 @pytest.fixture
@@ -144,11 +214,13 @@ def services(done: list[Any]) -> list[tuple[str, str]]:
     return [(args["name"], args["state"]) for name, args, *_ in done if name == "systemd" and "state" in args]
 
 
-FILE_SERVICES = ("smbd", "nmbd", "winbind")
+def calls(done: list[Any], program: str) -> list[list[str]]:
+    return [args for name, args, *_ in done if name == program]
 
 
 def test_standalone_server_with_its_own_password_database(machine: Machine) -> None:
     mode = {"samba_deployment_mode": "standalone", "samba_admin_password": SECRET}
+    machine.conf.write_text("the package's smb.conf\n")
     done = machine.run("samba", **mode)
     assert ["smbpasswd", ["-s", "-a", "admin"], f"{SECRET}\n{SECRET}\n"] in done
     assert not [entry for entry in done if entry[0] == "smbpasswd" and "-w" in entry[1]]
@@ -163,16 +235,28 @@ def test_standalone_server_with_its_own_password_database(machine: Machine) -> N
     assert not [entry for entry in done if entry[0] == "smbpasswd" and "-a" in entry[1]]
 
 
+def test_standalone_server_keeps_the_first_smb_conf(machine: Machine) -> None:
+    mode = {"samba_deployment_mode": "standalone", "samba_admin_password": SECRET}
+    machine.conf.write_text("# written by hand\n")
+    machine.run("samba", **mode)
+    kept = machine.root / "etc/samba/smb.conf.pre-standalone"
+    assert kept.read_text() == "# written by hand\n" and "standalone server" in machine.conf.read_text()
+    machine.run("samba", **mode)
+    assert machine.changed == 0
+    machine.run("samba", **mode, samba_port="1445")
+    assert kept.read_text() == "# written by hand\n"
+
+
 def test_standalone_server_with_openldap_and_kerberos(machine: Machine) -> None:
-    done = machine.run(
-        "samba",
-        samba_deployment_mode="standalone",
-        samba_standalone_passdb="ldapsam",
-        samba_standalone_kerberos=True,
-        samba_ldap_host="ldap.example.com",
-        samba_ldap_secret=SECRET,
-    )
-    assert ["smbpasswd", ["-w", SECRET]] in done
+    mode = {
+        "samba_deployment_mode": "standalone",
+        "samba_standalone_passdb": "ldapsam",
+        "samba_standalone_kerberos": True,
+        "samba_ldap_host": "ldap.example.com",
+        "samba_ldap_secret": SECRET,
+    }
+    done = machine.run("samba", **mode)
+    assert ["smbpasswd", ["-s", "-W"], f"{SECRET}\n{SECRET}\n"] in done
     assert not [entry for entry in done if entry[0] == "pdbedit" or "-a" in entry[1]]
     conf = machine.conf.read_text()
     for line in (
@@ -186,47 +270,236 @@ def test_standalone_server_with_openldap_and_kerberos(machine: Machine) -> None:
     assert SECRET not in conf
 
 
+MEMBER = {
+    "samba_deployment_mode": "ads_member",
+    "samba_ads_member_join": True,
+    "samba_admin_user": "Administrator",
+    "samba_admin_password": SECRET,
+}
+
+
 def test_member_server_joins_the_domain_once(machine: Machine) -> None:
-    mode = {
-        "samba_deployment_mode": "ads_member",
-        "samba_ads_member_join": True,
-        "samba_admin_user": "Administrator",
-        "samba_admin_password": SECRET,
-    }
-    done = machine.run("samba", **mode)
-    calls = [args for name, args, *_ in done if name == "net"]
-    assert calls == [["ads", "testjoin"], ["ads", "join", "-U", f"Administrator%{SECRET}"], ["ads", "keytab", "create"]]
+    done = machine.run("samba", **MEMBER)
+    assert calls(done, "net") == [
+        ["ads", "testjoin"],
+        ["ads", "join", "-U", "Administrator"],
+        ["ads", "keytab", "create"],
+    ]
+    assert ["net", ["ads", "join", "-U", "Administrator"], SECRET + "\n"] in done
     assert (machine.root / "etc/samba.keytab").exists()
     assert services(done) == [(name, "restarted") for name in FILE_SERVICES]
-    assert [args for name, args, *_ in machine.run("samba", **mode) if name == "net"] == [["ads", "testjoin"]]
+    assert calls(machine.run("samba", **MEMBER), "net") == [["ads", "testjoin"]]
     assert machine.changed == 0
 
 
 def test_member_server_does_not_join_unless_asked(machine: Machine) -> None:
     done = machine.run("samba", samba_deployment_mode="ads_member")
-    assert not [entry for entry in done if entry[0] == "net"]
+    assert not calls(done, "net")
+
+
+def test_a_join_that_broke_off_is_finished_by_the_next_run(machine: Machine) -> None:
+    breaks = machine.state / "breaks-net-ads-keytab"
+    breaks.touch()
+    machine.stops("samba", **MEMBER)
+    assert not services(machine.done())
+    breaks.unlink()
+    done = machine.run("samba", **MEMBER)
+    assert calls(done, "net") == [["ads", "testjoin"], ["ads", "keytab", "create"]]
+    assert (machine.root / "etc/samba.keytab").exists() and services(done)
+
+
+def test_a_joined_member_without_a_keytab_stops(machine: Machine) -> None:
+    (machine.state / "writes-no-keytab").touch()
+    for _ in range(2):
+        assert "wrote no" in machine.stops("samba", **MEMBER)
+        assert not services(machine.done())
+
+
+ADDC = {
+    "samba_deployment_mode": "addc",
+    "samba_primary_dc": "files.example.com",
+    "samba_admin_password": SECRET,
+}
+SET_PASSWORD = ["samba-tool", ["user", "setpassword", "Administrator"], f"{SECRET}\n{SECRET}\n"]
 
 
 def test_first_domain_controller_is_provisioned_once(machine: Machine) -> None:
-    mode = {
-        "samba_deployment_mode": "addc",
-        "samba_primary_dc": "files.example.com",
-        "samba_admin_password": SECRET,
-        "samba_addc_provision_groups": [],
-        "samba_addc_provision_users": [],
-    }
     machine.conf.write_text("the package's smb.conf\n")
-    done = machine.run("samba", **mode)
-    provision = [args for name, args, *_ in done if name == "samba-tool"]
-    assert len(provision) == 1 and provision[0][:3] == ["domain", "provision", "--use-rfc2307"]
+    done = machine.run("samba", **ADDC)
+    provision, set_password = [entry for entry in done if entry[0] == "samba-tool"]
+    assert provision[1][:3] == ["domain", "provision", "--use-rfc2307"]
+    assert not [arg for arg in provision[1] if "pass" in arg]
+    assert set_password == SET_PASSWORD
     assert (machine.root / "etc/samba/smb.conf.pre-addc").read_text() == "the package's smb.conf\n"
     assert (machine.root / "etc/krb5.conf").read_text() == "written by samba-tool\n"
     assert services(done)[:3] == [(name, "stopped") for name in FILE_SERVICES]
     assert services(done)[3] == ("samba-ad-dc", "started")
     assert "realm = EXAMPLE.COM" in machine.conf.read_text()
     assert "search example.com" in (machine.root / "etc/resolv.conf").read_text()
-    assert not [entry for entry in machine.run("samba", **mode) if entry[0] == "samba-tool"]
+    assert not calls(machine.run("samba", **ADDC), "samba-tool")
     assert machine.changed == 0
+
+
+def test_further_domain_controller_joins_once(machine: Machine) -> None:
+    mode = {
+        **ADDC,
+        "samba_primary_dc": "dc1.example.com",
+        "samba_additional_dcs": ["files.example.com"],
+        "samba_admin_user": "Administrator",
+    }
+    done = machine.run("samba", **mode)
+    join = ["domain", "join", "example.com", "DC", "-U", "Administrator", "--dns-backend=SAMBA_INTERNAL"]
+    assert [entry for entry in done if entry[0] == "samba-tool"] == [["samba-tool", join, SECRET + "\n"]]
+    assert not calls(machine.run("samba", **mode), "samba-tool")
+    assert machine.changed == 0
+
+
+def test_a_domain_controller_setup_that_broke_off_starts_again(machine: Machine) -> None:
+    """Otherwise the domain's Administrator keeps the random password of the first attempt, which nobody knows."""
+    machine.conf.write_text("the package's smb.conf\n")
+    breaks = machine.state / "breaks-samba-tool-user-setpassword"
+    breaks.touch()
+    machine.stops("samba", **ADDC)
+    assert ("samba-ad-dc", "started") not in services(machine.done())
+    breaks.unlink()
+    done = machine.run("samba", **ADDC)
+    assert [args[:2] for args in calls(done, "samba-tool")] == [["domain", "provision"], ["user", "setpassword"]]
+    assert (machine.root / "etc/samba/smb.conf.pre-addc").read_text() == "the package's smb.conf\n"
+    assert not calls(machine.run("samba", **ADDC), "samba-tool")
+    assert machine.changed == 0
+
+
+def test_domain_accounts_get_their_own_passwords(machine: Machine) -> None:
+    user = {"username": "example-user", "uid": 5001, "gid": 5100, "password": USER_SECRET, "description": "Two words"}
+    mode = {**ADDC, "samba_addc_provision_users": [user]}
+    done = machine.run("samba", **mode)
+    (create,) = [entry for entry in done if entry[0] == "samba-tool" and entry[1][:2] == ["user", "create"]]
+    assert create[1][2] == "example-user" and {"--description=Two words", "--uid-number=5001"} <= set(create[1])
+    assert create[2] == f"{USER_SECRET}\n{USER_SECRET}\n"
+    machine.run("samba", **mode)
+    assert machine.changed == 0
+
+
+def test_a_former_domain_controller_becomes_a_file_server(machine: Machine) -> None:
+    krb5, resolv, stub = machine.root / "etc/krb5.conf", machine.root / "etc/resolv.conf", "../run/resolve/stub.conf"
+    krb5.write_text("the kerberos role's own file\n")
+    resolv.symlink_to(stub)
+    listener = machine.root / "etc/systemd/resolved.conf.d/00-samba-dff.conf"
+    machine.run("samba", **ADDC)
+    assert machine.masked() == set(FILE_SERVICES) and listener.exists() and not resolv.is_symlink()
+    assert krb5.read_text() == "written by samba-tool\n"
+
+    def undone() -> bool:
+        kept = list((machine.root / "etc").glob("*.pre-addc"))
+        same = krb5.read_text() == "the kerberos role's own file\n" and os.readlink(resolv) == stub
+        return same and not machine.masked() and not listener.exists() and not kept
+
+    (machine.state / "missing-winbind").touch()  # a service the packages did not bring
+    done = machine.run("samba", **ADDC, samba_state="absent")
+    assert undone() and ("samba-ad-dc", "stopped") in services(done)
+    (machine.state / "missing-winbind").unlink()
+    assert not calls(machine.run("samba", **ADDC), "samba-tool"), "addc after absent picks the domain up again"
+    assert not undone()
+    machine.run("samba", **ADDC, samba_state="teardown")
+    assert undone() and not machine.conf.parent.exists() and not (machine.root / "var/lib/samba").exists()
+    for mode in ("standalone", "nt4_pdc"):
+        done = machine.run("samba", samba_deployment_mode=mode, samba_admin_password=SECRET)
+        assert services(done) == [(name, "restarted") for name in FILE_SERVICES]
+
+
+@pytest.mark.parametrize("mode", ["standalone", "nt4_pdc", "ads_member"])
+def test_file_server_modes_unmask_what_they_start(machine: Machine, mode: str) -> None:
+    """Samba's Debian package masks the file services itself while smb.conf is a domain controller's."""
+    for name in FILE_SERVICES:
+        (machine.state / f"masked-{name}").touch()
+    machine.run("samba", samba_deployment_mode=mode, samba_admin_password=SECRET)
+    assert not machine.masked()
+
+
+def test_a_krb5_conf_somebody_else_wrote_since_is_left_alone(machine: Machine) -> None:
+    krb5 = machine.root / "etc/krb5.conf"
+    krb5.write_text("before\n")
+    machine.run("samba", **ADDC)
+    krb5.write_text("another role's, written since\n")
+    machine.run("samba", **ADDC, samba_state="absent")
+    assert krb5.read_text() == "another role's, written since\n"
+
+
+def test_no_domain_is_set_up_over_the_directory_of_an_earlier_one(machine: Machine) -> None:
+    machine.run("samba", **ADDC)
+    machine.conf.write_text("server role = standalone server\n")
+    assert "sam.ldb holds the accounts of a domain" in machine.stops("samba", **ADDC)
+    assert not calls(machine.done(), "samba-tool")
+    assert machine.conf.read_text() == "server role = standalone server\n"
+
+
+STANDALONE = {"samba_deployment_mode": "standalone"}
+LDAPSAM = {**STANDALONE, "samba_standalone_passdb": "ldapsam"}
+USER = {"username": "example-user", "uid": 5001, "gid": 5100}
+
+
+@pytest.mark.parametrize(
+    ("settings", "named"),
+    [
+        (STANDALONE, "samba_admin_password"),
+        ({**STANDALONE, "samba_admin_password": "SecretPassword123"}, "samba_admin_password"),
+        (LDAPSAM, "samba_ldap_secret"),
+        ({**LDAPSAM, "samba_ldap_secret": "LdapBindSecretPassword"}, "samba_ldap_secret"),
+        ({**ADDC, "samba_admin_password": ""}, "samba_admin_password"),
+        ({**ADDC, "samba_admin_password": "SecretPassword123"}, "samba_admin_password"),
+        (
+            {**ADDC, "samba_addc_provision_users": [{**USER, "password": "SamplePassword123!"}]},
+            "samba_addc_provision_users: example-user",
+        ),
+        (
+            {**ADDC, "samba_addc_provision_users": [{**USER, "password": ""}]},
+            "samba_addc_provision_users: example-user",
+        ),
+        ({**MEMBER, "samba_admin_password": ""}, "samba_admin_password"),
+    ],
+)
+def test_an_empty_or_published_password_is_refused(machine: Machine, settings: dict[str, Any], named: str) -> None:
+    said = machine.stops("samba", **settings)
+    assert f"needs your own password in {named} (from an encrypted inventory)" in said
+    assert not machine.record.read_text() and not machine.conf.exists(), "something was changed before the check"
+
+
+def test_the_role_has_no_password_of_its_own() -> None:
+    values = yaml.safe_load((ROLES / "samba/defaults/main.yml").read_text(encoding="utf-8"))
+    assert values["samba_admin_password"] == values["samba_ldap_secret"] == ""
+    assert values["samba_addc_provision_users"] == values["samba_addc_provision_groups"] == []
+    published = yaml.safe_load((ROLES / "samba/vars/main.yml").read_text(encoding="utf-8"))["samba_published_passwords"]
+    for path in ("defaults/main.yml", "meta/argument_specs.yml", "README.md"):
+        text = (ROLES / "samba" / path).read_text(encoding="utf-8")
+        assert not [word for word in published if word in text], path
+
+
+@pytest.mark.parametrize(
+    ("distribution", "major", "own_package"),
+    [("Ubuntu", "22", False), ("Ubuntu", "24", True), ("Debian", "11", False), ("Debian", "12", True)],
+)
+def test_packages_the_release_has(machine: Machine, distribution: str, major: str, own_package: bool) -> None:
+    """Ubuntu 22.04 has no package samba-ad-dc, and no other package brings winbind, which both kinds of server start."""
+    machine.facts = {"os_family": "Debian", "distribution": distribution, "distribution_major_version": major}
+    machine.run("samba", **ADDC)
+    assert ("samba-ad-dc" in machine.packages()) is own_package and "winbind" in machine.packages()
+    machine.run("samba", **ADDC, samba_state="teardown")
+    machine.run("samba", samba_deployment_mode="standalone", samba_admin_password=SECRET)
+    assert "samba-ad-dc" not in machine.packages() and "winbind" in machine.packages()
+
+
+@pytest.mark.parametrize("mode", ["client", "nt4_pdc", "nt4_member", "ads_member"])
+def test_modes_that_set_no_password_ask_for_none(machine: Machine, mode: str) -> None:
+    machine.run("samba", samba_deployment_mode=mode)
+
+
+def test_member_id_range_apart_from_all_other_domains(machine: Machine) -> None:
+    mode = {"samba_deployment_mode": "ads_member", "samba_ads_member_idmap_backend": "rid"}
+    for low, high in ((2000, 300000), (7999, 9000), (2000, 3000), (20000, 10000)):
+        said = machine.stops("samba", **mode, samba_idmap_range_low=str(low), samba_idmap_range_high=str(high))
+        assert f"({low} to {high}) may not overlap 3000 to 7999" in said and not machine.conf.exists()
+    machine.run("samba", **mode, samba_idmap_range_low="10000", samba_idmap_range_high="999999")
+    assert "idmap config EXAMPLE : range = 10000-999999" in machine.conf.read_text()
 
 
 SSSD_AD = {

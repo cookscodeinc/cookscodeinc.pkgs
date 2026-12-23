@@ -12,7 +12,8 @@ minor_changes:
   - >-
     openldap - ``openldap_autofs_cifs_options`` and ``openldap_autofs_nfs_options`` set the automount entry options
     (``{sec}`` becomes the share's ``auth_mode``; a share's own ``options`` win); an NFS share with ``export`` is
-    written as ``host:/export``. Defaults keep today's entries.
+    written as ``host:/export``. Defaults keep today's entries. Entries that are in the directory already do not
+    change; the README says how to renew one.
   - >-
     samba - ``samba_nt4_kerberos`` (default false) adds realm, ``kerberos method = dedicated keytab`` and the dedicated
     keytab file to the NT4 domain controller settings so smbd can take Kerberos tickets from ``sec=krb5`` mounts.
@@ -20,18 +21,30 @@ minor_changes:
     samba - ``samba_deployment_mode: standalone`` now works (it was listed but had no template or tasks): a file
     server with no domain. ``samba_standalone_passdb`` keeps users and Samba passwords in a local ``tdbsam``
     database (default) or reads them from OpenLDAP (``ldapsam``); ``samba_standalone_kerberos`` (default false)
-    writes realm and a dedicated keytab so smbd takes Kerberos tickets from the realm's KDC. README rewritten with
-    the six modes.
+    writes realm and a dedicated keytab so smbd takes Kerberos tickets from the realm's KDC. The first smb.conf found
+    is kept as ``smb.conf.pre-standalone``. README rewritten with the six modes.
   - >-
     samba - Active Directory layout: ``addc`` now moves an existing smb.conf aside, masks the file-server services
     (``samba_addc_mask_file_services``) and unmasks the AD DC service before provisioning the first domain controller
-    or joining replicas, and installs samba-tool's krb5.conf (``samba_addc_manage_krb5_conf``). ``ads_member`` can
+    or joining replicas, and installs samba-tool's krb5.conf (``samba_addc_manage_krb5_conf``). A setup that broke off
+    starts again on the next run, and a domain is never set up over the directory of an earlier one. ``absent`` and
+    ``teardown`` unmask the services and put ``/etc/krb5.conf`` and ``/etc/resolv.conf`` back. ``ads_member`` can
     join the domain and write its machine keys (``samba_ads_member_join``, default false) and map the domain's IDs
-    (``samba_ads_member_idmap_backend``: sss, ad or rid; default none).
+    (``samba_ads_member_idmap_backend``: sss, ad or rid; default none; the ID range may not overlap 3000 to 7999).
   - >-
     sssd - AD provider: ``sssd_ad_join`` (default false) joins the host with adcli before SSSD starts (new configure
     step ``03_ad_join``; the later steps are now ``04_service`` and ``05_pam``) and installs adcli;
     ``sssd_ad_ldap_id_mapping`` writes ``ldap_id_mapping`` (default empty, nothing written).
+breaking_changes:
+  - >-
+    samba - ``samba_admin_password`` has no default any more, and ``samba_addc_provision_users`` and
+    ``samba_addc_provision_groups`` are empty by default. ``standalone``, ``addc`` and a joining ``ads_member`` stop
+    while a password they need is empty or is one this role once printed.
+security_fixes:
+  - >-
+    samba - the ``standalone``, ``addc`` and ``ads_member`` modes give passwords to Samba's programs on standard input,
+    not as an argument that every user of the host can read. ``samba_admin_password``, ``samba_ldap_secret`` and the
+    passwords of ``samba_addc_provision_users`` are marked ``no_log``.
 bugfixes:
   - >-
     systemd_resolved - the Samba domain controller's DNS step used ``samba_addc_realm``, which no role defines, so
@@ -40,8 +53,13 @@ bugfixes:
     samba - ``addc`` wrote smb.conf to an undefined ``samba_file.conf`` and notified a handler name that did not
     exist; the handler and the final service step passed the whole service list as one name; the template wrote
     ``dns backend``, which is a samba-tool option and not an smb.conf setting. RHEL ``samba_os_service_nt4`` was one
-    string (``"smb, nmb"``) instead of two service names.
+    string (``"smb, nmb"``) instead of two service names. ``absent`` and ``teardown`` stop each service by its name.
+  - >-
+    samba - on Debian and Ubuntu the file server modes install ``winbind``, which they start and no other package
+    brings, and ``addc`` asks for ``samba-ad-dc`` only where that package exists (Debian 12, Ubuntu 24.04 and later).
   - >-
     nfs_utils - ``nfs.conf`` ``[mountd]`` now writes ``manage-gids = y`` (``nfs_utils_mountd_manage_gids``, default
-    true). The old ``options = --manage-gids`` line is not an nfs.conf key and was ignored by rpc.mountd;
-    ``nfs_utils_mountd_options`` now defaults to empty and is written only when set.
+    true), and the server looks up groups itself from then on. The old ``options = --manage-gids`` line is not an
+    nfs.conf key and was ignored by rpc.mountd; ``nfs_utils_mountd_options`` now defaults to empty, so that line goes
+    and ``RPCMOUNTDOPTS`` in the server's defaults file becomes empty. The NFS server restarts once, and ``rpc-gssd``
+    on clients.

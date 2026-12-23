@@ -1,17 +1,25 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# The password is asked for twice; setsid takes the terminal away, so samba-tool reads it from standard input.
 - name: Provision standardized POSIX-extended user accounts inside AD DC database
-  ansible.builtin.command: >
-    samba-tool user create "{{ user.username }}" "{{ user.password }}"
-    --given-name="{{ user.firstname | default(user.username) }}"
-    --surname="{{ user.lastname | default(user.username) }}"
-    --description="{{ user.description | default('Automated Provisioned Account') }}"
-    --mail-address="{{ user.mail | default(user.username ~ '@' ~ samba_realm | lower) }}"
-    --uid-number={{ user.uid }}
-    --gid-number={{ user.gid }}
-    --login-shell="{{ user.login_shell | default('/bin/bash') }}"
-    --home-directory="{{ user.home_directory | default('/home/' ~ user.username) }}"
+  ansible.builtin.command:
+    argv:
+      - "setsid"
+      - "--wait"
+      - "samba-tool"
+      - "user"
+      - "create"
+      - "{{ user.username }}"
+      - "--given-name={{ user.firstname | default(user.username) }}"
+      - "--surname={{ user.lastname | default(user.username) }}"
+      - "--description={{ user.description | default('Automated Provisioned Account') }}"
+      - "--mail-address={{ user.mail | default(user.username ~ '@' ~ samba_realm | lower) }}"
+      - "--uid-number={{ user.uid }}"
+      - "--gid-number={{ user.gid }}"
+      - "--login-shell={{ user.login_shell | default('/bin/bash') }}"
+      - "--home-directory={{ user.home_directory | default('/home/' ~ user.username) }}"
+    stdin: "{{ user.password ~ '\n' ~ user.password }}"
   register: _samba_user_create_output
   no_log: true
   loop: "{{ samba_addc_provision_users }}"
@@ -27,7 +35,7 @@
 - name: Enforce dynamic interactive password change controls on next login
   ansible.builtin.command: >
     samba-tool user setexpiry "{{ user.username }}"
-    {{ user.password_must_change | bool | ternary('--must-change-at-next-login', '--noexpiry') }}
+    {{ user.password_must_change | default(false) | bool | ternary('--must-change-at-next-login', '--noexpiry') }}
   register: _samba_expiry_output
   changed_when: false
   failed_when: >
@@ -42,7 +50,8 @@
 
 - name: Enforce headless account administrative disable locks
   ansible.builtin.command: >
-    samba-tool user {{ user.account_disabled | bool | ternary('disable', 'enable') }} "{{ user.username }}"
+    samba-tool user {{ user.account_disabled | default(false) | bool | ternary('disable', 'enable') }}
+    "{{ user.username }}"
   register: _samba_lock_output
   changed_when: false
   failed_when: >

@@ -17,18 +17,32 @@
 
 Samba's own documentation recommends against new classic (NT4) domains; modern Windows joins them only with SMB 1. For a Linux single sign-on setup (OpenLDAP and an MIT or Heimdal KDC) with shares that Windows opens by name and password, `standalone` with `ldapsam` and Kerberos is the supported fit.
 
+## Passwords
+
+- The role has no default password. `standalone`, `addc` and a joining `ads_member` stop before they change anything while a password they need is empty, or is one an older version of this role printed as a default or an example (`tasks/preflight/02_inputs.yml`). Set them from an encrypted inventory.
+- In those modes no password is on a command line, where every user of the host could read it: the programs get it on standard input. (The classic NT4 modes still pass `samba_ldap_secret` as an argument.)
+
+| Mode | Passwords it needs |
+| --- | --- |
+| `standalone` with `tdbsam` | `samba_admin_password` |
+| `standalone` with `ldapsam` | `samba_ldap_secret` |
+| `addc` | `samba_admin_password`, and `password` of every entry in `samba_addc_provision_users` |
+| `ads_member` with `samba_ads_member_join` | `samba_admin_password` |
+
 ## Standalone file server
 
 ```yaml
 samba_deployment_mode: "standalone"
 samba_standalone_passdb: "ldapsam"   # "tdbsam" (default) keeps users in a local database on this server
+samba_ldap_secret: "{{ vault_samba_ldap_secret }}"   # with tdbsam: samba_admin_password
 samba_standalone_kerberos: true      # take Kerberos tickets from the realm's KDC (sec=krb5 mounts)
 ```
 
 - `samba_standalone_passdb: tdbsam` (default) is the quick setup: users and Samba passwords live in a local database, and the role adds `samba_admin_user` there.
-- `samba_standalone_passdb: ldapsam` reads users and Samba passwords from OpenLDAP with the same `samba_ldap_*` settings as `nt4_pdc`; the role stores `samba_ldap_secret` (from Vault) with `smbpasswd -w`.
+- `samba_standalone_passdb: ldapsam` reads users and Samba passwords from OpenLDAP with the same `samba_ldap_*` settings as `nt4_pdc`; the role stores `samba_ldap_secret` in Samba's secrets database on every run (`smbpasswd -W`).
 - `samba_standalone_kerberos: true` writes `realm`, `kerberos method = dedicated keytab` and `dedicated keytab file` (`/etc/samba.keytab`, filled with the `cifs/` key by the kerberos role). A user who opens a share with a ticket is the Unix account of the same name (SSSD or local). Clients without a ticket, such as Windows or WinPE, still open shares with a name and password.
 - Guests are refused (`map to guest = never`), and there are no domain logons, logon scripts or profiles.
+- The `smb.conf` found on the first run is kept as `smb.conf.pre-standalone`.
 
 ## Active Directory domain
 
@@ -40,24 +54,35 @@ A Samba AD domain brings its own directory and Kerberos KDC. The usual layout is
 samba_deployment_mode: "addc"
 samba_primary_dc: "dc1.example.com"           # provisions the domain (samba-tool domain provision --use-rfc2307)
 samba_additional_dcs: ["dc2.example.com"]     # join as replicating DCs (samba-tool domain join ... DC)
-samba_admin_password: "{{ vault_samba_admin_password }}"
+samba_admin_user: "Administrator"             # the account the additional controllers join with
+samba_admin_password: "{{ vault_samba_admin_password }}"   # becomes the password of the domain's Administrator
 ```
 
 - Before provisioning or joining, the role moves any existing `smb.conf` to `smb.conf.pre-addc`, stops, disables and masks the file-server services (`samba_addc_mask_file_services`), and unmasks the AD DC service (`samba-ad-dc`, `samba` on RHEL).
+- The domain is provisioned with a random password, and the next step gives the Administrator `samba_admin_password`. It must meet Samba's own rules (at least 7 characters of three kinds). A setup that breaks off starts again from the beginning on the next run; until it is done, `smb.conf.addc-unfinished` marks it.
+- The role refuses to set up a domain over the directory of an earlier one (`private/sam.ldb`).
 - `samba_addc_manage_krb5_conf` (default `true`) installs samba-tool's `private/krb5.conf` as `/etc/krb5.conf`. Set it `false` if another role manages that file on the same host.
+- The host asks itself for names from then on: systemd-resolved gives up its local listener and `/etc/resolv.conf` names the host's own address.
+- `samba_addc_provision_groups` and `samba_addc_provision_users` (both empty) list groups and accounts to make on the first controller; `defaults/main.yml` shows an example of each.
 - `samba_addc_dns_backend` is passed to samba-tool; the built-in DNS server forwards to `samba_dns_forwarders`.
 - Samba advises against serving file shares from a domain controller; use a member server for them.
+
+**Taking it off again.** `samba_state: absent` and `teardown` unmask the services and put `/etc/krb5.conf` and `/etc/resolv.conf` back from the copies the role kept (`.pre-addc`), so the host can become a file server. `absent` keeps `/etc/samba` and the domain's directory, and `addc` picks that domain up again; `teardown` deletes both. Use `teardown` before you give the host another mode.
 
 ### Member file server (`ads_member`)
 
 ```yaml
 samba_deployment_mode: "ads_member"
 samba_ads_member_join: true              # net ads join, then the machine keys go to /etc/samba.keytab
+samba_admin_user: "Administrator"
+samba_admin_password: "{{ vault_samba_admin_password }}"
 samba_ads_member_idmap_backend: "sss"    # or "ad" (rfc2307 uidNumber/gidNumber) or "rid"
+samba_idmap_range_low: "10000"           # the domain's IDs
+samba_idmap_range_high: "999999"
 ```
 
-- `samba_ads_member_join` (default `false`) joins with `samba_admin_user` / `samba_admin_password`, skipped when `net ads testjoin` passes.
-- `samba_ads_member_idmap_backend` (default empty, none written) maps the domain's users and groups: `sss` asks SSSD (needs the `sssd-winbind-idmap` package), `ad` reads rfc2307 IDs, `rid` derives them from SIDs.
+- `samba_ads_member_join` (default `false`) joins with `samba_admin_user` / `samba_admin_password`, skipped when `net ads testjoin` passes. A joined host without `/etc/samba.keytab` gets its keys on the next run, and the run stops when there are still none. (Samba 4.21 and later writes that file only as its setting `sync machine password to keytab` says, which this role does not write.)
+- `samba_ads_member_idmap_backend` (default empty, none written) maps the domain's users and groups: `sss` asks SSSD (needs the `sssd-winbind-idmap` package), `ad` reads rfc2307 IDs, `rid` derives them from SIDs. It needs a range of its own: `samba_idmap_range_low` to `samba_idmap_range_high` may not overlap 3000 to 7999, which `smb.conf` gives to all other domains, so the role's default range is refused.
 - The host needs SSSD running with the AD provider (the sssd role: `sssd_id_provider: ad`).
 
 Linux clients join with the sssd role (`sssd_id_provider: ad`, `sssd_ad_join: true`, `sssd_ad_ldap_id_mapping: false` for an rfc2307 domain).
@@ -75,10 +100,12 @@ Linux clients join with the sssd role (`sssd_id_provider: ad`, `sssd_ad_join: tr
 
 ## Testing
 
-- `tests/test_sso_share_mount_options.py` renders the `standalone`, `nt4_pdc`, `addc` and `ads_member` settings with the defaults and with the options on, and checks the domain controller preparation order and the member join.
-- `tests/test_samba_modes_run.py` runs the `standalone`, `ads_member` and `addc` modes with real Ansible and stand-ins for the Samba programs and the services: what is written, what is called, and that a repeat changes nothing.
+- `tests/test_sso_share_mount_options.py` renders the `standalone`, `nt4_pdc`, `addc` and `ads_member` settings with the defaults and with the options on, and checks the domain controller preparation order.
+- `tests/test_samba_modes_run.py` runs the `standalone`, `ads_member` and `addc` modes with real Ansible and stand-ins for the Samba programs and the services: what is written, what is called, that a repeat changes nothing, which passwords are refused, that no password is in the list of running processes, a domain controller that is taken off and becomes a file server, and a setup and a join that broke off.
 - `tests/test_role_pattern.py` and `tests/test_role_interfaces.py` check the collection's role standards.
 - `testparm /etc/samba/smb.conf` checks a written configuration on the server.
+
+Never run on real machines: a second domain controller, and any of these modes on Red Hat systems.
 
 ## Author Information
 
@@ -100,15 +127,15 @@ $ testparm /etc/samba/smb.conf
 $ smbclient -L <hostname> -k
 ```
 ```
-wbinfo --name-to-sid "JCOOK3701\Domain Users"
+wbinfo --name-to-sid "EXAMPLE\Domain Users"
 ```
 
 ``` shell
-wbinfo --sid-to-gid $(wbinfo --name-to-sid "JCOOK3701\Domain Users"
+wbinfo --sid-to-gid $(wbinfo --name-to-sid "EXAMPLE\Domain Users"
 ```
 
 ``` shell
-sudo net sam show "jcook3701\pxeuser"
+sudo net sam show "EXAMPLE\example-user"
 ```
 
 

@@ -179,15 +179,12 @@ def member_group(name: str, **context: object) -> str:
     return env.from_string(text).render(**context).strip()
 
 
-def test_samba_standalone_mode_picks_its_passdb_and_kerberos_method() -> None:
+def test_samba_standalone_mode_picks_its_passdb() -> None:
     base = {"samba_deployment_mode": "standalone", "samba_ldap_passdb_backend": "ldapsam:ldaps://ldap:636"}
     assert member_group("samba_server_role", **base) == "standalone server"
     assert member_group("samba_security_mode", **base) == "user"
     assert member_group("samba_passdb_backend", samba_standalone_passdb="tdbsam", **base) == "tdbsam"
     assert member_group("samba_passdb_backend", samba_standalone_passdb="ldapsam", **base) == "ldapsam:ldaps://ldap:636"
-    kerberos = {"samba_deployment_mode": "standalone"}
-    assert member_group("samba_kerberos_method", samba_standalone_kerberos=True, **kerberos) == "dedicated keytab"
-    assert member_group("samba_kerberos_method", samba_standalone_kerberos=False, **kerberos) == "none"
     nt4 = {
         "samba_deployment_mode": "nt4_pdc",
         "samba_ldap_passdb_backend": "ldapsam:x",
@@ -313,7 +310,7 @@ def test_sssd_ad_id_mapping_is_opt_in() -> None:
     base = {"sssd_krb5_realm": "EXAMPLE.COM", "sssd_krb5_server": "dc1.example.com"}
     assert defaults("sssd")["sssd_ad_ldap_id_mapping"] == ""
     lines = render("sssd", "provider.ad.j2", "create", **base)
-    assert "id_provider = ad" in lines
+    assert "id_provider = ad" in lines and "" not in lines, "an empty line would restart SSSD on every host"
     assert not [line for line in lines if line.startswith("ldap_id_mapping")]
     assert "ldap_id_mapping = false" in render(
         "sssd", "provider.ad.j2", "create", sssd_ad_ldap_id_mapping=False, **base
@@ -360,6 +357,15 @@ def test_nfs_conf_writes_manage_gids_as_its_own_key() -> None:
     mountd = lines[lines.index("[mountd]") :]
     assert "manage-gids = y" in mountd
     assert not [line for line in mountd if line.startswith("options =")]
+
+
+def test_the_older_mountd_options_go_into_two_files() -> None:
+    """The README says so: a change of the setting changes nfs.conf and the server's defaults file."""
+    for value, conf, defaults_file in (("", [], ""), ("--port 892", ["options = --port 892"], "--port 892")):
+        lines = render("nfs_utils", "nfs.conf.j2", "nfs_conf", nfs_utils_mountd_options=value)
+        assert [line for line in lines if line.startswith("options =")] == conf
+        server = render("nfs_utils", "nfs-kernel-server.j2", "nfs_kernel_server", nfs_utils_mountd_options=value)
+        assert f'RPCMOUNTDOPTS="{defaults_file}"' in server
 
 
 def test_argument_specs_list_every_new_option() -> None:

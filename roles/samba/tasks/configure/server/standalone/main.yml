@@ -1,6 +1,22 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+- name: Look for an smb.conf that is there already
+  ansible.builtin.stat:
+    path: "{{ samba_file.samba_conf }}"
+  register: _samba_standalone_conf_stat
+
+- name: Keep the packaged or previous smb.conf beside the new one
+  ansible.builtin.copy:
+    src: "{{ samba_file.samba_conf }}"
+    dest: "{{ samba_file.samba_conf }}.pre-standalone"
+    remote_src: true
+    force: false
+    owner: root
+    group: root
+    mode: preserve
+  when: _samba_standalone_conf_stat.stat.exists
+
 - name: Deploy Samba standalone server configuration
   ansible.builtin.template:
     src: smb.conf.j2
@@ -10,16 +26,15 @@
     mode: "0644"
   register: _samba_standalone_config_state
 
+# -W is -w with the secret on standard input, asked for twice; -s keeps smbpasswd off the terminal. smbpasswd does not
+# say whether the stored secret was the same before, so the step reports no change.
 - name: Store the OpenLDAP passdb manager secret in Samba's secrets database
   ansible.builtin.command:
-    argv:
-      - "smbpasswd"
-      - "-w"
-      - "{{ samba_ldap_secret }}"
-  register: _samba_standalone_ldap_secret
+    argv: ["smbpasswd", "-s", "-W"]
+    stdin: "{{ samba_ldap_secret ~ '\n' ~ samba_ldap_secret }}"
   no_log: true
+  changed_when: false
   when: samba_standalone_passdb == 'ldapsam'
-  changed_when: "'Setting stored password' in _samba_standalone_ldap_secret.stdout"
 
 - name: Execute Samba user provisioning engine (local tdbsam database)
   ansible.builtin.include_tasks: admin-user.yml
@@ -30,6 +45,7 @@
     name: "{{ service }}"
     state: "{{ smb_state }}"
     enabled: true
+    masked: false
   vars:
     smb_state: "{{ (_samba_standalone_config_state.changed) | ternary('restarted', 'started') }}"
   loop: "{{ samba_service }}"

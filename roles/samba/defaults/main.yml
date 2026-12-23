@@ -79,7 +79,8 @@ samba_addc_manage_krb5_conf: true
 # net ads testjoin passes) and writes the machine keys to samba_file.keytab. false (default) leaves joining to you.
 samba_ads_member_join: false
 # ID mapping for the domain's users and groups: "" (default) writes none; "sss" asks SSSD (needs the
-# sssd-winbind-idmap package), "ad" reads uidNumber/gidNumber from AD (rfc2307), "rid" derives IDs from SIDs.
+# sssd-winbind-idmap package), "ad" reads uidNumber/gidNumber from AD (rfc2307), "rid" derives IDs from SIDs. Then
+# samba_idmap_range_low and _high have to be set too, apart from 3000 to 7999 (for example 10000 and 999999).
 samba_ads_member_idmap_backend: ""
 
 # Protocol Security Engine
@@ -91,39 +92,38 @@ samba_client_min_protocol: "SMB2_10"
 samba_client_max_protocol: "SMB3"
 
 # Administrative Credentials
+# standalone (tdbsam): the Samba account the role makes. addc: the password of the domain's Administrator, and with
+# samba_admin_user the account a further domain controller joins with. ads_member: the account that joins the domain.
+# No default password: those modes stop while it is empty (set it from an encrypted inventory).
 samba_admin_user: "admin"
-samba_admin_password: "SecretPassword123"
+samba_admin_password: ""
 
 # Storage Allocation Schemas
 samba_homes_base_dir: "/home/samba/profiles"
 
-# Active Directory Core Databases Provisioning Targets
-samba_addc_provision_groups:
-  - name: "Domain Users"
-    description: "All corporate domain users"
-  - name: "Domain Admins"
-    description: "Domain administrative accounts"
+# Domain groups the first domain controller makes (addc). Samba makes the usual ones (Domain Users, Domain Admins,
+# ...) by itself.
+samba_addc_provision_groups: []
+# Example structure for samba_addc_provision_groups:
+# - name: "engineers"
+#   description: "People who may use the engineering shares"
+#   gid: 5100
 
-# Domain Management Accounts
-samba_addc_provision_users:
-  - username: "example-admin"
-    firstname: "Example"
-    lastname: "Admin"
-    description: "Primary Infrastructure Administrator Account"
-    title: "Systems Architect"
-    company: "Example Enterprises"
-    mail: "example-admin@example.com"
-    uid: 5001
-    gid: 5001
-    primary_group: "domain admins"
-    password: "SamplePassword123!"
-    groups: ["Domain Admins", "Domain Users"]
-    is_sudoer: true
-    login_shell: "/bin/bash"
-    home_directory: "/home/example-admin"
-    password_must_change: false
-    account_disabled: false
-    ssh_public_keys: []
+# Domain accounts the first domain controller makes (addc). Every account needs a password of its own.
+samba_addc_provision_users: []
+# Example structure for samba_addc_provision_users:
+# - username: "example-user"
+#   firstname: "Example"
+#   lastname: "User"
+#   description: "Example account"
+#   mail: "example-user@example.com"
+#   uid: 5001
+#   gid: 5100
+#   password: "{{ vault_example_user_password }}"
+#   login_shell: "/bin/bash"
+#   home_directory: "/home/example-user"
+#   password_must_change: false
+#   account_disabled: false
 
 # File shares and client mounts
 samba_shares: []

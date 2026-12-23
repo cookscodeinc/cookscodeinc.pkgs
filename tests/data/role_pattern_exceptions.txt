@@ -215,7 +215,6 @@ rust: no tasks/state/install.yml
 rust: no tasks/state/teardown.yml
 rust: no tasks/state/uninstall.yml
 rust: vars/debian.yml name without rust_os_
-samba: no tasks/preflight
 samba: no tasks/state/install.yml
 samba: no tasks/state/teardown.yml
 samba: no tasks/state/uninstall.yml

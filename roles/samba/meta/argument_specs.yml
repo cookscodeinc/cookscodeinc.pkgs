@@ -189,8 +189,9 @@ argument_specs:
 
       samba_ldap_secret:
         type: "str"
-        default: "LdapBindSecretPassword"
-        description: "Secure storage directory credential write bind authentication key."
+        default: ""
+        no_log: true
+        description: "Password of samba_ldap_admin_dn, from an encrypted inventory."
 
       # Identity Mapping (IDMAP) Real Estate Engine
       samba_idmap_backend:
@@ -254,7 +255,8 @@ argument_specs:
         choices: ["", "sss", "ad", "rid"]
         description: >-
           AD member mode: ID mapping for the domain's users and groups. Empty writes none; sss asks SSSD, ad reads
-          rfc2307 uidNumber/gidNumber, rid derives IDs from SIDs.
+          rfc2307 uidNumber/gidNumber, rid derives IDs from SIDs. Needs samba_idmap_range_low and _high apart from
+          3000 to 7999.
 
       samba_additional_dcs:
         type: list
@@ -304,13 +306,18 @@ argument_specs:
       # Administrative Credentials
       samba_admin_user:
         type: "str"
-        default: "samba-admin"
-        description: "Samba localized cluster infrastructure manager security credential account."
+        default: "admin"
+        description: >-
+          standalone (tdbsam): the Samba account the role makes. addc and ads_member: the domain account that joins
+          a further domain controller or the member server.
 
       samba_admin_password:
         type: "str"
-        default: "SecretPassword123"
-        description: "Cleartext initialization structural cluster access credential passphrase string."
+        default: ""
+        no_log: true
+        description: >-
+          Password of samba_admin_user; in addc also of the domain's Administrator. From an encrypted inventory;
+          standalone (tdbsam), addc and a joining ads_member stop while it is empty.
 
       # Storage Allocation Schemas
       samba_homes_base_dir:
@@ -318,9 +325,16 @@ argument_specs:
         default: "/home/samba/profiles"
         description: "Local absolute platform partition target location root for user directories."
 
+      samba_addc_provision_groups:
+        type: "list"
+        elements: "dict"
+        default: []
+        description: "Groups the first domain controller makes (addc): name, gid (its gidNumber) and description."
+
       samba_addc_provision_users:
         type: "list"
         elements: "dict"
+        default: []
         description: "Active Directory user database initialization matrix."
         options:
           username:
@@ -359,7 +373,8 @@ argument_specs:
           password:
             type: "str"
             required: true
-            description: "Passphrase verification security authentication token."
+            no_log: true
+            description: "Password of the account, from an encrypted inventory. An empty one is refused."
           groups:
             type: "list"
             elements: "str"
