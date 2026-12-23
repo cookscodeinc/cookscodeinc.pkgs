@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Phase 0 (configure/00_validate.yml) runs from tasks/main.yml before every state.
+# The checks in tasks/preflight ran before this, from tasks/main.yml.
 
 # ====================================================================
 # PHASE 1: GLOBAL CONFIGURATION (nginx.conf, the package's example site)

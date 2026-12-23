@@ -12,6 +12,7 @@
   loop: "{{ [nginx_site_dir, nginx_site_link_dir] | select | list }}"
   loop_control:
     loop_var: nginx_site_folder
+    label: "{{ nginx_site_folder }}"
 
 - name: Find the site files the role wrote before
   ansible.builtin.find:
@@ -58,6 +59,7 @@
   loop: "{{ nginx_stale_sites }}"
   loop_control:
     loop_var: nginx_stale_site
+    label: "{{ nginx_stale_site | basename }}"
   vars:
     nginx_stale_sites: >-
       {{ nginx_managed_sites.files | map(attribute='path') | map('basename')
@@ -73,6 +75,7 @@
   loop: "{{ nginx_stale_links }}"
   loop_control:
     loop_var: nginx_stale_site
+    label: "{{ nginx_stale_site }}"
   vars:
     nginx_stale_links: >-
       {{ nginx_managed_sites.files | map(attribute='path') | map('basename')

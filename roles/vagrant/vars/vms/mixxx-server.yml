@@ -16,5 +16,10 @@ vagrant_build_dir: "{{ '/vagrant_builds/' + vagrant_vm_name }}"
 vagrant_roles:
   - role: cookscodeinc.pkgs.nginx
     vars:
-      nginx_enabled_sites:
-        - { server_vars: mixxx.yml }
+      nginx_sites:
+        - name: "mixxx"
+          server_name: "mixxx"
+          listen: 80
+          root: "/var/www/mixxx"
+          location_path: "/stream/"
+          autoindex: "on"

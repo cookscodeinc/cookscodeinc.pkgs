@@ -92,8 +92,12 @@ includes) are in `vars/<os_family>.yml`.
 
 ## Testing
 
-- `tests/test_nginx_role.py` checks the `tasks/preflight` checks run before every state (`01_state`, `02_inputs`) and the numbered `tasks/configure` steps (`01_main_config` to `03_check`), renders the sites (static, proxy, restricted locations, server names) and checks the
-  OS-family vars, the package steps through `pkg_manager`, the `nginx -t` check and the removal of unlisted sites.
+- `tests/test_nginx_role.py` checks the `tasks/preflight` checks run before every state (`01_state`, `02_inputs`) and
+  the numbered `tasks/configure` steps (`01_main_config` to `03_check`), renders the sites (static, proxy, restricted
+  locations, server names) and checks the OS-family vars and the package steps through `pkg_manager`.
+- `tests/test_nginx_role_run.py` runs the role with real Ansible in a scratch folder: `present`, a repeat that changes
+  nothing, a site taken off the list, a configuration `nginx -t` refuses, `absent` and `teardown`. The package, the
+  service and the nginx program are stand-ins there.
 - `tests/test_role_pattern.py` checks the role pattern (OS-family vars, `tasks/state/*`).
 - `molecule test -s runtime` installs it on a disposable target.
 

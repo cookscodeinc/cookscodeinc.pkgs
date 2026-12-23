@@ -125,12 +125,12 @@ def test_restricted_location_inside_a_public_site() -> None:
         locations=[
             {"location_path": "/pub/", "autoindex": "on"},
             {"location_path": "~ ^/pub/(start\\.cmd|autounattend.*\\.xml)$", "restricted": True,
-             "allowed_ips": ["10.0.0.0/24"]},
+             "allowed_ips": ["192.0.2.0/24"]},
         ],
     )
     assert "location /pub/ {" in text
     secret = text.split("location ~ ^/pub/", 1)[1]
-    assert "allow 10.0.0.0/24;" in secret and "deny all;" in secret
+    assert "allow 192.0.2.0/24;" in secret and "deny all;" in secret
     assert text.count("server {") == 1
 
 
@@ -146,3 +146,33 @@ def test_every_default_is_specified_and_documented() -> None:
     for name, value in defaults.items():
         assert options[name]["default"] == value, name
         assert f"`{name}`" in readme, name
+
+
+@pytest.mark.parametrize(
+    ("machine", "server_name", "root", "location"),
+    [
+        ("mixxx-server", "mixxx.example.test", "/var/www/mixxx", "/stream/"),
+        ("plex-server", "plex.example.test", "/var/lib/plexmediaserver", "/"),
+        ("pxeboot-server", "pxeboot.example.test", "/var/www/html/pxe", "/"),
+        ("web-server", "_", "/var/www/html", "/"),
+    ],
+)
+def test_vm_definitions_keep_their_sites(machine: str, server_name: str, root: str, location: str) -> None:
+    """The VM definitions named a built-in site file before; now each passes that site itself, with the same values."""
+    text = (ROLE.parent / f"vagrant/vars/vms/{machine}.yml").read_text(encoding="utf-8")
+    (role,) = yaml.safe_load(text)["vagrant_roles"]
+    (entry,) = role["vars"]["nginx_sites"]
+    conf = render("nginx_site.j2", nginx_site=entry)
+    for line in ("listen 80;", f"server_name {server_name};", f"root {root};", f"location {location} {{"):
+        assert line in conf
+    for line in ("autoindex on;", "autoindex_exact_size off;", "autoindex_localtime on;"):
+        assert line in conf
+
+
+def test_every_loop_names_its_variable_and_has_a_label() -> None:
+    for path in sorted((ROLE / "tasks").rglob("*.yml")):
+        for task in yaml.safe_load(path.read_text(encoding="utf-8")):
+            if any(key == "loop" or key.startswith("with_") for key in task):
+                control = task.get("loop_control", {})
+                assert control.get("loop_var", "").startswith("nginx_"), (path.name, task["name"])
+                assert control.get("label"), (path.name, task["name"])
