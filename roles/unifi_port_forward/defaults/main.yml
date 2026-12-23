@@ -5,7 +5,7 @@
 # machine; nothing is installed on the gateway.
 # present: create or update each rule in unifi_port_forward_rules; absent: delete them (matched by name).
 unifi_port_forward_state: "present"
-# Gateway address, e.g. "https://10.0.0.1".
+# Gateway address, e.g. "https://192.0.2.1".
 unifi_port_forward_controller: ""
 unifi_port_forward_site: "default"
 # A local-only UniFi admin (Network: Site Admin). Supply through encrypted inventory. Never logged.

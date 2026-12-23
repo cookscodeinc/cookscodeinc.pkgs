@@ -49,7 +49,7 @@ quickemu_guest_download_timeout: 7200
 #   boot: true            start at boot
 #   bridge: qbr-windows   own bridge for this VM (created by the service quickemu-bridge-<bridge>; 15 characters
 #                         at most); left out, quickemu's default user network
-#   bridge_address: 192.0.2.113/28   the host's address on that bridge (needs bridge)
+#   bridge_address: 192.168.100.113/28   the host's address on that bridge (needs bridge)
 #   macaddr: "52:54:00:ab:00:72"         fixed MAC on the bridge, from 52:54:00:ab:00:00 to 52:54:00:ab:ff:ff
 #                         (quickemu's range), so a DHCP reservation always gives the VM the same address
 #   state: present        present, absent (service removed, disk kept) or teardown (folder deleted too)

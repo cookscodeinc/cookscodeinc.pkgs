@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+certbot_pkg_names: "{{ certbot_os_pkg_names | default(['certbot', 'python3-certbot-dns-cloudflare']) }}"
+certbot_timer: "{{ certbot_os_timer | default('certbot.timer') }}"
+
+# The plugin reads the token from this root-only file.
+certbot_credentials_file: "/etc/letsencrypt/cookscodeinc-cloudflare.ini"
+# Renewals run every executable in this folder after a certificate is renewed.
+certbot_deploy_hook_file: "/etc/letsencrypt/renewal-hooks/deploy/cookscodeinc-deploy.sh"

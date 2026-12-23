@@ -67,7 +67,7 @@ def test_kubeadm_image_pull_policy(profile: str) -> None:
         kubernetes_node_name_effective="agent-kube",
         kubernetes_cri_socket_effective="unix:///run/containerd/containerd.sock",
         kubernetes_pod_subnet_effective="10.244.0.0/16",
-        kubernetes_api_advertise_address="192.0.2.18",
+        kubernetes_api_advertise_address="192.168.100.18",
     )
     rendered = env.from_string(
         (ROLE / "templates/kubeadm-init-config.yaml.j2").read_text()
@@ -80,7 +80,7 @@ def test_kubeadm_image_pull_policy(profile: str) -> None:
     else:
         assert init["nodeRegistration"]["imagePullPolicy"] == "Never"
         assert init["nodeRegistration"]["kubeletExtraArgs"] == [
-            {"name": "node-ip", "value": "192.0.2.18"}
+            {"name": "node-ip", "value": "192.168.100.18"}
         ]
         assert cluster["apiServer"]["extraArgs"] == [
             {"name": "enable-bootstrap-token-auth", "value": "false"}
@@ -161,12 +161,12 @@ def test_preloaded_lifecycle_requires_identity_and_explicit_approval() -> None:
 @pytest.mark.parametrize(
     ("api", "pods", "services", "accepted"),
     [
-        ("192.0.2.18", "10.240.0.0/16", "10.241.0.0/20", True),
-        ("192.0.2.19", "10.240.0.0/16", "10.241.0.0/20", False),
-        ("192.0.2.18", "10.240.0.0/16", "10.240.0.0/20", False),
-        ("192.0.2.18", "192.0.2.0/24", "10.241.0.0/20", False),
-        ("192.0.2.18", "10.240.0.0/16", "192.0.2.16/28", False),
-        ("192.0.2.18", "8.0.0.0/8", "10.241.0.0/20", False),
+        ("192.168.100.18", "10.240.0.0/16", "10.241.0.0/20", True),
+        ("192.168.100.19", "10.240.0.0/16", "10.241.0.0/20", False),
+        ("192.168.100.18", "10.240.0.0/16", "10.240.0.0/20", False),
+        ("192.168.100.18", "192.168.100.0/24", "10.241.0.0/20", False),
+        ("192.168.100.18", "10.240.0.0/16", "192.168.100.16/28", False),
+        ("192.168.100.18", "8.0.0.0/8", "10.241.0.0/20", False),
         ("127.0.0.1", "10.240.0.0/16", "10.241.0.0/20", False),
     ],
 )
@@ -185,7 +185,7 @@ def test_private_network_plan(
         {
             "ifname": "enp1s0",
             "addr_info": [
-                {"family": "inet", "local": "192.0.2.18", "prefixlen": 28}
+                {"family": "inet", "local": "192.168.100.18", "prefixlen": 28}
             ],
         },
     ]

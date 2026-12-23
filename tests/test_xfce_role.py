@@ -3,7 +3,7 @@
 """Offline checks for the xfce role: role pattern layout and the in-session screen locker.
 
 The locker fix (decided): light-locker switches to a lightdm greeter on a separate display (VT) to lock,
-and on server1 (NVIDIA) the switch back after unlocking left a black screen. xfce_screen_locker installs
+and on one workstation (NVIDIA) the switch back after unlocking left a black screen. xfce_screen_locker installs
 xfce4-screensaver, which locks inside the session, and removes light-locker. --tags=xfce_screen_locker runs only
 that part, so the owner's theme, fonts, autostart entries and running window manager are left alone.
 """
