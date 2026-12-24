@@ -20,6 +20,7 @@ import pytest
 import yaml
 
 ROLE = Path(__file__).resolve().parents[1] / "roles/nginx"
+AS_ROOT = Path(__file__).resolve().parent / "data/bin/python-as-root"
 MARKER = "# Managed by cookscodeinc.pkgs.nginx"
 STANDIN = """#!/usr/bin/python3
 # WANT_JSON
@@ -96,31 +97,45 @@ class Host:
             (tmp / "bin" / name).write_text(text)
             (tmp / "bin" / name).chmod(0o755)
 
+    def keep(self) -> None:
+        """Remember this host as it is now: every file and link with its times."""
+        shutil.copytree(self.tmp, self.tmp.with_name("kept"), symlinks=True)
+
+    def back(self) -> None:
+        """The host of keep() again, in the same place, whatever a test did to it since."""
+        shutil.rmtree(self.tmp)
+        shutil.copytree(self.tmp.with_name("kept"), self.tmp, symlinks=True)
+
     def run(self, state: str, sites: list[dict[str, Any]] | None = None, *, fails: bool = False) -> list[Any]:
         """Run the role; returns what the stand-ins were asked, in order."""
+        return self.run_machines(state, {"localhost": sites or []}, fails=fails)
+
+    def run_machines(self, state: str, machines: dict[str, list[dict[str, Any]]], *, fails: bool = False) -> list[Any]:
+        """One run of the role for several machines, each with its own sites. They all have this one host's files, so this
+        is for runs that must change nothing."""
         self.record.write_text("")
-        values = {
-            "ansible_python_interpreter": sys.executable,
-            "nginx_state": state,
-            "nginx_sites": sites or [],
-        }
+        values = {"ansible_python_interpreter": str(AS_ROOT), "nginx_state": state}
+        hosts = {name: {"nginx_sites": sites} for name, sites in machines.items()}
+        (self.tmp / "inventory.json").write_text(json.dumps({"all": {"hosts": hosts}}, sort_keys=True))
         tasks = [{"ansible.builtin.include_role": {"name": "cookscodeinc.pkgs.nginx"}}]
-        play = [{"hosts": "localhost", "gather_facts": True, "gather_subset": ["!all"], "vars": values, "tasks": tasks}]
+        play = [{"hosts": "all", "gather_facts": True, "gather_subset": ["!all"], "vars": values, "tasks": tasks}]
         (self.tmp / "play.yml").write_text(yaml.safe_dump(play))
         env = {
             **os.environ,
-            "PATH": f"{self.tmp}/bin:{os.environ['PATH']}",
+            # The interpreter's python3 is the one of the Ansible that runs here.
+            "PATH": f"{self.tmp}/bin:{Path(sys.executable).parent}:{os.environ['PATH']}",
             "ANSIBLE_BECOME_ALLOW_SAME_USER": "True",
             "ANSIBLE_COLLECTIONS_PATH": str(self.tmp / "coll"),
             "ANSIBLE_LIBRARY": str(self.tmp / "library"),
             "ANSIBLE_LOCALHOST_WARNING": "False",
             "ANSIBLE_NOCOLOR": "1",
             "ANSIBLE_NOCOWS": "1",
+            "ANSIBLE_PIPELINING": "True",
             "ETC": str(self.etc),
             "RECORD": str(self.record),
         }
         playbook = str(Path(sys.executable).parent / "ansible-playbook")
-        command = [playbook, "-i", "localhost,", "-c", "local", str(self.tmp / "play.yml")]
+        command = [playbook, "-i", str(self.tmp / "inventory.json"), "-c", "local", str(self.tmp / "play.yml")]
         pipes = {"stdout": subprocess.PIPE, "stderr": subprocess.STDOUT}
         with subprocess.Popen(command, text=True, env=env, **pipes) as process:
             Path(f"{self.etc}.pid").write_text(str(process.pid))
@@ -162,15 +177,21 @@ def installed(folder: Path) -> Host:
     return host
 
 
-@pytest.fixture
-def host(tmp_path: Path) -> Host:
-    return installed(tmp_path)
-
-
 @pytest.fixture(scope="module")
-def untouched_host(tmp_path_factory: pytest.TempPathFactory) -> Host:
-    """One host for all runs that are refused before they change anything."""
-    return installed(tmp_path_factory.mktemp("untouched"))
+def after_the_role(tmp_path_factory: pytest.TempPathFactory) -> Host:
+    folder = tmp_path_factory.mktemp("installed") / "host"
+    folder.mkdir()
+    made = installed(folder)
+    made.keep()
+    return made
+
+
+@pytest.fixture
+def host(after_the_role: Host) -> Host:
+    """Every test begins with the same first run of the role. They share that run: this is the host as it left it,
+    whatever the test before did."""
+    after_the_role.back()
+    return after_the_role
 
 
 def test_present_writes_the_sites_and_a_repeat_changes_nothing(host: Host) -> None:
@@ -263,68 +284,71 @@ def in_locations(*places: dict[str, Any]) -> dict[str, Any]:
     return {"locations": list(places)}
 
 
-@pytest.mark.parametrize(
-    ("settings", "reason"),
-    [
-        pytest.param(
-            {"restrict": True, "allowed_ip": ["192.0.2.0/24"], "root": "/srv/app"},
-            "Site leaky: the role does not know allowed_ip, restrict here.",
-            id="unknown-keys",
-        ),
-        pytest.param(
-            in_locations({"location_path": "/"}, {"location_path": "/a/", "restrict": True}),
-            "Site leaky /a/: the role does not know restrict here.",
-            id="unknown-key-in-a-location",
-        ),
-        pytest.param(
-            in_locations({"location_path": "/a/", "root": "/srv/private"}),
-            "Site leaky /a/: the role does not know root here.",
-            id="site-key-in-a-location",
-        ),
-        pytest.param({"restricted": True}, "clients go together", id="no-clients"),
-        pytest.param({"restricted": True, "allowed_ips": []}, "clients go together", id="empty-list"),
-        pytest.param({"allowed_subnet": "192.0.2.0/24"}, "clients go together", id="clients-without-restricted"),
-        pytest.param({"restricted": True, "allowed_ips": "192.0.2.1"}, "clients go together", id="clients-not-a-list"),
-        pytest.param(
-            in_locations({"location_path": "/a/", "restricted": True}), "clients go together", id="location-no-clients"
-        ),
-        pytest.param({**CLIENTS, "redirect_target": "/new"}, "redirect every client", id="limited-redirect"),
-        pytest.param(
-            {**CLIENTS, **in_locations({"location_path": "/a/", "redirect_target": "/new"})},
-            "redirect every client",
-            id="redirect-in-a-limited-site",
-        ),
-        pytest.param(
-            {**PHP, **in_locations({"location_path": "/a/", **CLIENTS})}, "has fastcgi_pass", id="php-beside-locations"
-        ),
-        pytest.param({**PHP, "proxy_pass": "http://127.0.0.1:1"}, "has proxy_pass, fastcgi_pass", id="two-at-once"),
-        pytest.param(in_locations(CLIENTS), "needs a location_path", id="no-path"),
-        pytest.param(
-            in_locations({"location_path": "/admin/", **CLIENTS}, {"location_path": "~ \\.php$", **PHP}),
-            "answers from the open one",
-            id="open-pattern-beside-limited-path",
-        ),
-        pytest.param(
-            in_locations({"location_path": "~ \\.php$", **PHP}, {"location_path": "~ ^/admin/", **CLIENTS}),
-            "answers from the open one",
-            id="open-pattern-first",
-        ),
-        pytest.param(
-            in_locations({"location_path": "~ ^/pub/private/", **CLIENTS}, {"location_path": "^~ /pub/"}),
-            "answers from the open one",
-            id="open-final-path",
-        ),
-    ],
-)
-def test_a_site_more_open_than_its_settings_is_refused(
-    untouched_host: Host, settings: dict[str, Any], reason: str
-) -> None:
-    host = untouched_host
+# The settings of a site named "leaky", and what the refusal says.
+MORE_OPEN: dict[str, tuple[dict[str, Any], str]] = {
+    "unknown-keys": (
+        {"restrict": True, "allowed_ip": ["192.0.2.0/24"], "root": "/srv/app"},
+        "Site leaky: the role does not know allowed_ip, restrict here.",
+    ),
+    "unknown-key-in-a-location": (
+        in_locations({"location_path": "/"}, {"location_path": "/a/", "restrict": True}),
+        "Site leaky /a/: the role does not know restrict here.",
+    ),
+    "site-key-in-a-location": (
+        in_locations({"location_path": "/a/", "root": "/srv/private"}),
+        "Site leaky /a/: the role does not know root here.",
+    ),
+    "no-clients": ({"restricted": True}, "clients go together"),
+    "empty-list": ({"restricted": True, "allowed_ips": []}, "clients go together"),
+    "clients-without-restricted": ({"allowed_subnet": "192.0.2.0/24"}, "clients go together"),
+    "clients-not-a-list": ({"restricted": True, "allowed_ips": "192.0.2.1"}, "clients go together"),
+    "location-no-clients": (in_locations({"location_path": "/a/", "restricted": True}), "clients go together"),
+    "limited-redirect": ({**CLIENTS, "redirect_target": "/new"}, "redirect every client"),
+    "redirect-in-a-limited-site": (
+        {**CLIENTS, **in_locations({"location_path": "/a/", "redirect_target": "/new"})},
+        "redirect every client",
+    ),
+    "php-beside-locations": ({**PHP, **in_locations({"location_path": "/a/", **CLIENTS})}, "has fastcgi_pass"),
+    "two-at-once": ({**PHP, "proxy_pass": "http://127.0.0.1:1"}, "has proxy_pass, fastcgi_pass"),
+    "no-path": (in_locations(CLIENTS), "needs a location_path"),
+    "open-pattern-beside-limited-path": (
+        in_locations({"location_path": "/admin/", **CLIENTS}, {"location_path": "~ \\.php$", **PHP}),
+        "answers from the open one",
+    ),
+    "open-pattern-first": (
+        in_locations({"location_path": "~ \\.php$", **PHP}, {"location_path": "~ ^/admin/", **CLIENTS}),
+        "answers from the open one",
+    ),
+    "open-final-path": (
+        in_locations({"location_path": "~ ^/pub/private/", **CLIENTS}, {"location_path": "^~ /pub/"}),
+        "answers from the open one",
+    ),
+}
+
+
+@pytest.fixture(scope="module")
+def refused(after_the_role: Host) -> tuple[bool, dict[str, str]]:
+    """All of them in one run, each on a machine of its own, beside a site that is in order. Whether the host is as it was
+    and nothing was asked of the stand-ins; what Ansible said about each machine, with its line of the recap."""
+    host = after_the_role
+    host.back()
     before = host.files()
-    assert host.run("present", [SITES[0], {"name": "leaky", **settings}], fails=True) == []
-    message = " ".join(host.output.split())
-    assert "Site leaky" in message and reason in message
-    assert host.files() == before and host.changed == 0
+    machines = {case: [SITES[0], {"name": "leaky", **settings}] for case, (settings, _) in MORE_OPEN.items()}
+    asked = host.run_machines("present", machines, fails=True)
+    # What Ansible says about a machine starts with "failed: [its name]" or another word for the result.
+    parts = re.split(r"\n(?=\w+: \[|\[|\n)", host.output)
+    recap = dict(re.findall(r"^(\S+) +: (ok=.*)$", host.output, re.MULTILINE))
+    said = {case: "\n".join(p for p in parts if re.match(rf"\w+: \[{case}\]", p)) for case in MORE_OPEN}
+    return asked == [] and host.files() == before, {case: f"{said[case]}\n{recap[case]}" for case in MORE_OPEN}
+
+
+@pytest.mark.parametrize("case", MORE_OPEN)
+def test_a_site_more_open_than_its_settings_is_refused(refused: tuple[bool, dict[str, str]], case: str) -> None:
+    untouched, said = refused
+    message = " ".join(said[case].split())
+    assert "Site leaky" in message and MORE_OPEN[case][1] in message
+    assert " changed=0 " in message and " failed=1 " in message
+    assert untouched
 
 
 @pytest.mark.parametrize("place", ["sites-available", "sites-enabled", "link"])
