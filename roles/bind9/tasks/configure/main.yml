@@ -4,9 +4,28 @@
 - name: Create Bind9 configuration directories and files
   ansible.builtin.include_tasks: seed.yml
 
-- name: Generate Template files needed for Bind9 configuration
-  ansible.builtin.include_tasks: "os/{{ ansible_facts['os_family'] | lower }}.yml"
+- name: Bind9 Key generation
+  ansible.builtin.include_tasks: ../keys/main.yml
+
+- name: Configure Bind9 and load its zones
   when: ansible_facts['os_family'] | lower in ['debian']
+  block:
+    - name: Give each changed zone a new serial
+      ansible.builtin.include_tasks: zone_serials.yml
+
+    - name: Let BIND check the new files
+      ansible.builtin.include_tasks: check.yml
+
+    - name: Load the new files on one name server after the other
+      ansible.builtin.include_tasks: turn.yml
+      loop: "{{ __bind9_turns }}"
+      loop_control:
+        loop_var: __bind9_server_in_turn
+        label: "{{ __bind9_server_in_turn }}"
+
+    - name: Require the same zones on every name server
+      ansible.builtin.include_tasks: served.yml
+      when: bind9_is_primary | bool
 
 - name: Remove the role's old backup copies
   ansible.builtin.include_tasks: old_backups.yml

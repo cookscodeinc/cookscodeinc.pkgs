@@ -19,7 +19,6 @@ bash: no tasks/preflight
 bash: no tasks/state/install.yml
 bash: no tasks/state/teardown.yml
 bash: no tasks/state/uninstall.yml
-bind9: no tasks/preflight
 bind9: no tasks/state/install.yml
 bind9: no tasks/state/teardown.yml
 bind9: no tasks/state/uninstall.yml

@@ -1,0 +1,94 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The new files lie in a private folder of their own while BIND checks them. Only when it takes all of them does the
+# first one replace a file of this server (turn.yml).
+- name: Check the new files with BIND's own programs
+  check_mode: false
+  block:
+    - name: Make a private folder for the new files
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: ".bind9"
+      register: __bind9_new
+      changed_when: false
+
+    - name: Give each new configuration file a place in it
+      ansible.builtin.set_fact:
+        __bind9_new_file: >-
+          {{ bind9_file | combine(dict(__bind9_conf_files | zip(__bind9_conf_files | map('extract', bind9_file)
+             | map('basename') | map('regex_replace', '^', __bind9_new.path ~ '/')))) }}
+
+    - name: Write the new configuration files there
+      ansible.builtin.template:
+        src: "{{ ansible_facts['os_family'] | lower }}/{{ bind9_file[conf_file] | basename }}.j2"
+        dest: "{{ bind9_file[conf_file] }}"
+        mode: "0600"
+      vars:
+        bind9_file: "{{ __bind9_new_file }}"
+      changed_when: false
+      loop: "{{ __bind9_conf_files }}"
+      loop_control:
+        loop_var: conf_file
+        label: "{{ bind9_file[conf_file] | basename }}"
+
+    - name: Write the new zone files there
+      ansible.builtin.template:
+        src: "{{ ansible_facts['os_family'] | lower }}/{{ __bind9_zone_template }}"
+        dest: "{{ __bind9_new.path }}/{{ zone.filename }}"
+        mode: "0600"
+      changed_when: false
+      loop: "{{ bind9_zones }}"
+      loop_control:
+        loop_var: zone
+        label: "{{ zone.name }}"
+      when: bind9_is_primary | bool
+
+    # Without -k fail it says OK to a name that named itself refuses.
+    - name: Check each zone file
+      ansible.builtin.command:
+        argv: ["named-checkzone", "-k", "fail", "{{ zone.name }}", "{{ __bind9_new.path }}/{{ zone.filename }}"]
+      register: __bind9_checked_zones
+      changed_when: false
+      failed_when: false
+      loop: "{{ bind9_zones }}"
+      loop_control:
+        loop_var: zone
+        label: "{{ zone.name }}"
+      when: bind9_is_primary | bool
+
+    - name: Check the whole configuration
+      ansible.builtin.command:
+        argv: ["named-checkconf", "{{ __bind9_new_file.named_conf }}"]
+      register: __bind9_checked_conf
+      changed_when: false
+      failed_when: false
+
+    - name: Stop when BIND refuses one of them
+      ansible.builtin.fail:
+        msg: >-
+          BIND refuses the new files, so none of them was put in place; the server keeps the files and the zones it has.
+          {{ __bind9_refused | map('replace', __bind9_new.path ~ '/', '') | join(' ') }}
+      vars:
+        __bind9_refused: >-
+          {%- set refused = [] -%}
+          {%- for check in __bind9_checked_zones.results | default([]) + [__bind9_checked_conf] -%}
+            {%- if check.rc | default(0) != 0 -%}
+              {%- set _ = refused.append((check.stdout ~ ' ' ~ check.stderr) | trim or check.msg) -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ refused }}
+      when: __bind9_refused | length > 0
+
+    - name: Compare the zones named keeps with the settings
+      ansible.builtin.include_tasks: dynamic_zones.yml
+      when:
+        - bind9_is_primary | bool
+        - bind9_enable_dydns | bool
+  always:
+    - name: Remove the private folder
+      ansible.builtin.file:
+        path: "{{ __bind9_new.path }}"
+        state: absent
+      changed_when: false
+      when: __bind9_new.path is defined

@@ -54,6 +54,7 @@ bind9_file:
   named_conf_keys: "{{ bind9_directory.conf }}/named.conf.keys"
   named_conf_default_zones: "{{ bind9_directory.conf }}/named.conf.default-zones"
   rfc1918_zone: "{{ bind9_directory.conf }}/{{ bind9_rfc1918 }}"
+  reload_pending: "{{ bind9_directory.conf }}/.cookscodeinc-reload-pending"
 
   forward_zone: >-
     {{ bind9_directory.zone }}/{{
@@ -111,6 +112,7 @@ bind9_base_zones:
     masters_list: "{{ bind9_primary_servers | default([]) }}"
 
   - name: "{{ bind9_reverse_ip_address_space }}.in-addr.arpa"
+    network: "{{ bind9_ip_address_space }}"
     type: "{{ 'master' if (bind9_is_primary | bool) else 'slave' }}"
     path: "{{ bind9_directory.zone }}"
     filename: "{{ '' if (bind9_is_primary | bool) else 'bak.' }}db.reverse-{{ bind9_reverse_ip_address_space }}.zone"
@@ -169,3 +171,60 @@ __bind9_managed_names:
 __bind9_old_backup_suffix: "\\.[0-9]+\\.[0-9]{4}-[0-9]{2}-[0-9]{2}@[0-9]{2}:[0-9]{2}:[0-9]{2}~$"
 __bind9_old_backup_pattern: >-
   ^({{ __bind9_managed_names | map('regex_escape') | join('|') }}){{ __bind9_old_backup_suffix }}
+
+# The configuration files this role writes, by their names in bind9_file. Each has the template of its own file name.
+__bind9_conf_files: >-
+  {{ ['named_conf', 'named_conf_local', 'named_conf_options', 'named_conf_controls', 'named_conf_log']
+     + (['named_conf_keys'] if (bind9_generate_tsig_keys | bool) else []) }}
+
+# What a zone file is written with; `zone` is the entry of bind9_zones a task's loop is at.
+__bind9_zone_template: "db.{{ 'forward' if zone.network is not defined else 'reverse' }}.zone.j2"
+bind9_reverse_network: "{{ zone.network }}"
+bind9_zone_serial: "{{ __bind9_zone_serials[zone.name] | default(1) }}"
+__bind9_first_serial_of_the_day: >-
+  {{ ansible_date_time.year }}{{ ansible_date_time.month }}{{ ansible_date_time.day }}01
+
+# Names in the settings that no address record of the zone can have, each with where it is. BIND takes letters, digits
+# and hyphens between dots. An alias may also be the zone itself (@), a wildcard (*), or a whole name in the zone with a
+# dot at its end; a whole name of another zone BIND leaves out and only says so in its log.
+__bind9_name: "([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)*[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+__bind9_refused_names: >-
+  {%- set refused = [] -%}
+  {%- for record in bind9_zone_records | default([]) if record.hostname is defined and record.ip is defined -%}
+    {%- set suffix = '.' ~ record.subdomain if record.subdomain | default('', true) else '' -%}
+    {%- if (record.hostname ~ suffix) is not match('^' ~ __bind9_name ~ '$') -%}
+      {%- set _ = refused.append("'" ~ record.hostname ~ suffix ~ "' (" ~ record.ip ~ ")") -%}
+    {%- endif -%}
+    {%- if record.aliases | default([], true) is string -%}
+      {%- set _ = refused.append("the aliases of '" ~ record.hostname ~ "' (one text, not a list)") -%}
+    {%- else -%}
+      {%- for alias in record.aliases | default([], true) -%}
+        {%- set whole = bind9_domain_name | regex_escape ~ '\\.$' -%}
+        {%- set name = (alias ~ suffix) | regex_replace('(?i)^' ~ whole, '@') | regex_replace('(?i)\\.' ~ whole, '') -%}
+        {%- if name is not match('^(@|\\*|(\\*\\.)?' ~ __bind9_name ~ ')$') -%}
+          {%- set _ = refused.append("'" ~ alias ~ suffix ~ "' (alias of '" ~ record.hostname ~ "')") -%}
+        {%- endif -%}
+      {%- endfor -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {{ refused }}
+
+# Whom a name server asks for the serial of a zone: the servers it has to agree with, and itself last. dig answers one
+# line for each server that serves the zone, "<primary> <mailbox> <serial> ... from server <address> in <n> ms.".
+__bind9_servers_to_ask: >-
+  {{ (bind9_secondary_servers if (bind9_is_primary | bool) else ([bind9_primary_ip] | select | list))
+     + [bind9_ip_loopback_address] }}
+__bind9_serial_question: >-
+  {{ ['dig', '+short', '+identify', '+norecurse', '+time=2', '+tries=1', '-p', bind9_dns_port | string]
+     + (__bind9_servers_to_ask | map('regex_replace', '^', zone.name ~ ' SOA @') | map('split') | flatten) }}
+__bind9_serial_answer: "(?m)^\\S+ \\S+ ([0-9]+) .* from server (\\S+) in "
+
+# How often a server is asked, every two seconds.
+__bind9_attempts: "{{ [(bind9_zone_timeout | int / 2) | round(0, 'ceil') | int, 1] | max }}"
+
+# What named has loaded: "serial: <number>" is the serial of the zone file as named has it.
+__bind9_zone_status: ["rndc", "-p", "{{ bind9_controls.port | string }}", "zonestatus", "{{ zone.name }}"]
+__bind9_is_loaded: >-
+  {{ 'serial: ' ~ (__bind9_zone_serials | default({}))[zone.name] in __bind9_loaded.stdout_lines | default([])
+     if zone.name in __bind9_zone_serials | default({})
+     else __bind9_loaded.stdout | default('') is search('(?m)^serial: [1-9]') }}
