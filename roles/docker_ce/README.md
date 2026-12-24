@@ -22,6 +22,7 @@ Docker Engine is an open source containerization technology for building and con
 | **`docker_ce_users`** | A declarative list of local system accounts that will be added to the managed `docker` system group. | `[{"name": "{{ ansible_user \| default(ansible_user_id) }}"}]` |
 | **`docker_ce_manage_group`** | Toggles whether the role ensures the foundational `docker` system group is actively declared and maintained. | `true` |
 | **`docker_ce_download_url`** | The primary upstream URL base path used to fetch docker repository files. | `https://download.docker.com` |
+| **`docker_ce_replace_other_docker`** | Debian and Ubuntu: replace another Docker that is installed, such as `docker.io` (see "A machine that already has another Docker"). With `false` the role stops before it changes anything. | `false` |
 | **`docker_ce_install_compose`** | Controls whether the modern Docker Compose v2 CLI plugin package is included in the installation. | `true` |
 | **`docker_ce_install_buildx`** | Controls whether the next-generation Docker Buildx CLI extension plugin package is deployed. | `true` |
 | **`docker_ce_manage_config`** | Master switch to determine if the role renders and manages the main `/etc/docker/daemon.json` configuration file. | `true` |
@@ -49,6 +50,68 @@ Docker Engine is an open source containerization technology for building and con
 | **`docker_ce_cleanup_container_age`** | Age for the stopped-container step. | `"24h"` |
 | **`docker_ce_cleanup_docker_cli`** | Docker CLI the cleanup service runs. | `"/usr/bin/docker"` |
 | **`docker_ce_cleanup_unit_dir`** | Where the cleanup units are installed. | `"/etc/systemd/system"` |
+
+## A machine that already has another Docker
+
+This role does not replace another Docker engine by itself. On Debian and Ubuntu, when `docker.io`, `docker-compose`,
+`docker-compose-v2`, `docker-buildx` or `podman-docker` is installed, it stops before it changes anything and says so.
+Every role that brings in `docker_ce` stops there too.
+
+`docker_ce_replace_other_docker: true` allows it. Set it for the one machine and not for all of them, in the inventory:
+
+```yaml
+# host_vars/host.example.com.yml
+docker_ce_replace_other_docker: true
+```
+
+After the exchange it changes nothing any more and can go again. What happens then:
+
+- The order is: set up Docker's repository, let apt read it, then one call of apt that fetches Docker CE, removes the other
+  packages (`docker-doc` too) and installs Docker CE. A repository or a download that fails leaves the old Docker in place and
+  running. Only an error while the packages themselves are exchanged can leave the machine between the two.
+- Running containers stop with the old engine. With the new one those start again whose restart policy says so (`always`,
+  `unless-stopped`); the others stay stopped. They stop and start a second time when the role's `daemon.json` differs from
+  the one that was there, because the new engine is restarted for it.
+- Images, containers and volumes stay in `/var/lib/docker`, the folder of both engines. The new engine shows them only when it
+  uses the same folder and the same storage driver, and this role writes both into `daemon.json`: `docker_ce_data_root` and
+  `docker_ce_storage_driver` (`overlay2`, which is what Docker before version 29 uses). A Docker 29 that started with an empty
+  folder uses containerd's store instead, and its containers and images do not show up after the exchange. Look before you
+  allow it, and set the two to what this says: `docker info --format '{{ .DockerRootDir }} {{ .Driver }}'`.
+- `/etc/docker/daemon.json` is written by this role; what was in it goes (`docker_ce_manage_config`).
+- The command `docker-compose` (version 1, or the distribution's version 2) goes with its package; Docker CE has
+  `docker compose`. Scripts and units that call the old name have to be changed.
+- The distribution's `containerd` goes too, because Docker's `containerd.io` takes its place. Configuration files that are
+  there already (`/etc/default/docker`, `/etc/containerd/config.toml`) stay as they are.
+- Docker 29 answers only programs that speak version 1.44 of its interface or newer. A container that uses the engine's
+  socket, such as an older reverse proxy or dashboard, may have to be updated, or `docker_ce_config_custom` gets
+  `min-api-version: "1.24"`.
+
+`docker-doc` alone stops nothing and stays. A machine without any Docker gets Docker CE as before.
+
+## A machine that already has Docker's repository
+
+apt accepts one entry for a repository, not two with different key files. On Debian and Ubuntu, before it installs Docker, the
+role looks for other entries of the repository it sets up (`docker_ce_download_url`), in `/etc/apt/sources.list` and in the
+`.list` and `.sources` files of `/etc/apt/sources.list.d`:
+
+| Where the other entry is | What the role does |
+| :--- | :--- |
+| A file with nothing but entries of Docker's repository, such as the `docker.list` of Docker's own instructions | Removes the file, comments and all; the role's own `docker-ce.sources` takes its place. |
+| A file that has entries of other repositories too, or `/etc/apt/sources.list` | Stops before it changes anything and names the file and the line. Remove that entry and run the role again. |
+
+- A machine on which both entries are there already, so that apt says "The list of sources could not be read", is repaired
+  the same way by the next run.
+- The key file of the other entry stays (`/etc/apt/keyrings/docker.asc`, for example): the role did not make it.
+- When the repository cannot be used after that, the role stops. The other entry is gone by then, no package was removed, and
+  the next run goes on from there.
+- Where Docker CE is installed already, the role leaves the entry it came from alone, unless its own is there too.
+
+## An engine that does not run
+
+A Docker that was removed can leave its `docker.socket` behind, open for systemd but without its file, and then no engine
+starts ("no sockets found via socket activation"). When the engine is not up after the installation, the role puts the old
+socket and the failed starts away and starts it again. Every run ends with a look at the service: one that failed stops the
+run with a sentence. On a machine that had Docker CE before, an engine that somebody stopped is left alone.
 
 ## Daily cleanup
 

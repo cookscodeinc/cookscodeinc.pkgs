@@ -6,6 +6,7 @@
     name: "{{ docker_ce_unofficial_pkg_names | default([]) }}"
     state: "absent"
   become: true
+  when: ansible_facts['os_family'] != 'Debian'
 
 - name: Setup Docker Community Edition Package Repository
   ansible.builtin.include_role:
@@ -24,6 +25,34 @@
     # Arch Linux Overrides
     repo_add_arch_server: "{{ docker_ce_arch_server | default(omit) }}"
   when: ansible_os_family in ['Debian', 'Redhat']
+
+# repo_add refreshes only when it changed something, so a run after a failed one would not notice that it still fails.
+- name: Read the package lists, Docker's repository among them, before anything is removed
+  ansible.builtin.apt:
+    update_cache: true
+  become: true
+  changed_when: false
+  when: ansible_facts['os_family'] == 'Debian'
+
+# One call of apt: it fetches everything first, and only then takes the old packages off and puts Docker CE on. A
+# repository or a download that fails leaves the machine's Docker running. The apt module cannot remove and install in
+# one call; apt-get removes a package whose name ends in "-".
+- name: Replace the other Docker with Docker Community Edition
+  ansible.builtin.command:
+    argv: >-
+      {{ ['apt-get', 'install', '--yes', '--option=Dpkg::Options::=--force-confdef',
+          '--option=Dpkg::Options::=--force-confold', '--option=DPkg::Lock::Timeout=60']
+         + docker_ce_pkg_names + older | map('regex_replace', '$', '-') | list }}
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  become: true
+  changed_when: true
+  vars:
+    older: "{{ docker_ce_unofficial_pkg_names | select('in', docker_ce_installed_pkg_names) | list }}"
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - docker_ce_replace_other_docker | bool
+    - older | length > 0
 
 - name: Installing Docker Community Edition
   ansible.builtin.include_role:

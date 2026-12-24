@@ -10,6 +10,11 @@ docker_ce_group: "{{ docker_ce_os_group | default('docker') }}"
 
 # Package Settings
 docker_ce_unofficial_pkg_names: "{{ docker_ce_os_unofficial_pkg_names | default([]) }}"
+docker_ce_engine_pkg_names: "{{ docker_ce_os_engine_pkg_names | default([]) }}"
+# Read from the answer of dpkg-query in tasks/state/other_docker.yml; a package that is half installed counts.
+docker_ce_installed_pkg_names: >-
+  {{ _docker_ce_dpkg.stdout.split() | reject('match', '(not-installed|config-files):')
+     | map('regex_replace', '^[^:]*:', '') | list }}
 docker_ce_pkg_names: "{{ docker_ce_os_pkg_names | default([]) }}"
 docker_ce_compose_pkgs: "{{ docker_ce_os_compose_pkgs | default([]) }}"
 docker_ce_buildx_pkg_names: "{{ docker_ce_os_buildx_pkg_names | default([]) }}"
@@ -33,3 +38,4 @@ docker_ce_file:
 # Repository Specifics
 docker_ce_repo_id: "{{ docker_ce_os_repo_id | default('docker-ce') }}"
 docker_ce_repo_name: "{{ docker_ce_os_repo_name | default('Docker Community Edition') }}"
+docker_ce_apt: "{{ docker_ce_os_apt | default({}) }}"

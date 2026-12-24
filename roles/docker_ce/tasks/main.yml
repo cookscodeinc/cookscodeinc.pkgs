@@ -1,10 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Gather target host package facts
-  ansible.builtin.package_facts:
-    manager: auto
-
 - name: Load Docker-CE OS-specific variables
   ansible.builtin.include_vars: "{{ docker_ce_vars }}"
   with_first_found:
@@ -12,6 +8,17 @@
   loop_control:
     loop_var: docker_ce_vars
     label: "Loading variables file: {{ docker_ce_vars }}"
+
+# Before the package facts: they cannot be read while two entries of Docker's repository contradict each other.
+- name: Look at the Docker and the entries of Docker's repository the machine has already
+  ansible.builtin.include_tasks: state/other_docker.yml
+  when:
+    - docker_ce_state | default('present') == 'present'
+    - ansible_facts['os_family'] == 'Debian'
+
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
 
 - name: Ensure Docker Community Edition is installed and configured
   ansible.builtin.include_tasks: state/install.yml
@@ -29,6 +36,33 @@
       - "cookscodeinc-docker-cleanup.service"
       - "cookscodeinc-docker-cleanup.timer"
   when: docker_ce_state | default('present') == 'present'
+
+# On every present run, so that a run that stopped after the installation does not look well the next time.
+# "inactive" is an engine that somebody stopped on a machine that had Docker CE before; without systemd there is no
+# answer.
+- name: Look whether the engine runs
+  ansible.builtin.command:
+    argv: ["systemctl", "is-active", "{{ docker_ce_service }}.service"]
+  register: _docker_ce_runs
+  until: _docker_ce_runs.stdout | default('') != 'activating'
+  retries: 10
+  delay: 3
+  changed_when: false
+  failed_when: false
+  when:
+    - docker_ce_state | default('present') == 'present'
+    - not ansible_check_mode
+
+- name: Stop where the engine does not run
+  ansible.builtin.assert:
+    that: >-
+      _docker_ce_runs.stdout | default('') not in
+      ['failed', 'activating'] + ([] if docker_ce_pkg_names[0] in ansible_facts.packages else ['inactive'])
+    fail_msg: >-
+      Docker CE is installed, but its engine does not run: {{ docker_ce_service }}.service is
+      "{{ _docker_ce_runs.stdout }}". This shows why: journalctl -u {{ docker_ce_service }}
+    quiet: true
+  when: _docker_ce_runs is not skipped
 
 - name: Ensure Docker Community Edition is uninstalled
   ansible.builtin.include_tasks: state/uninstall.yml
