@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# named answers "reload successful" before it has read the zones, and a secondary fetches a zone in its own time. So the
+# servers themselves are asked, as a client would ask them, until all of them serve the same zone.
+- name: Compare the name servers
+  when: not ansible_check_mode
+  block:
+    - name: Ask every name server of each zone for its serial
+      ansible.builtin.command:
+        argv: "{{ __bind9_serial_question }}"
+      register: __bind9_served
+      changed_when: false
+      until:
+        - __bind9_answers | length == __bind9_servers_to_ask | length
+        - __bind9_answers | map('first') | unique | length == 1
+        - __bind9_answers | map('first') | map('int') | min >= __bind9_zone_serials[zone.name] | default(0)
+      retries: "{{ __bind9_attempts }}"
+      delay: 2
+      vars:
+        __bind9_answers: "{{ __bind9_served.stdout | default('') | regex_findall(__bind9_serial_answer) }}"
+      loop: "{{ bind9_zones }}"
+      loop_control:
+        loop_var: zone
+        label: "{{ zone.name }}"
+  rescue:
+    - name: Stop when a name server does not serve the zone as it is now
+      ansible.builtin.fail:
+        msg: >-
+          Not every name server has the zones after {{ bind9_zone_timeout }} seconds.
+          {{ __bind9_differences | join(' ') }}
+      vars:
+        __bind9_differences: >-
+          {%- set differences = [] -%}
+          {%- for result in __bind9_served.results if result is failed -%}
+            {%- set answers = result.stdout | default('') | regex_findall(__bind9_serial_answer) -%}
+            {%- set servers = [] -%}
+            {%- for server in __bind9_servers_to_ask -%}
+              {%- set serial = answers | selectattr(1, 'equalto', server) | map('first') | first | default('') -%}
+              {%- set name = inventory_hostname if server == bind9_ip_loopback_address else server -%}
+              {%- set _ = servers.append(name ~ (' serves serial ' ~ serial if serial else ' does not serve it')) -%}
+            {%- endfor -%}
+            {%- set wanted = __bind9_zone_serials[result.zone.name] | default('') -%}
+            {%- set _ = differences.append(result.zone.name ~ ': ' ~ servers | join(', ')
+                ~ (' (the zone file has ' ~ wanted ~ ')' if wanted else '') ~ '.') -%}
+          {%- endfor -%}
+          {{ differences }}

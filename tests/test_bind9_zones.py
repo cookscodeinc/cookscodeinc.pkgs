@@ -24,7 +24,7 @@ def render(template: str, **extra: object) -> str:
         keep_trailing_newline=True,
     )
     context = {
-        "ansible_date_time": {"year": "2026", "month": "12", "day": "12"},
+        "bind9_zone_serial": 2026121202,
         "bind9_primary_hostname": "ns1",
         "bind9_secondary_hostname": "",
         "bind9_primary_ip": "192.0.2.2",
@@ -47,6 +47,12 @@ def test_forward_zone_names_subdomain_records_and_their_aliases() -> None:
     assert ["agent-ci.agents", "IN", "A", "192.168.100.66"] in rows
     assert ["ci.agents", "IN", "A", "192.168.100.66"] in rows
     assert ["dns", "IN", "A", "192.0.2.2"] in rows
+
+
+def test_both_zones_have_the_serial_they_are_given() -> None:
+    """tasks/configure/zone_serials.yml chooses it and finds it again by this line."""
+    for template in ("db.forward.zone.j2", "db.reverse.zone.j2"):
+        assert "\n        2026121202  ;Serial, higher with every change\n" in render(template)
 
 
 def test_main_reverse_zone_takes_only_its_own_network() -> None:
@@ -101,3 +107,5 @@ def test_defaults_add_no_extra_zones() -> None:
     variables = yaml.safe_load((ROLE / "vars/main.yml").read_text())
     assert variables["bind9_zones"] == "{{ bind9_base_zones + bind9_extra_reverse_zones }}"
     assert len(variables["bind9_base_zones"]) == 2
+    # The network says which template a zone has: none for the forward zone.
+    assert ["network" in zone for zone in variables["bind9_base_zones"]] == [False, True]

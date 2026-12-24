@@ -1,22 +1,20 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# Also the ones that have failed already (tasks/main.yml).
+- name: Put the name servers in order
+  ansible.builtin.set_fact:
+    __bind9_turns: >-
+      {{ ansible_play_hosts_all | map('extract', hostvars) | selectattr('__bind9_came_through', 'defined')
+         | sort(attribute='__bind9_after_the_primary') | map(attribute='inventory_hostname') | list }}
+
 - name: Install Bind9 package and dependencies
   ansible.builtin.package:
-    name: "{{ bind9_pkg_names }}"
+    name: "{{ bind9_pkg_names + bind9_dep_pkg_names | default([]) }}"
     state: present
 
 - name: Bind9 configuration
   ansible.builtin.include_tasks: configure/main.yml
-
-- name: Bind9 Key generation
-  ansible.builtin.include_tasks: keys/main.yml
-
-- name: Ensure Bind9 service is started and enable
-  ansible.builtin.systemd:
-    name: "{{ bind9_service }}"
-    state: started
-    enabled: true
 
 - name: Bind9 debug output
   ansible.builtin.include_tasks: debug.yml

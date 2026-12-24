@@ -1,85 +1,28 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Generate named.conf configuration file
+- name: Generate the configuration files
   ansible.builtin.template:
-    src: "{{ ansible_facts['os_family'] | lower }}/named.conf.j2"
-    dest: "{{ bind9_file.named_conf }}"
+    src: "{{ ansible_facts['os_family'] | lower }}/{{ bind9_file[conf_file] | basename }}.j2"
+    dest: "{{ bind9_file[conf_file] }}"
     group: "{{ bind9_user }}"
     owner: "{{ bind9_user }}"
-    mode: "0644"
-  notify: Restart bind9 DNS
-
-- name: Generate named.conf.local configuration file
-  ansible.builtin.template:
-    src: "{{ ansible_facts['os_family'] | lower }}/named.conf.local.j2"
-    dest: "{{ bind9_file.named_conf_local }}"
-    group: "{{ bind9_user }}"
-    owner: "{{ bind9_user }}"
-    mode: "0644"
-  notify: Restart bind9 DNS
-
-- name: Generate named.conf.options configuration file
-  ansible.builtin.template:
-    src: "{{ ansible_facts['os_family'] | lower }}/named.conf.options.j2"
-    dest: "{{ bind9_file.named_conf_options }}"
-    group: "{{ bind9_user }}"
-    owner: "{{ bind9_user }}"
-    mode: "0644"
-  notify: Restart bind9 DNS
-
-- name: Generate named.conf.controls configuration file
-  ansible.builtin.template:
-    src: "{{ ansible_facts['os_family'] | lower }}/named.conf.controls.j2"
-    dest: "{{ bind9_file.named_conf_controls }}"
-    group: "{{ bind9_user }}"
-    owner: "{{ bind9_user }}"
-    mode: "0644"
-  notify: Restart bind9 DNS
-
-- name: Generate named.conf.log configuration file
-  ansible.builtin.template:
-    src: "{{ ansible_facts['os_family'] | lower }}/named.conf.log.j2"
-    dest: "{{ bind9_file.named_conf_log }}"
-    group: "{{ bind9_user }}"
-    owner: "{{ bind9_user }}"
-    mode: "0644"
-  notify: Restart bind9 DNS
-
-- name: Generate forward zone configuration file
-  ansible.builtin.template:
-    src: "{{ ansible_facts['os_family'] | lower }}/db.forward.zone.j2"
-    dest: "{{ bind9_file.forward_zone }}"
-    group: "{{ bind9_user }}"
-    owner: "{{ bind9_user }}"
-    mode: "{{ (bind9_enable_dydns | bool) | ternary('0775', '0664') }}"
+    mode: "{{ '0640' if conf_file == 'named_conf_keys' else '0644' }}"
+  loop: "{{ __bind9_conf_files }}"
+  loop_control:
+    loop_var: conf_file
+    label: "{{ bind9_file[conf_file] }}"
   notify: RNDC Reload
-  when: bind9_is_primary | bool
 
-- name: Generate reverse zone configuration file
+- name: Generate the zone files
   ansible.builtin.template:
-    src: "{{ ansible_facts['os_family'] | lower }}/db.reverse.zone.j2"
-    dest: "{{ bind9_file.reverse_zone }}"
-    group: "{{ bind9_user }}"
-    owner: "{{ bind9_user }}"
-    mode: "{{ (bind9_enable_dydns | bool) | ternary('0775', '0664') }}"
-  vars:
-    bind9_reverse_network: "{{ bind9_ip_address_space }}"
-  notify: RNDC Reload
-  when: bind9_is_primary | bool
-
-- name: Generate the extra reverse zone files
-  ansible.builtin.template:
-    src: "{{ ansible_facts['os_family'] | lower }}/db.reverse.zone.j2"
+    src: "{{ ansible_facts['os_family'] | lower }}/{{ __bind9_zone_template }}"
     dest: "{{ zone.path }}/{{ zone.filename }}"
     group: "{{ bind9_user }}"
     owner: "{{ bind9_user }}"
     mode: "{{ (bind9_enable_dydns | bool) | ternary('0775', '0664') }}"
-  vars:
-    bind9_reverse_network: "{{ zone.network }}"
-  loop: "{{ bind9_extra_reverse_zones }}"
+  loop: "{{ __bind9_zones_to_write }}"
   loop_control:
     loop_var: zone
     label: "{{ zone.name }}"
   notify: RNDC Reload
-  when: bind9_is_primary | bool

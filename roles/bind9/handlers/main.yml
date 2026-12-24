@@ -1,11 +1,22 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# named reads its configuration and its zones again and goes on answering meanwhile. When it answers and refuses, the
+# run stops here and named keeps what it has; a restart would leave it with nothing. A named that was started in this
+# turn has read the new files already.
+- name: RNDC Reload
+  ansible.builtin.command:
+    argv: ["rndc", "-p", "{{ bind9_controls.port }}", "reload"]
+  register: __bind9_reload
+  changed_when: __bind9_reload.rc != 0
+  failed_when:
+    - __bind9_reload.rc != 0
+    - "\"'reload' failed\" in __bind9_reload.stderr"
+  when: __bind9_started is not changed
+  notify: Restart bind9 DNS
+
+# Only when named did not answer rndc at all: it still has another control port or key than the files.
 - name: Restart bind9 DNS
   ansible.builtin.service:
     name: "{{ bind9_service }}"
     state: restarted
-
-- name: RNDC Reload
-  ansible.builtin.command: rndc reload
-  changed_when: false

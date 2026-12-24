@@ -1,0 +1,77 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# named takes a changed zone only with a higher serial than the one it has, and a secondary fetches it only then. The
+# serial grows when the zone changes, and only then: also twice on one day, and not because a new day has begun. The
+# primary writes the zones; on a secondary every list here is empty.
+- name: Read the serial in each zone file
+  ansible.builtin.command:
+    argv: ["grep", "-oE", "^ *[0-9]+ *;Serial", "{{ zone.path }}/{{ zone.filename }}"]
+  register: __bind9_zone_files
+  changed_when: false
+  # 1: there is no such line in it. 2: there is no such file yet.
+  failed_when: __bind9_zone_files.rc | default(3) not in [0, 1, 2]
+  check_mode: false
+  loop: "{{ bind9_zones if (bind9_is_primary | bool) else [] }}"
+  loop_control:
+    loop_var: zone
+    label: "{{ zone.name }}"
+
+# With dynamic updates named keeps the names of the DHCP clients in the zone file: such a file is written once, when it
+# is not there, and never over the one named keeps (check.yml compares it with the settings).
+- name: Name the zones this server writes
+  ansible.builtin.set_fact:
+    __bind9_zones_to_write: "{{ __bind9_written | map(attribute='zone') | list }}"
+    __bind9_zone_serials: >-
+      {{ dict(__bind9_written | map(attribute='zone.name')
+              | zip(__bind9_written | map(attribute='stdout') | map('regex_replace', '[^0-9]', '')
+                    | map('default', '0', true) | map('int'))) }}
+  vars:
+    __bind9_written: >-
+      {{ __bind9_zone_files.results | selectattr('rc', 'equalto', 2) | list if (bind9_enable_dydns | bool)
+         else __bind9_zone_files.results }}
+
+# A zone file of an earlier version of the role differs in the line of the serial, so it gets a new one once. That
+# version could write other records under the serial named has already, and nothing shows that named never took them.
+- name: Look which zones have changed
+  ansible.builtin.template:
+    src: "{{ ansible_facts['os_family'] | lower }}/{{ __bind9_zone_template }}"
+    dest: "{{ zone.path }}/{{ zone.filename }}"
+    mode: "{{ (bind9_enable_dydns | bool) | ternary('0775', '0664') }}"
+  check_mode: true
+  register: __bind9_compared
+  loop: "{{ __bind9_zones_to_write }}"
+  loop_control:
+    loop_var: zone
+    label: "{{ zone.name }}"
+
+- name: Ask the name servers which serial they serve
+  ansible.builtin.command:
+    argv: "{{ __bind9_serial_question }}"
+  register: __bind9_served
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  loop: "{{ __bind9_zones_to_write }}"
+  loop_control:
+    loop_var: zone
+    label: "{{ zone.name }}"
+
+# Also when a secondary is ahead of this server (this one was built anew, for example): it would never fetch again.
+- name: Give each changed zone a serial that is higher than every one in use
+  ansible.builtin.set_fact:
+    __bind9_zone_serials: >-
+      {{ __bind9_zone_serials | combine({zone.0.zone.name:
+         [__bind9_first_serial_of_the_day | int, __bind9_in_file | int + 1, __bind9_highest | int + 1] | max}) }}
+  vars:
+    __bind9_in_file: "{{ __bind9_zone_serials[zone.0.zone.name] | int }}"
+    __bind9_answers: "{{ zone.1.stdout | default('') | regex_findall(__bind9_serial_answer) }}"
+    __bind9_highest: "{{ __bind9_answers | map('first') | map('int') | max | default(0, true) | int }}"
+    __bind9_here: >-
+      {{ __bind9_answers | selectattr(1, 'equalto', bind9_ip_loopback_address) | map('first') | map('int')
+         | first | default(0) | int }}
+  when: zone.0 is changed or __bind9_highest | int > [__bind9_here | int, __bind9_in_file | int] | max
+  loop: "{{ __bind9_compared.results | zip(__bind9_served.results) | list }}"
+  loop_control:
+    loop_var: zone
+    label: "{{ zone.0.zone.name }}"

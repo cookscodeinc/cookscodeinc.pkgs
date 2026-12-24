@@ -5,10 +5,10 @@ bind9_service: "bind9"
 bind9_user: "bind"
 bind9_group: "bind"
 
+# named-checkzone, named-checkconf and rndc; dig.
 bind9_dep_pkg_names:
   - "bind9-utils"
   - "bind9-dnsutils"
-  - "bind9-doc"
 
 bind9_pkg_names:
   - "bind9"

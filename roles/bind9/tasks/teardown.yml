@@ -33,6 +33,7 @@
     - "{{ bind9_file.named_conf_log }}"
     - "{{ bind9_file.forward_zone }}"
     - "{{ bind9_file.reverse_zone }}"
+    - "{{ bind9_file.reload_pending }}"
   loop_control:
     loop_var: file
     label: "Removing file: {{ file }}"

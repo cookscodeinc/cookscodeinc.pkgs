@@ -22,6 +22,10 @@ bind9_domain_name: "{{ bind9_second_level_domain }}.{{ bind9_top_level_domain }}
 # files it writes. The role no longer makes them; Git holds the history of the generated files.
 bind9_remove_old_backups: true
 
+# How many seconds a zone may take until named has loaded it, and then until every other name server has fetched it from
+# the primary. Both normally take a few seconds. After that the run ends red.
+bind9_zone_timeout: 60
+
 # Feature Switches
 bind9_enable_dnssec: true
 bind9_enable_public_access: false

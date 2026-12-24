@@ -1,0 +1,35 @@
+---
+minor_changes:
+  - >-
+    bind9 - a run that ends without an error has loaded the zones on every name server. The primary asks each server of
+    ``bind9_secondary_servers`` for the serial of every zone, and the run fails with the server and the zone when one
+    does not serve the new one within ``bind9_zone_timeout`` seconds (new, default 60).
+  - >-
+    bind9 - the new zone files and the new configuration are checked by BIND (``named-checkzone -k fail``,
+    ``named-checkconf``) before one of them replaces a file, and host names and aliases before anything is written. A
+    refused file or name fails the run, and every server keeps what it has. So does a primary without a record of its
+    own in ``bind9_zone_records``; named refused its zones before, and the run ended without an error.
+  - >-
+    bind9 - the name servers of a play take turns, the primary first; when one does not come through, the next one is
+    not touched.
+  - >-
+    bind9 - ``bind9-dnsutils`` (``dig``) is installed with BIND on Debian and Ubuntu.
+bugfixes:
+  - >-
+    bind9 - the serial of a zone was today's date with ``01``, so a second change on one day never reached named or
+    the secondaries, and every new day changed each zone file. It now grows when the zone changes, and only then.
+    The first run of this version gives every zone a new serial once.
+  - >-
+    bind9 - a changed configuration restarted named, on all name servers in the same moment; together with a changed
+    zone beside a journal, named then refused the zone. named is reloaded now, and only restarted when it does not
+    answer ``rndc``.
+  - >-
+    bind9 - the reload asked ``rndc``'s default port; it uses ``bind9_rndc_port``.
+  - >-
+    bind9 - with ``bind9_enable_dydns`` the role wrote its zone file over the one named keeps the DHCP clients' names
+    in. It is written once now; a record of the settings that is not in the zone fails the run.
+  - >-
+    bind9 - with ``bind9_enable_tsig`` or ``bind9_enable_dydns``, every run after the first wrote a message of Ansible
+    over each TSIG key. A key is only written when it was made in this run.
+  - >-
+    bind9 - with ``bind9_debug_mode``, ``named-checkzone`` said OK to a name that named refuses.
