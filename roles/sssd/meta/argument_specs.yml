@@ -8,6 +8,17 @@ argument_specs:
       for linking OpenLDAP identity vectors with MIT Kerberos security realms across all clients."
     author: "Jared W. Cook"
     options:
+      sssd_krb5_ccname_template:
+        type: "str"
+        default: "KCM:%U:0"
+        description: "krb5_ccname_template: where SSSD stores a user's tickets at sign-in."
+
+      sssd_kcm_ccache_storage:
+        type: "str"
+        default: "memory"
+        choices: ["memory", "secdb"]
+        description: "sssd-kcm ccache_storage: memory (lost when sssd-kcm stops) or secdb (kept on disk)."
+
       sssd_state:
         type: str
         default: "present"
@@ -143,6 +154,31 @@ argument_specs:
         type: bool
         default: true
         description: "Toggles local offline caching capabilities for credential access during infrastructure drops."
+
+      sssd_ad_ldap_id_mapping:
+        type: str
+        default: ""
+        description: >-
+          AD provider: ldap_id_mapping ("", true or false). Empty writes nothing; false uses the directory's
+          uidNumber/gidNumber (Samba AD provisioned with --use-rfc2307); true forces SID-based IDs.
+
+      sssd_ad_join:
+        type: bool
+        default: false
+        description: >-
+          AD provider: join the domain with adcli before SSSD starts (installs adcli; skipped when adcli testjoin
+          passes).
+
+      sssd_ad_join_user:
+        type: str
+        default: "Administrator"
+        description: "AD provider: account allowed to join hosts to the domain."
+
+      sssd_ad_join_password:
+        type: str
+        default: ""
+        no_log: true
+        description: "AD provider: password of sssd_ad_join_user (from Vault)."
 
       sssd_krb5_store_password_if_offline:
         type: bool

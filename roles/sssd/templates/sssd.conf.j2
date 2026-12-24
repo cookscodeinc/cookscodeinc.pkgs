@@ -102,7 +102,7 @@ debug_level = {{ sssd_ssh_debug_level }}
 {% if sssd_enable_kdc | bool %}
 [kcm]
 debug_level = {{ sssd_kdc_debug_level | default('7') }}
-ccache_storage = memory
+ccache_storage = {{ sssd_kcm_ccache_storage }}
 {% endif %}
 
 {% if sssd_enable_pac | bool %}

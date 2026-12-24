@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The message names the settings and the accounts, never a password.
+- name: Require your own password for every account the chosen mode sets up or signs in with
+  ansible.builtin.assert:
+    that:
+      - samba_unusable_passwords | length == 0
+    fail_msg: >-
+      samba_deployment_mode {{ samba_deployment_mode }} needs your own password in
+      {{ samba_unusable_passwords | join(', ') }} (from an encrypted inventory). It is empty or blank, or it is one
+      this role once printed as a default or an example.
+    quiet: true
+  vars:
+    samba_uses_admin_password: >-
+      {{ samba_deployment_mode == 'addc'
+         or (samba_deployment_mode == 'ads_member' and samba_ads_member_join | bool)
+         or (samba_deployment_mode == 'standalone' and samba_standalone_passdb == 'tdbsam') }}
+    samba_uses_ldap_secret: "{{ samba_deployment_mode == 'standalone' and samba_standalone_passdb == 'ldapsam' }}"
+    samba_domain_users: "{{ samba_addc_provision_users if samba_deployment_mode == 'addc' else [] }}"
+    # Each password the mode needs: [the setting it comes from, the password].
+    samba_needed_passwords: >-
+      {{ ([['samba_admin_password', samba_admin_password]] if samba_uses_admin_password | bool else [])
+         + ([['samba_ldap_secret', samba_ldap_secret]] if samba_uses_ldap_secret | bool else [])
+         + (samba_domain_users | map(attribute='username')
+            | map('regex_replace', '^', 'samba_addc_provision_users: ')
+            | zip(samba_domain_users | map(attribute='password', default='')) | list) }}
+    # Blanks and line ends around a password do not make a published one your own.
+    samba_unusable_passwords: >-
+      {{ samba_needed_passwords | map(attribute=0)
+         | zip(samba_needed_passwords | map(attribute=1) | map('default', '', true) | map('string') | map('trim'))
+         | selectattr(1, 'in', [''] + samba_published_passwords) | map(attribute=0) | list }}
+
+- name: Require an ID range for the domain that is apart from the range of all other domains
+  ansible.builtin.assert:
+    that:
+      - samba_idmap_range_low | int < samba_idmap_range_high | int
+      - samba_idmap_range_low | int > 7999 or samba_idmap_range_high | int < 3000
+    fail_msg: >-
+      With samba_ads_member_idmap_backend the domain's IDs ({{ samba_idmap_range_low }} to
+      {{ samba_idmap_range_high }}) may not overlap 3000 to 7999, which smb.conf gives to all other domains. Set
+      samba_idmap_range_low and samba_idmap_range_high, for example to 10000 and 999999.
+    quiet: true
+  when:
+    - samba_deployment_mode == 'ads_member'
+    - samba_ads_member_idmap_backend | length > 0

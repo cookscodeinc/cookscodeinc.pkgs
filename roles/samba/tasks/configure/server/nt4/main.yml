@@ -54,6 +54,7 @@
     name: "{{ service }}"
     state: "{{ smb_state }}"
     enabled: true
+    masked: false
   vars:
     smb_state: "{{ (_samba_nt4_config_state.changed) | ternary('restarted', 'started') }}"
   loop: "{{ samba_service }}"

@@ -16,6 +16,8 @@ The [System Security Services Daemon (SSSD)](https://sssd.io/) is a Linux system
 | `sssd_enable_ssh` | Toggles centralized key authorization retrieval filters for secure SSH access control rules. | `true` |
 | `sssd_enable_sudo` | Toggles centralized directory-driven root authorization rule caching models. | `true` |
 | `sssd_enable_kdc` | Enables or disables SSSD locator plugin integration to help clients dynamically find Kerberos Key Distribution Centers (KDCs). | `true` |
+| `sssd_krb5_ccname_template` | Where SSSD stores a user's tickets at sign-in (`krb5_ccname_template`). | `"KCM:%U:0"` |
+| `sssd_kcm_ccache_storage` | sssd-kcm ticket storage: `memory` (lost when sssd-kcm stops) or `secdb` (kept on disk). | `"memory"` |
 | `sssd_enable_pac` | Controls whether SSSD processes and validates Active Directory Privilege Attribute Certificate (PAC) data for Kerberos tickets. | `true` |
 | `sssd_enable_ifp` | Enables the InfoPipe D-Bus interface responder to expose identities to external applications. | `true` |
 | `sssd_id_provider` | The primary identity provider backend used for pulling user and group metadata. | `"ldap"` |
@@ -75,6 +77,44 @@ The [System Security Services Daemon (SSSD)](https://sssd.io/) is a Linux system
 | `sssd_ldap_autofs_entry_value` | The attribute holding the transmission flags and backend storage path mappings properties. | `"automountInformation"` |
 | `sssd_ssh_hash_known_hosts` | Toggles cryptographic obfuscation processing parameters for cached SSH client identity tracking matrices. | `true` |
 | `sssd_ldap_access_filter` | The exact search criteria token string mandatory for allowing an identity object to initialize system logins. | `"(objectClass=posixAccount)"` |
+| `sssd_ad_ldap_id_mapping` | AD provider only: `ldap_id_mapping`. Empty writes nothing (SSSD maps IDs from SIDs); `false` uses the directory's uidNumber/gidNumber (a Samba AD provisioned with `--use-rfc2307`); `true` forces SID mapping. `sssd_ldap_id_mapping` is the same setting for the LDAP + Kerberos provider. | `""` |
+| `sssd_ad_join` | AD provider only: join the domain with `adcli` before SSSD starts (machine account and `/etc/krb5.keytab`; installs `adcli`; skipped when `adcli testjoin` passes). | `false` |
+| `sssd_ad_join_user` | AD provider only: account allowed to join hosts to the domain. | `"Administrator"` |
+| `sssd_ad_join_password` | AD provider only: password of `sssd_ad_join_user`, from Vault. | `""` |
+
+## Providers
+
+`sssd_id_provider` picks the backend; `sssd.conf.j2` writes the matching block:
+
+| `sssd_id_provider` / `sssd_auth_provider` | Template | Use |
+| --- | --- | --- |
+| `ldap` / `krb5` (default) | `provider.mixed.j2` | OpenLDAP for users and groups, an MIT or Heimdal KDC for passwords and tickets |
+| `ldap` / `ldap` | `provider.ldap.j2` | OpenLDAP for everything (no Kerberos) |
+| `ad` | `provider.ad.j2` | An Active Directory domain (Samba AD or Windows) |
+
+### Joining an Active Directory domain
+
+```yaml
+sssd_id_provider: "ad"
+sssd_ad_join: true
+sssd_ad_join_user: "Administrator"
+sssd_ad_join_password: "{{ vault_sssd_ad_join_password }}"
+sssd_ad_ldap_id_mapping: false   # Samba AD provisioned with --use-rfc2307 (the samba role's addc mode)
+```
+
+The join runs as configure step `03_ad_join`. With `sssd_ad_join` the role does not start SSSD before that step; the step starts it after the join, so the AD provider finds its machine keytab on first start. Without `sssd_ad_join` SSSD starts in `01_seed`, as before.
+
+## Requirements
+
+- `cookscodeinc.utils` (`pkg_manager`, used to remove conflicting packages).
+- LDAP + Kerberos provider: reachable `sssd_ldap_servers` and `sssd_krb5_servers`, and a host keytab from the kerberos role.
+- AD provider: DNS that resolves the domain's SRV records, and either `sssd_ad_join` or a host joined some other way.
+
+## Testing
+
+- `tests/test_sso_share_mount_options.py` renders the ticket location, KCM storage and AD provider options with the defaults and with the options on, and checks the configure step order.
+- `tests/test_samba_modes_run.py` runs the role with real Ansible and a stand-in for `adcli`: with `sssd_ad_join` the host joins before SSSD starts and only once, without it nothing joins.
+- `tests/test_role_pattern.py` and `tests/test_role_interfaces.py` check the collection's role standards.
 
 ## Helpful Debugging Commands
 

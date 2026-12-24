@@ -88,6 +88,7 @@
 | **`kerberos_max_clock_skew`** | Maximum allowed execution time variance offset permitted during cryptographic packet evaluation loops. | `"5m"` |
 | **`kerberos_dns_canonicalize_hostname`** | Directs clients whether to run reverse DNS queries to resolve canonical server host identities safely. | `"true"` |
 | **`kerberos_rdns`** | Dictates whether reverse DNS lookups are preferred when building principal target headers over transport sockets. | `"true"` |
+| **`kerberos_default_ccache_name`** | Written as `default_ccache_name` in `[libdefaults]`. Empty writes nothing (programs use `FILE:/tmp/krb5cc_<uid>`). Set `KCM:` where SSSD keeps tickets in sssd-kcm. | `""` |
 | **`kerberos_encryption_types`** | Cryptographic algorithm preference array utilized during local master KDC database initialization steps. | `["aes256-cts-hmac-sha1-96", "aes128-cts-hmac-sha1-96"]` |
 | **`kerberos_permitted_enctypes`** | Allowed encryption type array permitted within incoming transmission payloads hitting the server. | `["aes256-cts-hmac-sha1-96", "aes128-cts-hmac-sha1-96"]` |
 | **`kerberos_default_tgs_enctypes`** | Session key cryptography type selection defaults applied to standard Ticket Granting Server requests. | `["aes256-cts-hmac-sha1-96", "aes128-cts-hmac-sha1-96"]` |

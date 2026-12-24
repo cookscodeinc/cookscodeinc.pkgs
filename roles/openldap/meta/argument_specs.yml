@@ -10,6 +10,20 @@ argument_specs:
       organizational units, and standard directory group/user seeding.
     author: "Jared W. Cook"
     options:
+      openldap_autofs_cifs_options:
+        type: "str"
+        default: "sec={sec},multiuser,vers=3.11"
+        description: >-
+          Mount options for SMB automount entries; {sec} becomes the share's auth_mode. A share's own
+          options win.
+
+      openldap_autofs_nfs_options:
+        type: "str"
+        default: "sync,sec={sec},noatime"
+        description: >-
+          Mount options for NFS automount entries; {sec} becomes the share's auth_mode. A share's own
+          options win.
+
       # General Configuration
       openldap_state:
         type: "str"

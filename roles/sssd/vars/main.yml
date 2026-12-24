@@ -29,7 +29,9 @@ sssd_sockets:
   - { name: "pac", enabled: "{{ sssd_enable_pac | bool }}" }
 
 sssd_conflict_pkg_names: "{{ sssd_os_conflict_pkg_names | default([]) }}"
-sssd_dep_pkg_names: "{{ sssd_os_dep_pkg_names | default([]) }}"
+sssd_dep_pkg_names: >-
+  {{ (sssd_os_dep_pkg_names | default([]))
+     + ((sssd_id_provider == 'ad' and sssd_ad_join | bool) | ternary(['adcli'], [])) }}
 sssd_pkg_names: "{{ sssd_os_pkg_names | default([]) }}"
 
 sssd_directory:

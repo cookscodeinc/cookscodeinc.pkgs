@@ -42,9 +42,11 @@
     - Restart SSSD Service
     - Restart Systemd Logind Service
 
+# With sssd_ad_join the host has no machine key yet: 03_ad_join.yml starts SSSD after the join.
 - name: Ensure SSSD service is started and enable
   ansible.builtin.service:
     name: "{{ sssd_service | default('sssd') }}"
     state: started
     enabled: true
   become: true
+  when: not (sssd_id_provider == 'ad' and sssd_ad_join | bool)

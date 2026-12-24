@@ -78,6 +78,20 @@ The [nfs-utils](https://www.kali.org/tools/nfs-utils/) package provides essentia
 ansible-playbook -i "localhost," -c local tests/test.yml --check
 ```
 
+## rpc.mountd group lookups
+
+| Variable | Description | Default |
+| :--- | :--- | :--- |
+| **`nfs_utils_mountd_manage_gids`** | Writes `manage-gids = y` in `nfs.conf` `[mountd]`: the server looks up a user's groups itself instead of taking the list the client sends. (With Kerberos shares it always does.) | `true` |
+| **`nfs_utils_mountd_options`** | Older way to pass options to `rpc.mountd`, kept for compatibility (see below). | `""` |
+
+`nfs_utils_mountd_options` goes into two files:
+
+- `nfs.conf` `[mountd]`, as `options = ...`. That is no key `rpc.mountd` knows, so it ignores the line. It is not written while the variable is empty.
+- On servers, the service's defaults file (`/etc/default/nfs-server`, `/etc/sysconfig/nfs-server` on Red Hat systems), as `RPCMOUNTDOPTS="..."`. This line is always written, also empty.
+
+**When you update from a version whose default was `--manage-gids`**, both files change on the next run: `nfs.conf` gets `manage-gids = y` in place of the ignored line, and `RPCMOUNTDOPTS` becomes empty. `nfs.conf` is written on clients too. The role then restarts the NFS server, and `rpc-gssd` on clients. From then on the server takes groups from its own user database, also for shares without Kerberos, so every user has to be known there with the right groups.
+
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of the core infrastructure and container management ecosystem.

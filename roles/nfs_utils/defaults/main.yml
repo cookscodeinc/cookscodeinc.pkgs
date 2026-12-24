@@ -40,8 +40,13 @@ nfs_utils_server_threads: 8
 # Runtime kernel scheduling priority for NFS server daemon worker pools
 nfs_utils_server_priority: 0
 
-# Command line option flags passed directly to the rpc.mountd process
-nfs_utils_mountd_options: "--manage-gids"
+# manage-gids = y in nfs.conf [mountd]: the server looks up a user's groups itself (rpc.mountd --manage-gids).
+nfs_utils_mountd_manage_gids: true
+# Older way to pass options to rpc.mountd, kept for compatibility. It goes into two files: "options = ..." in
+# nfs.conf [mountd], which rpc.mountd does not know and ignores (not written while this is empty), and on servers
+# RPCMOUNTDOPTS="..." in the service's defaults file (/etc/default/nfs-server, /etc/sysconfig/nfs-server on Red Hat
+# systems), which is always written.
+nfs_utils_mountd_options: ""
 
 # List of NFS protocol versions to explicitly enable or disable
 nfs_utils_server_protocols:

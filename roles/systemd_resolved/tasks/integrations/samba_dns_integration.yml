@@ -7,6 +7,13 @@
     state: directory
     mode: "0755"
 
+# Often a link into /run; it is kept as it is. samba_dns_integration_undo.yml puts it back.
+- name: Keep the previous resolv.conf before the first change
+  ansible.builtin.command:
+    argv: ["cp", "--no-dereference", "--preserve=all", "/etc/resolv.conf", "/etc/resolv.conf.pre-addc"]
+    creates: "/etc/systemd/resolved.conf.d/00-samba-dff.conf"
+    removes: "/etc/resolv.conf"
+
 - name: Configure systemd-resolved to disable its local stub listener
   ansible.builtin.copy:
     dest: /etc/systemd/resolved.conf.d/00-samba-dff.conf
@@ -24,5 +31,5 @@
     dest: /etc/resolv.conf
     content: |
       nameserver {{ ansible_default_ipv4.address }}
-      search {{ samba_addc_realm | lower }}
+      search {{ samba_realm | lower }}
     mode: "0644"

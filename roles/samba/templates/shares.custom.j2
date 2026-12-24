@@ -52,7 +52,7 @@
     {{ key }} = {{ value }}
 {% endfor %}
 {% if share.valid_users is defined and share.valid_users is not none %}
-{% set domain_prefix = second_level_domain | default('JCOOK3701') | upper %}
+{% set domain_prefix = samba_second_level_domain | upper %}
 {% set compiled_principals = [] %}
 {% for principal in share.valid_users %}
   {%- if principal.type == 'group' %}

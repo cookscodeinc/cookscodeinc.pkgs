@@ -40,4 +40,8 @@ ad_domain = {{ sssd_krb5_realm | lower | trim }}
 ad_server = {{ sssd_krb5_server | trim }}
 cache_credentials = {{ sssd_cache_credentials | string | lower }}
 krb5_store_password_if_offline = {{ sssd_krb5_store_password_if_offline | string | lower }}
+{%- if sssd_ad_ldap_id_mapping | default('') | string | length > 0 %}
+
+ldap_id_mapping = {{ sssd_ad_ldap_id_mapping | string | lower }}
+{%- endif %}
 {%- endmacro -%}

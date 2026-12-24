@@ -10,6 +10,13 @@ argument_specs:
       client node realm attachments with secure keytab generation on playbook re-runs.
     author: "Jared W. Cook"
     options:
+      kerberos_default_ccache_name:
+        type: "str"
+        default: ""
+        description: >-
+          Written as default_ccache_name in [libdefaults]. Empty writes nothing (FILE:/tmp/krb5cc_<uid>).
+          Use KCM: with sssd-kcm.
+
       kerberos_state:
         type: str
         default: "present"
