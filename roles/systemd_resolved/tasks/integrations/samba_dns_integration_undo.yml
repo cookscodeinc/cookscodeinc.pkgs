@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The way back from samba_dns_integration.yml. Nothing happens on a host where it never ran.
+- name: Give systemd-resolved its local stub listener back
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d/00-samba-dff.conf
+    state: absent
+  notify: Restart systemd-resolved
+
+- name: Put the previous resolv.conf back
+  ansible.builtin.command:
+    argv: ["mv", "--force", "--no-target-directory", "/etc/resolv.conf.pre-addc", "/etc/resolv.conf"]
+    removes: "/etc/resolv.conf.pre-addc"
+
+- name: Flush handlers so that name lookups work from here on
+  ansible.builtin.meta: flush_handlers

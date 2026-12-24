@@ -24,18 +24,14 @@ samba_server_pkg_names_nt4:
   - samba-dsdb-modules
   - samba-vfs-modules
   - samba-testsuite
+  - winbind
 
-samba_server_pkg_names_addc:
-  - "samba"
-  - "samba-ad-dc"
-  - "smbclient"
-  - "samba-common"
-  - "samba-common-bin"
-  - "samba-dsdb-modules"
-  - "samba-vfs-modules"
-  - "samba-testsuite"
-  - "krb5-user"
-  - "winbind"
+# The package samba-ad-dc came with Debian 12 and Ubuntu 24.04. Before, the domain controller is part of samba.
+samba_server_pkg_names_addc: >-
+  {{ ["samba", "smbclient", "samba-common", "samba-common-bin", "samba-dsdb-modules", "samba-vfs-modules",
+      "samba-testsuite", "krb5-user", "winbind"]
+     + (["samba-ad-dc"] if ansible_facts['distribution_major_version'] | int
+        >= (24 if ansible_facts['distribution'] == 'Ubuntu' else 12) else []) }}
 
 samba_os_directory:
   conf: "/etc/samba"

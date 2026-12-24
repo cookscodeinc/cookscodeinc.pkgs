@@ -48,7 +48,12 @@ principal = {{ nfs_utils_krb5_principal | trim }}
 
 [mountd]
 # NFS Mount Daemon settings
+{% if nfs_utils_mountd_manage_gids | bool %}
+manage-gids = y
+{% endif %}
+{% if nfs_utils_mountd_options | trim | length > 0 %}
 options = {{ nfs_utils_mountd_options | trim }}
+{% endif %}
 
 [statd]
 # NSM status monitoring controls

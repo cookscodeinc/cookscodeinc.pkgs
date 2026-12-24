@@ -48,6 +48,11 @@
 
     ## Classic Domain Controller Security Settings ##
     security = {{ samba_security_mode }}
+{% if samba_nt4_kerberos | default(false) | bool %}
+    realm = {{ samba_realm | upper }}
+    kerberos method = dedicated keytab
+    dedicated keytab file = {{ samba_file.keytab }}
+{% endif %}
     obey pam restrictions = yes
 
     ## Domain Controller Services ##

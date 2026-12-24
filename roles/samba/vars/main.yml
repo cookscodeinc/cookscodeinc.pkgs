@@ -13,6 +13,9 @@ samba_addc_builtin_groups:
   - "Remote Desktop Users"
   - "Samba Operators"
 
+# Passwords this role once printed as defaults or examples. The preflight checks refuse them.
+samba_published_passwords: ["SecretPassword123", "SamplePassword123!", "LdapBindSecretPassword"]
+
 # samba_user_group
 samba_user: "{{ samba_os_user | default('sambashare') }}"
 samba_group: "{{ samba_os_group | default('sambashare') }}"
@@ -45,4 +48,6 @@ samba_directory:
 samba_file:
   samba_conf: "{{ samba_directory.conf }}/smb.conf"
   krb5_conf: "/etc/krb5.conf"
+  addc_krb5_conf: "{{ samba_directory.lib }}/private/krb5.conf"
+  addc_unfinished: "{{ samba_directory.conf }}/smb.conf.addc-unfinished"
   keytab: "/etc/samba.keytab"

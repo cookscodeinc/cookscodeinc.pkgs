@@ -8,9 +8,15 @@
   ansible.builtin.include_tasks: "02_keys.yml"
   when: sssd_manage_ldap_keys | bool
 
+- name: Join the Active Directory domain before SSSD starts
+  ansible.builtin.include_tasks: "03_ad_join.yml"
+  when:
+    - sssd_id_provider == 'ad'
+    - sssd_ad_join | bool
+
 - name: Ensure SSSD services and sockets are started and enabled
-  ansible.builtin.include_tasks: "03_service.yml"
+  ansible.builtin.include_tasks: "04_service.yml"
 
 - name: Execute PAM integration routines
-  ansible.builtin.include_tasks: "04_pam.yml"
+  ansible.builtin.include_tasks: "05_pam.yml"
   when: sssd_enable_pam | default(false) | bool

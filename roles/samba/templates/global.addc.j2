@@ -45,7 +45,6 @@
 
     ## Active Directory Domain Controller Configuration Engine ##
     realm = {{ samba_realm | upper }}
-    dns backend = {{ samba_addc_dns_backend }}
     dns forwarder = {{ samba_dns_forwarders | join(' ') }}
     idmap_ldb:use rfc2307 = yes
 {%- endmacro -%}

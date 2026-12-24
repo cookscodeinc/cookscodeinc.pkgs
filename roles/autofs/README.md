@@ -14,6 +14,10 @@ sudo /usr/sbin/automount -m
 sudo mount -t cifs //hostname.example.com /mnt -o sec=krb5,vers=3.11,multiuser
 ```
 
+## SSSD cache folder
+
+`autofs_manage_sss_db_dir` (default `true`) keeps the task that sets `/var/lib/sss/db` to root:root 0755. Set it to `false` to leave the folder to the sssd package, which owns it.
+
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of the core infrastructure and container management ecosystem.

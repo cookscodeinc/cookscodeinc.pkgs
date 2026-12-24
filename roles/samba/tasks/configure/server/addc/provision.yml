@@ -13,47 +13,204 @@
   failed_when: false
   when: _samba_addc_conf_stat.stat.exists
 
+# The marker file is there from the start of provision or join until the last step that belongs to it.
+- name: Look for a setup that broke off before its end
+  ansible.builtin.stat:
+    path: "{{ samba_file.addc_unfinished }}"
+  register: _samba_addc_unfinished
+
+- name: Record whether this host still has to become a domain controller
+  ansible.builtin.set_fact:
+    _samba_addc_needs_setup: >-
+      {{ (not _samba_addc_conf_stat.stat.exists) or _samba_addc_unfinished.stat.exists or
+         ('active directory domain controller' not in (_samba_addc_role_check.stdout | default('') | lower)) }}
+
+- name: Look for the directory of an earlier domain
+  ansible.builtin.stat:
+    path: "{{ samba_directory.lib }}/private/sam.ldb"
+  register: _samba_addc_directory
+
+- name: Refuse to set up a domain over the directory of an earlier one
+  ansible.builtin.fail:
+    msg: >-
+      {{ samba_directory.lib }}/private/sam.ldb holds the accounts of a domain, but {{ samba_file.samba_conf }} is not
+      a domain controller's. Put the domain controller's smb.conf back to keep that domain, or run the role with
+      samba_state: teardown first to delete it.
+  when:
+    - _samba_addc_needs_setup | bool
+    - _samba_addc_directory.stat.exists
+    - not _samba_addc_unfinished.stat.exists
+
+# ── Before provision or join: samba-tool refuses to run over an existing smb.conf, and the
+#    file-server services must not hold the ports the AD DC service (samba-ad-dc / samba) uses.
+- name: Take away the smb.conf of a setup that broke off
+  ansible.builtin.file:
+    path: "{{ samba_file.samba_conf }}"
+    state: absent
+  when: _samba_addc_unfinished.stat.exists
+
+- name: Keep the packaged or previous smb.conf aside before provisioning
+  ansible.builtin.command:
+    argv:
+      - "mv"
+      - "{{ samba_file.samba_conf }}"
+      - "{{ samba_file.samba_conf }}.pre-addc"
+    creates: "{{ samba_file.samba_conf }}.pre-addc"
+    removes: "{{ samba_file.samba_conf }}"
+  when:
+    - _samba_addc_needs_setup | bool
+    - _samba_addc_conf_stat.stat.exists
+    - inventory_hostname == samba_primary_dc or inventory_hostname in samba_additional_dcs
+
+- name: Stop, disable and mask the file-server services on a domain controller
+  ansible.builtin.systemd:
+    name: "{{ service }}"
+    state: stopped
+    enabled: false
+    masked: true
+  loop: "{{ samba_os_service_nt4 }}"
+  loop_control:
+    loop_var: service
+    label: "Masking {{ service }}"
+  failed_when: false
+  when: samba_addc_mask_file_services | bool
+
+- name: Unmask the Active Directory domain controller service
+  ansible.builtin.systemd:
+    name: "{{ service }}"
+    masked: false
+  loop: "{{ samba_os_service_addc }}"
+  loop_control:
+    loop_var: service
+    label: "Unmasking {{ service }}"
+
+- name: Mark the setup as unfinished
+  ansible.builtin.copy:
+    content: "The samba role is setting up a domain controller; it removes this file when that is done.\n"
+    dest: "{{ samba_file.addc_unfinished }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when:
+    - _samba_addc_needs_setup | bool
+    - inventory_hostname == samba_primary_dc or inventory_hostname in samba_additional_dcs
+
+# Without --adminpass Samba gives the Administrator a random password, so none is on the command line, where every
+# user of the host could read it. The next step sets the real one.
 - name: Provision Active Directory Domain Controller via samba-tool
-  ansible.builtin.command: >
-    samba-tool domain provision
-    --use-rfc2307
-    --realm="{{ samba_realm | upper }}"
-    --domain="{{ samba_workgroup | upper }}"
-    --server-role=dc
-    --dns-backend="{{ samba_addc_dns_backend }}"
-    --adminpass="{{ samba_admin_password }}"
+  ansible.builtin.command:
+    argv:
+      - "samba-tool"
+      - "domain"
+      - "provision"
+      - "--use-rfc2307"
+      - "--realm={{ samba_realm | upper }}"
+      - "--domain={{ samba_workgroup | upper }}"
+      - "--server-role=dc"
+      - "--dns-backend={{ samba_addc_dns_backend }}"
   register: _samba_addc_provision_output
   no_log: true
   when:
     - inventory_hostname == samba_primary_dc
-    - (not _samba_addc_conf_stat.stat.exists) or
-      ('active directory domain controller' not in _samba_addc_role_check.stdout | lower)
+    - _samba_addc_needs_setup | bool
   failed_when: >
     (_samba_addc_provision_output.rc != 0) or
     ('error' in _samba_addc_provision_output.stderr | lower) or
     ('exception' in _samba_addc_provision_output.stdout | lower) or
     ('failed' in _samba_addc_provision_output.stdout | lower)
 
+# samba-tool asks for the password twice on the terminal. setsid runs it without one, so it reads standard input.
+- name: Give the domain's Administrator the password of samba_admin_password
+  ansible.builtin.command:
+    argv: ["setsid", "--wait", "samba-tool", "user", "setpassword", "Administrator"]
+    stdin: "{{ samba_admin_password ~ '\n' ~ samba_admin_password }}"
+  no_log: true
+  changed_when: true
+  when:
+    - inventory_hostname == samba_primary_dc
+    - _samba_addc_needs_setup | bool
+
+# PASSWD_FD: see configure/server/ads_member/main.yml.
 - name: Join Replica Nodes into existing Active Directory Domain Cluster
-  ansible.builtin.command: >
-    samba-tool domain join "{{ samba_realm | lower }}" DC
-    -U"{{ samba_admin_user }}%{{ samba_admin_password }}"
-    --dns-backend="{{ samba_addc_dns_backend }}"
+  ansible.builtin.command:
+    argv:
+      - "samba-tool"
+      - "domain"
+      - "join"
+      - "{{ samba_realm | lower }}"
+      - "DC"
+      - "-U"
+      - "{{ samba_admin_user }}"
+      - "--dns-backend={{ samba_addc_dns_backend }}"
+    stdin: "{{ samba_admin_password }}"
+  environment:
+    PASSWD_FD: "0"
   register: _samba_addc_join_output
   no_log: true
   when:
     - inventory_hostname != samba_primary_dc
     - inventory_hostname in samba_additional_dcs
-    - (not _samba_addc_conf_stat.stat.exists) or
-      ('active directory domain controller' not in _samba_addc_role_check.stdout | lower)
+    - _samba_addc_needs_setup | bool
   failed_when: >
     (_samba_addc_join_output.rc != 0) or
     ('error' in _samba_addc_join_output.stderr | lower) or
     ('exception' in _samba_addc_join_output.stdout | lower) or
     ('failed' in _samba_addc_join_output.stdout | lower)
 
+- name: Mark the setup as finished
+  ansible.builtin.file:
+    path: "{{ samba_file.addc_unfinished }}"
+    state: absent
+
+# ── The domain controller's Kerberos settings: samba-tool writes them to private/krb5.conf. absent and teardown put
+#    the previous file back (addc/undo.yml).
+- name: Look at the Kerberos settings of this host and of the domain controller
+  ansible.builtin.stat:
+    path: "{{ krb5_conf }}"
+  loop:
+    - "{{ samba_file.krb5_conf }}"
+    - "{{ samba_file.addc_krb5_conf }}"
+  loop_control:
+    loop_var: krb5_conf
+    label: "{{ krb5_conf }}"
+  register: _samba_addc_krb5_stat
+
+- name: Keep the previous krb5.conf beside the domain controller's
+  ansible.builtin.copy:
+    src: "{{ samba_file.krb5_conf }}"
+    dest: "{{ samba_file.krb5_conf }}.pre-addc"
+    remote_src: true
+    force: false
+    owner: root
+    group: root
+    mode: preserve
+  vars:
+    host_file: "{{ _samba_addc_krb5_stat.results[0].stat }}"
+    addc_file: "{{ _samba_addc_krb5_stat.results[1].stat }}"
+  when:
+    - samba_addc_manage_krb5_conf | bool
+    - inventory_hostname == samba_primary_dc or inventory_hostname in samba_additional_dcs
+    - host_file.exists
+    - host_file.checksum != addc_file.checksum | default('')
+
+- name: Install the domain controller's krb5.conf
+  ansible.builtin.copy:
+    src: "{{ samba_file.addc_krb5_conf }}"
+    dest: "{{ samba_file.krb5_conf }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - samba_addc_manage_krb5_conf | bool
+    - inventory_hostname == samba_primary_dc or inventory_hostname in samba_additional_dcs
+
 - name: Enforce operational state loop across system systemd services
   ansible.builtin.systemd:
-    name: "{{ samba_service }}"
+    name: "{{ service }}"
     state: started
     enabled: true
+  loop: "{{ samba_service }}"
+  loop_control:
+    loop_var: service
+    label: "Service status: {{ service }} -> started"

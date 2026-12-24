@@ -33,6 +33,21 @@ ldif schemas:
 
 2. l
 
+## Automount entry options
+
+| Variable | Description | Default |
+| --- | --- | --- |
+| `openldap_autofs_cifs_options` | Options after `-fstype=cifs,` in each SMB map entry. `{sec}` becomes the share's `auth_mode`. | `"sec={sec},multiuser,vers=3.11"` |
+| `openldap_autofs_nfs_options` | Options after `-fstype=nfs,` in each NFS map entry. | `"sync,sec={sec},noatime"` |
+
+A share in `openldap_autofs_mounts` can set its own `options`. An NFS share with `export` is written as `host:/export`. For user mounts on a multiuser SMB share, `sec={sec},multiuser,cruid=0,noperm,vers=3.11` lets the server decide permissions.
+
+**Entries that are in the directory already do not change.** The role adds the automount entries and accepts "already exists", so new options reach new entries only, and the run reports no error. To give an existing share new options, delete its entry and run the role again, which then writes it with the new options:
+
+```shell
+ldapdelete -x -W -D "cn=admin,dc=example,dc=com" "automountKey=media,automountMapName=auto.shares,ou=AutoMount,dc=example,dc=com"
+```
+
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of the core infrastructure and container management ecosystem.
