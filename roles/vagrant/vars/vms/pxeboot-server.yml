@@ -16,5 +16,10 @@ vagrant_build_dir: "{{ '/vagrant_builds/' + vagrant_vm_name }}"
 vagrant_roles:
   - role: cookscodeinc.pkgs.nginx
     vars:
-      nginx_enabled_sites:
-        - { server_vars: pxeboot.yml }
+      nginx_sites:
+        - name: "pxeboot"
+          server_name: "pxeboot"
+          listen: 80
+          root: "/var/www/html/pxe"
+          location_path: "/"
+          autoindex: "on"

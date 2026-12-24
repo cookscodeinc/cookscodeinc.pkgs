@@ -1,0 +1,136 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Sorts what is in the site folders into the role's own (nginx_own_sites: files whose first line is nginx_marker;
+# nginx_own_links: links named like one of them that point at one of them) and what somebody else put there.
+# configure/02_sites.yml and state/teardown.yml remove only what is in these two lists.
+- name: Sort the site files and links by who made them
+  when: nginx_state | default('present') in ['present', 'teardown']
+  vars:
+    nginx_there: "{{ nginx_site_paths.results | map(attribute='stat') | selectattr('exists') | list }}"
+    nginx_links: "{{ nginx_there | selectattr('islnk') | list }}"
+    # The role gives a link the name of its file.
+    nginx_own_link_paths: >-
+      {{ nginx_own_sites | map('basename') | map('regex_replace', '^', nginx_site_link_dir ~ '/') | list
+         if nginx_site_link_dir | length > 0 else [] }}
+    # The role's site files this run removes: all of them with teardown, otherwise those that are no longer listed.
+    nginx_going_sites: >-
+      {{ nginx_own_sites
+         | difference(nginx_site_files if nginx_state | default('present') == 'present' else []) }}
+  block:
+    - name: Look for the site folder
+      ansible.builtin.stat:
+        path: "{{ nginx_site_dir }}"
+      register: nginx_site_dir_stat
+      become: true
+
+    - name: Find the site files
+      ansible.builtin.find:
+        paths: "{{ nginx_site_dir }}"
+        patterns: ["*.conf"]
+      register: nginx_found_sites
+      become: true
+      when: nginx_site_dir_stat.stat.exists
+
+    # Only the first line counts ("1:..."): a file written by hand may quote the role's line further down.
+    - name: Look for the number of the line that has the role's mark in each site file
+      ansible.builtin.command:
+        argv:
+          - "grep"
+          - "--line-number"
+          - "--line-regexp"
+          - "--fixed-strings"
+          - "--max-count=1"
+          - "{{ nginx_marker }}"
+          - "{{ nginx_found_site.path }}"
+      register: nginx_marked_lines
+      changed_when: false
+      check_mode: false
+      failed_when: nginx_marked_lines.rc > 1
+      become: true
+      loop: "{{ nginx_found_sites.files | default([]) }}"
+      loop_control:
+        loop_var: nginx_found_site
+        label: "{{ nginx_found_site.path }}"
+
+    - name: Note the role's own site files
+      ansible.builtin.set_fact:
+        nginx_own_sites: >-
+          {{ nginx_marked_lines.results | selectattr('stdout', 'match', '1:')
+             | map(attribute='nginx_found_site.path') | list }}
+
+    # The two places templates/nginx.conf.j2 includes sites from.
+    - name: Find the links nginx.conf includes, when a site file of the role goes
+      ansible.builtin.find:
+        paths: "{{ nginx_include | dirname }}"
+        patterns: ["{{ nginx_include | basename }}"]
+        file_type: link
+      register: nginx_included_links
+      become: true
+      loop: "{{ ['/etc/nginx/conf.d/*.conf', nginx_sites_include] | select | list }}"
+      loop_control:
+        loop_var: nginx_include
+        label: "{{ nginx_include }}"
+      when: nginx_going_sites | length > 0
+
+    - name: Look at those links, the role's own links, and the files and links the listed sites need
+      ansible.builtin.stat:
+        path: "{{ nginx_site_path }}"
+        get_checksum: false
+      register: nginx_site_paths
+      become: true
+      loop: >-
+        {{ (nginx_own_link_paths
+            + (nginx_included_links.results | map(attribute='files', default=[]) | flatten
+               | map(attribute='path') | list)
+            + (nginx_site_files + nginx_site_links if nginx_state | default('present') == 'present' else []))
+           | unique }}
+      loop_control:
+        loop_var: nginx_site_path
+        label: "{{ nginx_site_path }}"
+
+    - name: Note the role's own links
+      ansible.builtin.set_fact:
+        nginx_own_links: >-
+          {{ (nginx_links | selectattr('lnk_target', 'in', nginx_own_sites) | list
+              + nginx_links | selectattr('lnk_source', 'in', nginx_own_sites) | list)
+             | map(attribute='path') | unique | intersect(nginx_own_link_paths) }}
+
+    - name: Refuse to replace files and links the role did not make
+      ansible.builtin.assert:
+        that:
+          - nginx_foreign_paths | length == 0
+        fail_msg: >-
+          {{ nginx_foreign_paths | join(', ') }}: a site in nginx_sites has this name, but the role did not make this
+          (a site file of the role starts with the line "{{ nginx_marker }}", a link of the role points at it).
+          Nothing was changed. Move it away, or give the site another name.
+        quiet: true
+      when: nginx_state | default('present') == 'present'
+      vars:
+        nginx_good_links: >-
+          {{ (nginx_links | selectattr('lnk_target', 'in', nginx_site_files) | list
+              + nginx_links | selectattr('lnk_source', 'in', nginx_site_files) | list)
+             | map(attribute='path') | list }}
+        nginx_foreign_paths: >-
+          {{ nginx_there | map(attribute='path') | list
+             | intersect((nginx_site_files | difference(nginx_own_sites))
+                         + (nginx_site_links | difference(nginx_good_links))) }}
+
+    # nginx refuses its whole configuration when a link it includes points at nothing: it would load no change any more
+    # and would not start again.
+    - name: Refuse to remove a site file that somebody else's link points at
+      ansible.builtin.assert:
+        that:
+          - nginx_broken_links | length == 0
+        fail_msg: >-
+          {{ nginx_broken_links | map(attribute='path') | join(', ') }}: the role did not make this link, and it points
+          at a site file this run removes
+          ({{ nginx_broken_links | map(attribute='lnk_source') | unique | join(', ') }}).
+          nginx refuses its whole configuration when a link points at nothing. Nothing was changed. Remove the link
+          first, or, with nginx_state present, keep the site in nginx_sites.
+        quiet: true
+      vars:
+        nginx_broken_links: >-
+          {{ (nginx_links | selectattr('lnk_target', 'in', nginx_going_sites) | list
+              + nginx_links | selectattr('lnk_source', 'in', nginx_going_sites) | list)
+             | rejectattr('path', 'in', nginx_own_link_paths) | unique | list }}

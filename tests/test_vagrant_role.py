@@ -73,3 +73,19 @@ def test_vm_steps_keep_their_includes() -> None:
         "create.yml",
         "admin_user.yml",
     ]
+
+
+def test_vm_definitions_pass_only_settings_their_roles_have() -> None:
+    """A setting a role no longer has is ignored without a word, and the VM silently loses what it asked for."""
+    seen = 0
+    for path in sorted((ROLE / "vars/vms").glob("*.yml")):
+        for entry in yaml.safe_load(path.read_text(encoding="utf-8")).get("vagrant_roles") or []:
+            collection, _, name = entry["role"].rpartition(".")
+            if collection != "cookscodeinc.pkgs":
+                continue
+            spec = ROLE.parent / name / "meta/argument_specs.yml"
+            options = yaml.safe_load(spec.read_text(encoding="utf-8"))["argument_specs"]["main"]["options"]
+            unknown = sorted(set(entry.get("vars") or {}) - set(options))
+            assert not unknown, f"{path.name} passes settings {entry['role']} does not have: {unknown}"
+            seen += 1
+    assert seen >= 4

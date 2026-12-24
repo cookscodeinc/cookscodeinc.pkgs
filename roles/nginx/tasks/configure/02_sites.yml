@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Create the site folders
+  ansible.builtin.file:
+    path: "{{ nginx_site_folder }}"
+    state: directory
+    owner: "root"
+    group: "root"
+    mode: "0755"
+  become: true
+  loop: "{{ [nginx_site_dir, nginx_site_link_dir] | select | list }}"
+  loop_control:
+    loop_var: nginx_site_folder
+    label: "{{ nginx_site_folder }}"
+
+- name: Write each site
+  ansible.builtin.template:
+    src: "nginx_site.j2"
+    dest: "{{ nginx_site_dir }}/{{ nginx_site.name }}.conf"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  become: true
+  loop: "{{ nginx_sites }}"
+  loop_control:
+    loop_var: nginx_site
+    label: "{{ nginx_site.name }}"
+  notify: Reload NGINX
+
+- name: Enable each site
+  ansible.builtin.file:
+    src: "{{ nginx_site_dir }}/{{ nginx_site.name }}.conf"
+    dest: "{{ nginx_site_link_dir }}/{{ nginx_site.name }}.conf"
+    state: link
+  become: true
+  loop: "{{ nginx_sites }}"
+  loop_control:
+    loop_var: nginx_site
+    label: "{{ nginx_site.name }}"
+  when: nginx_site_link_dir | length > 0
+  notify: Reload NGINX
+
+# preflight/03_site_files.yml found what the role made before; what no listed site needs any more goes.
+- name: Remove sites the role wrote that are no longer listed
+  ansible.builtin.file:
+    path: "{{ nginx_stale_path }}"
+    state: absent
+  become: true
+  loop: "{{ (nginx_own_links | difference(nginx_site_links)) + (nginx_own_sites | difference(nginx_site_files)) }}"
+  loop_control:
+    loop_var: nginx_stale_path
+    label: "{{ nginx_stale_path }}"
+  notify: Reload NGINX

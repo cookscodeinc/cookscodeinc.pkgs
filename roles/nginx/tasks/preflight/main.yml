@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Preflight: tasks/main.yml includes this before install, uninstall and teardown, so nothing is changed when the
+# inputs are wrong or a site would replace somebody else's file. Steps are numbered; 01_state is in every role, later
+# steps check the role's own inputs and what is on the host.
+
+# ── PHASE 1: lifecycle state ──────────────────────────────────────────────────
+- name: Check the lifecycle state
+  ansible.builtin.include_tasks: 01_state.yml
+
+# ── PHASE 2: role inputs ──────────────────────────────────────────────────────
+- name: Check the sites
+  ansible.builtin.include_tasks: 02_inputs.yml
+
+# ── PHASE 3: what is in the site folders already ──────────────────────────────
+- name: Check the files and links that are there
+  ansible.builtin.include_tasks: 03_site_files.yml

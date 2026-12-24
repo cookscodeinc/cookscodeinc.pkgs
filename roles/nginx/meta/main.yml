@@ -3,7 +3,7 @@
 ---
 galaxy_info:
   author: "Jared W. Cook"
-  description: "Installs, sets up, or removes Nginx, ensuring all dependencies and configurations are managed."
+  description: "Installs nginx, writes nginx.conf and the sites passed in nginx_sites, or removes it."
   company: "Cook's Code, Inc."
   license: "AGPL-3.0-or-later"
   min_ansible_version: ">=2.10"
@@ -20,13 +20,15 @@ galaxy_info:
     - name: Ubuntu
       versions:
         - all
+    - name: ArchLinux
+      versions:
+        - all
 
   galaxy_tags:
     - packages
-    - yum
-    - apt
-    - pacman
-    - desktop
-    - apps
+    - web
+    - proxy
+    - nginx
+    - server
 
 dependencies: []

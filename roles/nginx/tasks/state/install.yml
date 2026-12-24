@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Install the nginx packages
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ nginx_pkg_names }}"
+    pkg_manager_state: present
+    pkg_manager_update_cache: true
+
+- name: Configure nginx
+  ansible.builtin.include_tasks: configure/main.yml
+
+- name: Ensure nginx is started and enabled at boot
+  ansible.builtin.service:
+    name: "{{ nginx_service }}"
+    state: started
+    enabled: true
+  become: true

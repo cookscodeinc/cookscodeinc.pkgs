@@ -1,7 +1,19 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-nginx_service: nginx
-
-nginx_pkg_names:
+# Debian and Ubuntu: sites in sites-available, enabled by a link in sites-enabled (the package's own layout).
+nginx_os_pkg_names:
   - nginx
+# The package nginx pulls in nginx-core (the program) and nginx-common (the service and /etc/nginx); removing nginx
+# alone leaves both.
+nginx_os_removal_pkg_names:
+  - nginx
+  - nginx-core
+  - nginx-common
+nginx_os_service: "nginx"
+nginx_os_user: "www-data"
+nginx_os_site_dir: "/etc/nginx/sites-available"
+nginx_os_site_link_dir: "/etc/nginx/sites-enabled"
+nginx_os_sites_include: "/etc/nginx/sites-enabled/*"
+nginx_os_modules_include: "/etc/nginx/modules-enabled/*.conf"
+nginx_os_default_site: "/etc/nginx/sites-enabled/default"
