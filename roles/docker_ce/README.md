@@ -57,7 +57,14 @@ This role does not replace another Docker engine by itself. On Debian and Ubuntu
 `docker-compose-v2`, `docker-buildx` or `podman-docker` is installed, it stops before it changes anything and says so.
 Every role that brings in `docker_ce` stops there too.
 
-`docker_ce_replace_other_docker: true` allows it:
+`docker_ce_replace_other_docker: true` allows it. Set it for the one machine and not for all of them, in the inventory:
+
+```yaml
+# host_vars/host.example.com.yml
+docker_ce_replace_other_docker: true
+```
+
+After the exchange it changes nothing any more and can go again. What happens then:
 
 - The order is: set up Docker's repository, let apt read it, then one call of apt that fetches Docker CE, removes the other
   packages (`docker-doc` too) and installs Docker CE. A repository or a download that fails leaves the old Docker in place and
@@ -71,7 +78,13 @@ Every role that brings in `docker_ce` stops there too.
   folder uses containerd's store instead, and its containers and images do not show up after the exchange. Look before you
   allow it, and set the two to what this says: `docker info --format '{{ .DockerRootDir }} {{ .Driver }}'`.
 - `/etc/docker/daemon.json` is written by this role; what was in it goes (`docker_ce_manage_config`).
-- The command `docker-compose` goes with its package; Docker CE has `docker compose`.
+- The command `docker-compose` (version 1, or the distribution's version 2) goes with its package; Docker CE has
+  `docker compose`. Scripts and units that call the old name have to be changed.
+- The distribution's `containerd` goes too, because Docker's `containerd.io` takes its place. Configuration files that are
+  there already (`/etc/default/docker`, `/etc/containerd/config.toml`) stay as they are.
+- Docker 29 answers only programs that speak version 1.44 of its interface or newer. A container that uses the engine's
+  socket, such as an older reverse proxy or dashboard, may have to be updated, or `docker_ce_config_custom` gets
+  `min-api-version: "1.24"`.
 
 `docker-doc` alone stops nothing and stays. A machine without any Docker gets Docker CE as before.
 

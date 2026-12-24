@@ -16,5 +16,6 @@ bugfixes:
     used left the machine without Docker. It is replaced in one call of apt now, after apt has read the repository.
   - >-
     docker_ce - an engine that did not come up after the installation, because a Docker that was removed left its
-    ``docker.socket`` active without an open file, is started with a fresh socket. A changed ``daemon.json`` restarts the
-    engine at once and not at the end of the play, and every run ends with an error when ``docker.service`` has failed.
+    ``docker.socket`` active without an open file, is started with a fresh socket. A changed ``daemon.json`` restarts
+    the engine at once and not at the end of the play, and every run ends with an error when ``docker.service`` has
+    failed.

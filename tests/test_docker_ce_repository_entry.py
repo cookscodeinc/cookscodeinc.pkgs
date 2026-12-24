@@ -46,6 +46,8 @@ def engine_starts():
 def packages(after):
     global installed
     changed, before = after != installed, installed
+    if "containerd.io" in after:
+        after = after - {"containerd"}  # apt takes off what conflicts with it
     installed = after
     (state / "installed").write_text(json.dumps(sorted(after)))
     if "docker.io" in before - after:
@@ -102,6 +104,8 @@ def dpkg_query():
     if sys.argv[1:3] != ["--show", "--showformat=${db:Status-Status}:${Package} "]:
         sys.exit(2)
     print("config-files:docker-buildx not-installed:podman-docker", end=" ")
+    print(*("config-files:" + name for name in names if (state / "removed").exists() and name == "containerd.io"
+            and name not in installed), end=" ")
     print(*("installed:" + name for name in names if name in installed), end=" ")
     sys.exit(0 if set(names) <= installed else 1)
 
@@ -399,6 +403,23 @@ def test_another_docker_is_not_replaced_unasked(machine: Machine, package: str) 
         f"This machine has another Docker installed ({package}) and nothing was changed",
         "set docker_ce_replace_other_docker to true; the containers it runs then stop, and start again",
     )
+
+
+def test_an_engine_that_was_put_in_the_place_of_docker_ce(machine: Machine) -> None:
+    """Docker CE was taken off once and left its configuration, its plugins and its entry; the distribution's engine runs
+    in its place. A run of the older role that failed left its key file."""
+    plugins, others = ["docker-buildx-plugin", "docker-compose-plugin"], ["python3-docker", "python3-dockerpty"]
+    machine.install("containerd", "docker-compose", "docker.io", *plugins, *others)
+    (machine.state / "removed").touch()
+    (machine.state / "refreshed").touch()
+    (machine.directory / "docker.list").write_text(ONE_LINE)
+    (machine.keys / "docker-ce.asc").write_text("the role's key\n")
+    machine.config.write_text("{}\n")
+    machine.refuses("This machine has another Docker installed (docker.io, docker-compose) and nothing was changed")
+    machine.comes_through(**REPLACE)
+    assert machine.installed() == sorted([*DOCKER_CE, *plugins, *others])
+    assert json.loads((machine.state / "exchange").read_text()) == [*DOCKER_CE, "docker.io-", "docker-compose-"]
+    assert machine.play()[:2] == (True, 0), "and the setting can go again"
 
 
 def test_another_docker_is_replaced_in_one_call_when_asked(machine: Machine) -> None:

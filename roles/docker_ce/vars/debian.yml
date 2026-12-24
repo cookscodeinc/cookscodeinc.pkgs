@@ -15,7 +15,7 @@ docker_ce_os_unofficial_pkg_names:
   - "podman-docker"
 
 # Those of them that run containers or that somebody runs them with; docker-doc alone replaces nothing.
-docker_ce_os_engine_pkg_names: "{{ docker_ce_os_unofficial_pkg_names | difference(['docker-doc']) }}"
+docker_ce_os_engine_pkg_names: "{{ docker_ce_os_unofficial_pkg_names | reject('equalto', 'docker-doc') | list }}"
 
 docker_ce_os_pkg_names:
   - "containerd.io"
