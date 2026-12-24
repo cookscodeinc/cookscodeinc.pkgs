@@ -1,0 +1,6 @@
+---
+trivial:
+  - >-
+    tests - the suite makes the same checks in clearly less time: the nginx role's tests share the run of the role they
+    all begin with, the sites it must refuse are machines of one Ansible run, and Ansible's module code is not compiled
+    again for every module.
