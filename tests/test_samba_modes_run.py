@@ -46,6 +46,10 @@ elif name == "share_folder":
     elif not os.path.isdir(args["path"]):
         os.makedirs(args["path"])
         answer["changed"] = True
+if name == "apt" and args.get("purge") and args.get("autoremove"):  # krb5-config goes too, and deletes its file
+    krb5 = os.path.join(os.environ["ROOT"], "etc/krb5.conf")
+    if os.path.lexists(krb5):
+        os.remove(krb5)
 if name == "systemd":  # keeps masks as systemd does, and refuses to start a masked service
     state = os.path.join(os.environ["ROOT"], "state")
     os.makedirs(state, exist_ok=True)
@@ -424,8 +428,11 @@ def test_a_former_domain_controller_becomes_a_file_server(machine: Machine) -> N
     (machine.state / "missing-winbind").unlink()
     assert not calls(machine.run("samba", **ADDC), "samba-tool"), "addc after absent picks the domain up again"
     assert not undone()
-    machine.run("samba", **ADDC, samba_state="teardown")
-    assert undone() and not machine.conf.parent.exists() and not (machine.root / "var/lib/samba").exists()
+    for _ in range(2):
+        machine.run("samba", **ADDC, samba_state="teardown")
+        assert '["apt", ' in machine.record.read_text()  # the purge ran
+        assert undone() and not machine.conf.parent.exists() and not (machine.root / "var/lib/samba").exists()
+    assert machine.changed == 0
     for mode in ("standalone", "nt4_pdc"):
         done = machine.run("samba", samba_deployment_mode=mode, samba_admin_password=SECRET)
         assert services(done) == [(name, "restarted") for name in FILE_SERVICES]
@@ -478,12 +485,13 @@ def test_file_server_modes_unmask_what_they_start(machine: Machine, mode: str) -
     assert not machine.masked()
 
 
-def test_a_krb5_conf_somebody_else_wrote_since_is_left_alone(machine: Machine) -> None:
+@pytest.mark.parametrize("state", ["absent", "teardown"])
+def test_a_krb5_conf_somebody_else_wrote_since_is_left_alone(machine: Machine, state: str) -> None:
     krb5 = machine.root / "etc/krb5.conf"
     krb5.write_text("before\n")
     machine.run("samba", **ADDC)
     krb5.write_text("another role's, written since\n")
-    machine.run("samba", **ADDC, samba_state="absent")
+    machine.run("samba", **ADDC, samba_state=state)
     assert krb5.read_text() == "another role's, written since\n"
 
 

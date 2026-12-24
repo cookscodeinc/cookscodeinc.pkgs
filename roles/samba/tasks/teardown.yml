@@ -28,6 +28,20 @@
 - name: Stop Samba service — Uninstall and Purge
   ansible.builtin.include_tasks: uninstall.yml
 
+# With a domain controller's packages the purge takes krb5-config, and that package deletes /etc/krb5.conf, whoever
+# wrote it. The file is the host's own again by now (configure/server/addc/undo.yml): a copy of it outlives the purge.
+- name: Keep the host's krb5.conf while the packages are purged
+  ansible.builtin.command:
+    argv:
+      - "cp"
+      - "--no-dereference"
+      - "--preserve=all"
+      - "{{ samba_file.krb5_conf }}"
+      - "{{ samba_file.krb5_conf }}.pre-addc"
+    removes: "{{ samba_file.krb5_conf }}"
+  changed_when: false
+  when: samba_deployment_mode == 'addc'
+
 - name: Force deep purge of Samba packages and configuration from the OS
   ansible.builtin.apt:
     name: "{{ samba_pkg_names }}"
@@ -36,6 +50,13 @@
     autoremove: true
   become: true
   when: ansible_facts['os_family'] == 'Debian'
+
+- name: Put the host's krb5.conf back after the purge
+  ansible.builtin.command:
+    argv: ["mv", "--force", "{{ samba_file.krb5_conf }}.pre-addc", "{{ samba_file.krb5_conf }}"]
+    removes: "{{ samba_file.krb5_conf }}.pre-addc"
+  changed_when: false
+  when: samba_deployment_mode == 'addc'
 
 - name: Purge local identity databases and operational state slates
   ansible.builtin.file:

@@ -43,6 +43,7 @@ samba_standalone_kerberos: true      # take Kerberos tickets from the realm's KD
 - `samba_standalone_kerberos: true` writes `realm`, `kerberos method = dedicated keytab` and `dedicated keytab file` (`/etc/samba.keytab`, filled with the `cifs/` key by the kerberos role). A user who opens a share with a ticket is the Unix account of the same name (SSSD or local). Clients without a ticket, such as Windows or WinPE, still open shares with a name and password.
 - Guests are refused (`map to guest = never`), and there are no domain logons, logon scripts or profiles.
 - The `smb.conf` found on the first run is kept as `smb.conf.pre-standalone`.
+- Shares for accounts named in `valid_users` are proven on a real server; a share for a group (`type: group`) and the home shares do not work in this mode yet, because the role writes a domain's group and Samba then refuses everyone.
 
 ## Active Directory domain
 
@@ -86,6 +87,7 @@ samba_idmap_range_high: "999999"
 - `samba_ads_member_join` (default `false`) joins with `samba_admin_user` / `samba_admin_password`, skipped when `net ads testjoin` passes. A joined host without `/etc/samba.keytab` gets its keys on the next run, and the run stops when there are still none. (Samba 4.21 and later writes that file only as its setting `sync machine password to keytab` says, which this role does not write.)
 - `samba_ads_member_idmap_backend` (default empty, none written) maps the domain's users and groups: `sss` asks SSSD (needs the `sssd-winbind-idmap` package), `ad` reads rfc2307 IDs, `rid` derives them from SIDs. It needs a range of its own: `samba_idmap_range_low` to `samba_idmap_range_high` may not overlap 3000 to 7999, which `smb.conf` gives to all other domains, so the role's default range is refused.
 - The host needs SSSD running with the AD provider (the sssd role: `sssd_id_provider: ad`).
+- The join is proven on a real domain; the sign-in of domain users is not: with `rid` they were refused, and `sss` and `ad` were not run.
 
 Linux clients join with the sssd role (`sssd_id_provider: ad`, `sssd_ad_join: true`, `sssd_ad_ldap_id_mapping: false` for an rfc2307 domain).
 
