@@ -43,6 +43,12 @@ argument_specs:
         default: "https://download.docker.com"
         description: "The primary upstream URL base path used to fetch docker repository files."
 
+      docker_ce_replace_other_docker:
+        type: "bool"
+        default: false
+        description: "Debian and Ubuntu: replace another Docker that is installed, such as docker.io, with Docker CE.
+          The containers it runs stop and start once. With false the role stops before it changes anything."
+
       # -------------------------------------------------------------------------
       # CLI Plugins & Companion Packages
       # -------------------------------------------------------------------------

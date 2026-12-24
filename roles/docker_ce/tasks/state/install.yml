@@ -6,6 +6,7 @@
     name: "{{ docker_ce_unofficial_pkg_names | default([]) }}"
     state: "absent"
   become: true
+  when: ansible_facts['os_family'] != 'Debian'
 
 - name: Setup Docker Community Edition Package Repository
   ansible.builtin.include_role:
@@ -25,6 +26,36 @@
     repo_add_arch_server: "{{ docker_ce_arch_server | default(omit) }}"
   when: ansible_os_family in ['Debian', 'Redhat']
 
+# repo_add refreshes only when it changed something, so a run after a failed one would not notice that it still fails.
+- name: Read the package lists, Docker's repository among them, before anything is removed
+  ansible.builtin.apt:
+    update_cache: true
+  become: true
+  changed_when: false
+  when: ansible_facts['os_family'] == 'Debian'
+
+# One call of apt: it fetches everything first, and only then takes the old packages off and puts Docker CE on. A
+# repository or a download that fails leaves the machine's Docker running. The apt module cannot remove and install in
+# one call; apt-get removes a package whose name ends in "-".
+- name: Replace the other Docker with Docker Community Edition
+  ansible.builtin.command:
+    argv: >-
+      {{ ['apt-get', 'install', '--yes', '--option=Dpkg::Options::=--force-confdef',
+          '--option=Dpkg::Options::=--force-confold', '--option=DPkg::Lock::Timeout=60']
+         + docker_ce_pkg_names + (older | map('regex_replace', '$', '-') | list) }}
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  become: true
+  changed_when: true
+  vars:
+    installed: "{{ _docker_ce_dpkg.stdout.split()
+                    | select('match', '^installed:') | map('regex_replace', '^installed:', '') }}"
+    older: "{{ docker_ce_unofficial_pkg_names | intersect(installed) }}"
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - docker_ce_replace_other_docker | bool
+    - older | length > 0
+
 - name: Installing Docker Community Edition
   ansible.builtin.include_role:
     name: cookscodeinc.utils.pkg_manager
@@ -34,6 +65,27 @@
           + docker_ce_pkg_names | default([]) }}
     pkg_manager_state: present
     pkg_manager_update_cache: true
+
+# Where another Docker was removed, now or by an earlier run, its docker.socket can still be active without an open
+# file, and no engine starts: "no sockets found via socket activation". A service that runs or was not started stays.
+- name: Look whether the engine came up after the installation
+  ansible.builtin.command:
+    argv: ["systemctl", "is-active", "{{ docker_ce_service }}.service"]
+  register: _docker_ce_active
+  changed_when: false
+  failed_when: false
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Give an engine that did not come up a fresh socket
+  ansible.builtin.command:
+    argv: ["systemctl", "{{ docker_ce_step }}", "{{ docker_ce_service }}.socket", "{{ docker_ce_service }}.service"]
+  become: true
+  changed_when: true
+  loop: ["stop", "reset-failed", "start"]
+  loop_control:
+    loop_var: docker_ce_step
+    label: "systemctl {{ docker_ce_step }}"
+  when: _docker_ce_active.stdout | default('') in ['failed', 'activating']
 
 - name: Installing Docker Community Edition Compose Plugin
   ansible.builtin.package:

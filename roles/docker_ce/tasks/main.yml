@@ -1,10 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Gather target host package facts
-  ansible.builtin.package_facts:
-    manager: auto
-
 - name: Load Docker-CE OS-specific variables
   ansible.builtin.include_vars: "{{ docker_ce_vars }}"
   with_first_found:
@@ -12,6 +8,17 @@
   loop_control:
     loop_var: docker_ce_vars
     label: "Loading variables file: {{ docker_ce_vars }}"
+
+# Before the package facts: they cannot be read while two entries of Docker's repository contradict each other.
+- name: Look at the Docker and the entries of Docker's repository the machine has already
+  ansible.builtin.include_tasks: state/other_docker.yml
+  when:
+    - docker_ce_state | default('present') == 'present'
+    - ansible_facts['os_family'] == 'Debian'
+
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
 
 - name: Ensure Docker Community Edition is installed and configured
   ansible.builtin.include_tasks: state/install.yml

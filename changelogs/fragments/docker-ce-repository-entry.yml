@@ -1,0 +1,19 @@
+---
+breaking_changes:
+  - >-
+    docker_ce - on Debian and Ubuntu the role no longer replaces another Docker (``docker.io``, ``docker-compose``,
+    ``docker-compose-v2``, ``docker-buildx``, ``podman-docker``) by itself: it stops before the first change and names
+    what is installed. ``docker_ce_replace_other_docker`` (new, default false) allows it.
+bugfixes:
+  - >-
+    docker_ce - on a Debian or Ubuntu machine that already had an entry for Docker's repository, such as the one of
+    Docker's own instructions, the role added a second one with another key file, and apt read no sources any more
+    ("Conflicting values set for option Signed-By"). The role takes over a file that holds nothing but such entries.
+    Where the entry stands beside other repositories or in ``/etc/apt/sources.list``, it stops before the first change
+    and names the file and the line. A machine that has both entries is repaired by the next run.
+  - >-
+    docker_ce - the other Docker was removed before Docker's repository was set up, so a repository that could not be
+    used left the machine without Docker. It is replaced in one call of apt now, after apt has read the repository.
+  - >-
+    docker_ce - an engine that does not come up after the installation, because a Docker that was removed left its
+    ``docker.socket`` active without an open file, gets a fresh socket and is started.
