@@ -145,7 +145,7 @@ def run(tmp: Path, tasks_from: str, variables: dict, *, types: str = "", mounted
     extra = {"mdadm_device_prefix": str(tmp / "by-id") + "/", "mdadm_configuration_directory": str(tmp / "etc"),
              "mdadm_initramfs_command_override": [str(bindir / "update-initramfs"), "-u"],
              "mdadm_create_allowed": True, **variables}
-    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "ANSIBLE_ROLES_PATH": str(ROOT / "roles"),
+    env = {**os.environ, "PATH": f"{bindir}:{PLAYBOOK.parent}:{os.environ['PATH']}", "ANSIBLE_ROLES_PATH": str(ROOT / "roles"),
            "ANSIBLE_BECOME_EXE": str(bindir / "sudo"), "ANSIBLE_LOCALHOST_WARNING": "False", "ANSIBLE_NOCOLOR": "1",
            "FAKE_LOG": str(log), "FAKE_MD_STATE": str(tmp / "md"), "FAKE_TYPES": str(tmp / "types"),
            "FAKE_MOUNTED": str(tmp / "mounted"), "FAKE_PARTS": str(tmp / "parts"), "FAKE_SIGS": str(tmp / "sigs"),

@@ -97,7 +97,7 @@ def run(tmp: Path, state: str, **variables: object) -> tuple[int, str, list[str]
     }
     env = {
         **os.environ,
-        "PATH": f"{bindir}:{os.environ['PATH']}",
+        "PATH": f"{bindir}:{PLAYBOOK.parent}:{os.environ['PATH']}",
         "ANSIBLE_ROLES_PATH": str(ROOT / "roles"),
         "ANSIBLE_BECOME_EXE": str(bindir / "sudo"),
         "ANSIBLE_LOCALHOST_WARNING": "False",
