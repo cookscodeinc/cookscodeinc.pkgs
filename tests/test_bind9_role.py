@@ -79,8 +79,8 @@ def pattern() -> str:
                 "-e",
                 json.dumps(
                     {
-                        "bind9_second_level_domain": "jcook3701",
-                        "bind9_reverse_ip_address_space": "0.0.10",
+                        "bind9_second_level_domain": "example",
+                        "bind9_reverse_ip_address_space": "2.0.192",
                     }
                 ),
             ],
@@ -97,7 +97,7 @@ def pattern() -> str:
 
 
 def test_pattern_matches_only_the_roles_backup_copies() -> None:
-    """Names from a real /etc/bind (2026-12-11)."""
+    """Names as in a real /etc/bind (2026-12-11), in the documentation domain."""
     rule = re.compile(pattern())
     for name in (
         "named.conf.1235480.2026-08-06@08:08:00~",
@@ -105,8 +105,8 @@ def test_pattern_matches_only_the_roles_backup_copies() -> None:
         "named.conf.options.1247034.2026-08-06@09:58:55~",
         "named.conf.controls.219579.2026-06-09@04:03:43~",
         "named.conf.log.219610.2026-06-09@04:03:47~",
-        "db.jcook3701.zone.4166.2026-06-14@19:36:49~",
-        "db.reverse-0.0.10.zone.4166.2026-06-14@19:36:49~",
+        "db.example.zone.4166.2026-06-14@19:36:49~",
+        "db.reverse-2.0.192.zone.4166.2026-06-14@19:36:49~",
     ):
         assert rule.match(name), name
     for name in (
@@ -117,8 +117,8 @@ def test_pattern_matches_only_the_roles_backup_copies() -> None:
         "rndc.key",
         "db.local",
         "zones.rfc1918",
-        "db.jcook3701.zone",
-        "db.jcook3701.zone.signed",
+        "db.example.zone",
+        "db.example.zone.signed",
         "named.conf.keys.1.2026-06-14@19:36:49~",
         "named.conf.1235480.2026-08-06@08:08:00~.extra",
     ):
