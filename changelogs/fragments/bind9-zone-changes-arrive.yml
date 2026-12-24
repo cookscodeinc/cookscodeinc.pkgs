@@ -3,7 +3,7 @@ minor_changes:
   - >-
     bind9 - a run that ends without an error has loaded the zones on every name server. The primary asks each server of
     ``bind9_secondary_servers`` for the serial of every zone, and the run fails with the server and the zone when one
-    does not serve the new one within ``bind9_zone_timeout`` seconds (new, default 60).
+    does not serve the new one within ``bind9_zone_timeout`` seconds (new, default 60, for each zone).
   - >-
     bind9 - the new zone files and the new configuration are checked by BIND (``named-checkzone -k fail``,
     ``named-checkconf``) before one of them replaces a file, and host names and aliases before anything is written. A
@@ -14,6 +14,10 @@ minor_changes:
     not touched.
   - >-
     bind9 - ``bind9-dnsutils`` (``dig``) is installed with BIND on Debian and Ubuntu.
+known_issues:
+  - >-
+    bind9 - with zones that named signs itself, a run can fail, and go on failing, after named on the primary was
+    stopped or an older version of the role ran in between, although every name is served. The role's README says why.
 bugfixes:
   - >-
     bind9 - the serial of a zone was today's date with ``01``, so a second change on one day never reached named or

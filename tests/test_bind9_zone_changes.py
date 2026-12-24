@@ -402,6 +402,7 @@ def test_a_secondary_that_stays_behind_ends_a_run_that_changed_nothing_too(net: 
     assert net.recap["ns1"]["changed"] == 0
     assert "example.com: 192.0.2.2 serves serial 2026122401, ns2 serves serial 2026122301." in said
     assert "example.com: 192.0.2.3 serves serial 2026122301, ns1 serves serial 2026122401 (the zone file has" in said
+    assert "although that server is back, run it again after ten minutes: named waits about that long" in said
     net.path("ns2", "no-transfer").unlink()
     net.run()
     assert net.knows("ns2", "box")

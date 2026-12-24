@@ -29,6 +29,8 @@
         msg: >-
           Not every name server has the zones after {{ bind9_zone_timeout }} seconds.
           {{ __bind9_differences | join(' ') }}
+          If a run still ends here although that server is back, run it again after ten minutes: named waits about that
+          long before it asks a primary again that it could not reach.
       vars:
         __bind9_differences: >-
           {%- set differences = [] -%}

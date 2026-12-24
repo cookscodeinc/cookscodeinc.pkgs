@@ -23,9 +23,18 @@ A run that ends without an error has loaded the zones on every name server. One 
    with what it has.
 6. **Every name server is asked at the end.** The primary asks itself and each of `bind9_secondary_servers` for the serial
    of every zone, also those that are not part of the run, until all of them serve the same one. They get
-   `bind9_zone_timeout` seconds (default 60) for each zone; a machine that does not answer at all takes twice as long.
-   After that the run fails and names the server and the zone. It asks on every run, so a run that changes nothing does
-   not hide what an earlier one left behind.
+   `bind9_zone_timeout` seconds (default 60) for each zone, one zone after the other: with four zones and one server down
+   a run took five and a half minutes to fail. A machine that does not answer at all takes longer still. The message names
+   the server and the zone. The role asks on every run, so a run that changes nothing does not hide what an earlier one
+   left behind.
+
+If a run still fails there although the server is back, run it again after ten minutes. named waits about that long before
+it asks a primary again that it could not reach, or that refused it the zone, and `rndc` does not shorten the wait.
+
+Known limit, only for zones that named signs itself (`inline-signing`): after named on the primary was stopped, or after an
+older version of this role ran in between, a run can fail at the last step, and so can every run after it, although every
+name is served on every server. named then leaves the serial of the signed zone lower than the one in the zone file, and
+the role takes that for a zone that has not arrived.
 
 The turns need Ansible's default strategy (`linear`). The primary has to reach the secondaries on `bind9_dns_port`, and
 they have to answer it (its address belongs to `bind9_ip_address_space`).
