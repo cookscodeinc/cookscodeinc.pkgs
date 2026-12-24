@@ -63,12 +63,13 @@ Every role that brings in `docker_ce` stops there too.
   packages (`docker-doc` too) and installs Docker CE. A repository or a download that fails leaves the old Docker in place and
   running. Only an error while the packages themselves are exchanged can leave the machine between the two.
 - Running containers stop with the old engine. With the new one those start again whose restart policy says so (`always`,
-  `unless-stopped`); the others stay stopped.
-- When the new engine does not come up because the old one left its `docker.socket` behind, the role starts both afresh.
-- Images, containers and volumes stay in `/var/lib/docker`, the folder of both engines (`docker_ce_data_root`). The new engine
-  shows them only when it uses the same storage driver. This role writes `overlay2` (`docker_ce_storage_driver`), which is what
-  Docker before version 29 uses. A Docker 29 that started with an empty folder uses containerd's store instead, and its
-  containers and images do not show up after the exchange. Look before you allow it: `docker info --format '{{ .Driver }}'`.
+  `unless-stopped`); the others stay stopped. They stop and start a second time when the role's `daemon.json` differs from
+  the one that was there, because the new engine is restarted for it.
+- Images, containers and volumes stay in `/var/lib/docker`, the folder of both engines. The new engine shows them only when it
+  uses the same folder and the same storage driver, and this role writes both into `daemon.json`: `docker_ce_data_root` and
+  `docker_ce_storage_driver` (`overlay2`, which is what Docker before version 29 uses). A Docker 29 that started with an empty
+  folder uses containerd's store instead, and its containers and images do not show up after the exchange. Look before you
+  allow it, and set the two to what this says: `docker info --format '{{ .DockerRootDir }} {{ .Driver }}'`.
 - `/etc/docker/daemon.json` is written by this role; what was in it goes (`docker_ce_manage_config`).
 - The command `docker-compose` goes with its package; Docker CE has `docker compose`.
 
@@ -90,7 +91,14 @@ role looks for other entries of the repository it sets up (`docker_ce_download_u
 - The key file of the other entry stays (`/etc/apt/keyrings/docker.asc`, for example): the role did not make it.
 - When the repository cannot be used after that, the role stops. The other entry is gone by then, no package was removed, and
   the next run goes on from there.
-- Where Docker CE is installed already, the role leaves apt's sources alone.
+- Where Docker CE is installed already, the role leaves the entry it came from alone, unless its own is there too.
+
+## An engine that does not run
+
+A Docker that was removed can leave its `docker.socket` behind, open for systemd but without its file, and then no engine
+starts ("no sockets found via socket activation"). When the engine is not up after the installation, the role puts the old
+socket and the failed starts away and starts it again. Every run ends with a look at the service: one that failed stops the
+run with a sentence. On a machine that had Docker CE before, an engine that somebody stopped is left alone.
 
 ## Daily cleanup
 

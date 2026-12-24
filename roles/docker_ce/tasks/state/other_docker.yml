@@ -13,35 +13,42 @@
   changed_when: false
   # 1: it does not know one of them
   failed_when: _docker_ce_dpkg.rc not in [0, 1]
+  check_mode: false
 
 - name: Stop where another Docker is installed that nobody asked to replace
   ansible.builtin.assert:
     that: found | length == 0
     fail_msg: >-
-      This machine has another Docker installed: {{ found | join(', ') }}. Nothing was changed. This role would
-      replace it with Docker CE, and the containers it runs would stop and start once. To allow that, set
-      docker_ce_replace_other_docker to true and run this again.
+      This machine has another Docker installed ({{ found | join(', ') }}) and nothing was changed: to let this role
+      replace it with Docker CE, set docker_ce_replace_other_docker to true; the containers it runs then stop, and start
+      again with the new engine as their restart policy says.
     quiet: true
   vars:
-    installed: "{{ _docker_ce_dpkg.stdout.split()
-                    | select('match', '^installed:') | map('regex_replace', '^installed:', '') }}"
-    found: "{{ docker_ce_engine_pkg_names | intersect(installed) }}"
+    found: "{{ docker_ce_engine_pkg_names | select('in', docker_ce_installed_pkg_names) | list }}"
   when:
     - not docker_ce_replace_other_docker | bool
-    - ('installed:' ~ docker_ce_pkg_names[0]) not in _docker_ce_dpkg.stdout.split()
+    - docker_ce_pkg_names[0] not in docker_ce_installed_pkg_names
 
-- name: Take over other apt entries of Docker's repository
-  when: ('installed:' ~ docker_ce_pkg_names[0]) not in _docker_ce_dpkg.stdout.split()
+- name: Find the files apt reads its sources from
+  ansible.builtin.find:
+    paths: "{{ docker_ce_apt.directory }}"
+    patterns: ["^[A-Za-z0-9_.-]+\\.(list|sources)$"]
+    use_regex: true
+    file_type: any
   become: true
-  block:
-    - name: Find the files apt reads its sources from
-      ansible.builtin.find:
-        paths: "{{ docker_ce_apt.directory }}"
-        patterns: ["^[A-Za-z0-9_.-]+\\.(list|sources)$"]
-        use_regex: true
-        file_type: any
-      register: _docker_ce_apt_files
+  register: _docker_ce_apt_files
 
+# A machine with Docker CE keeps the entry it was installed from, unless the role's own is there too: apt wants one.
+- name: Take over other apt entries of Docker's repository
+  when: >-
+    docker_ce_pkg_names[0] not in docker_ce_installed_pkg_names
+    or docker_ce_apt.own in _docker_ce_apt_files.files | map(attribute='path')
+  become: true
+  vars:
+    entries: >-
+      {{ _docker_ce_apt_texts.results
+         | cookscodeinc.pkgs.apt_repository_entries(docker_ce_debian_uris, docker_ce_apt.main) }}
+  block:
     - name: Read the files, all but the role's own
       ansible.builtin.slurp:
         src: "{{ apt_file }}"
@@ -54,32 +61,21 @@
       register: _docker_ce_apt_texts
       # A machine without a main sources.list, or with a link that leads nowhere: there is nothing to read.
       failed_when: false
+      no_log: true  # an address can carry a password
 
     - name: Stop where an entry of Docker's repository is not alone in its file
       ansible.builtin.assert:
-        that: not (entries.lines and (entries.others or apt_text.apt_file == docker_ce_apt.main))
+        that: entries.beside_others | length == 0
         fail_msg: >-
-          {{ apt_text.apt_file }}, line {{ entries.lines | join(' and ') }}, has an entry for
-          {{ docker_ce_debian_uris }}, the repository this role sets up itself, and apt accepts only one.
-          Nothing was changed. Remove that entry from the file, leave the others there, and run this again.
+          {{ entries.beside_others | join(', and ') }}, has an entry for {{ docker_ce_debian_uris }}, the repository
+          this role sets up itself, and apt accepts only one, so nothing was changed: remove that entry from the file,
+          leave the others there, and run this again.
         quiet: true
-      vars:
-        entries: >-
-          {{ apt_text.content | b64decode
-             | cookscodeinc.pkgs.apt_repository_entries(docker_ce_debian_uris, apt_text.apt_file) }}
-      loop: "{{ _docker_ce_apt_texts.results | selectattr('content', 'defined') }}"
-      loop_control:
-        loop_var: apt_text
-        label: "{{ apt_text.apt_file }}"
 
     - name: Remove the files that hold nothing but entries of Docker's repository
       ansible.builtin.file:
-        path: "{{ apt_text.apt_file }}"
+        path: "{{ apt_file }}"
         state: absent
-      when: >-
-        (apt_text.content | b64decode
-         | cookscodeinc.pkgs.apt_repository_entries(docker_ce_debian_uris, apt_text.apt_file)).lines | length > 0
-      loop: "{{ _docker_ce_apt_texts.results | selectattr('content', 'defined') }}"
+      loop: "{{ entries.files }}"
       loop_control:
-        loop_var: apt_text
-        label: "{{ apt_text.apt_file }}"
+        loop_var: apt_file

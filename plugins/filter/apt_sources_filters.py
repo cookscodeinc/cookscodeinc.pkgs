@@ -3,6 +3,7 @@
 """Finds the entries of one repository in apt's files of sources."""
 
 import re
+from base64 import b64decode
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -12,14 +13,15 @@ DOCUMENTATION = """
     version_added: "1.0.0"
     short_description: Find the apt entries of one repository.
     description:
-        - Reads the text of a file of apt sources, one line for each entry (.list) or deb822 (.sources).
-        - Returns the line numbers of the repository's entries, and whether the file has entries of others too.
+        - Reads files of apt sources, one line for each entry (.list) or deb822 (.sources).
+        - Returns the files that hold nothing but entries of the repository (files), and the places of its entries in
+          files that hold entries of others too, or in the main file (beside_others), such as "/etc/apt/all.list, line 3".
         - Comments and deb822 entries with "Enabled no" are not read by apt and are no entries of the repository.
           An entry with "Enabled no" of another repository counts as an entry of others.
     positional_arguments_description:
-        - text: The text of the file.
+        - texts: The results of ansible.builtin.slurp in a loop over the files. One without content is passed over.
         - uri: The repository's URI; a slash at its end makes no difference.
-        - path: The file's name, whose ending says how it is written.
+        - main: The path of apt's main file, which is never a file of one repository.
 """
 
 ONE_LINE = re.compile(r"^\s*deb(?:-src)?\s+(?:\[[^\]]*\]\s*)?(\S+)")
@@ -51,17 +53,23 @@ def _deb822(lines: list[str]) -> Iterator[tuple[int, list[str], bool]]:
             at = number if name == "uris" else at
 
 
-def apt_repository_entries(text: str, uri: str, path: str) -> dict[str, Any]:
-    """Return {"lines": [line numbers of the repository's entries], "others": entries of other repositories?}."""
-    entries = _deb822 if path.endswith(".sources") else _one_line
-    lines: list[int] = []
-    others = False
-    for number, uris, enabled in entries(text.splitlines()):
-        same = [found.rstrip("/") == uri.rstrip("/") for found in uris]
-        if any(same) and enabled:
-            lines.append(number)
-        others = others or not all(same)
-    return {"lines": lines, "others": others}
+def apt_repository_entries(texts: list[dict[str, Any]], uri: str, main: str) -> dict[str, list[str]]:
+    """Sort the files with entries of the repository into those of its own and those it shares with others."""
+    found: dict[str, list[str]] = {"files": [], "beside_others": []}
+    for path, content in ((text["source"], text["content"]) for text in texts if "content" in text):
+        entries = _deb822 if path.endswith(".sources") else _one_line
+        lines: list[str] = []
+        others = path == main
+        for number, uris, enabled in entries(b64decode(content).decode(errors="replace").splitlines()):
+            same = [address.rstrip("/") == uri.rstrip("/") for address in uris]
+            if any(same) and enabled:
+                lines.append(str(number))
+            others = others or not all(same)
+        if lines and others:
+            found["beside_others"].append(f"{path}, line {' and '.join(lines)}")
+        elif lines:
+            found["files"].append(path)
+    return found
 
 
 class FilterModule:
