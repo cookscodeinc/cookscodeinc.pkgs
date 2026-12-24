@@ -42,7 +42,7 @@
 
 - name: "DEBUG: Check the zone files"
   ansible.builtin.command:
-    argv: ["named-checkzone", "{{ zone.name }}", "{{ zone.path }}/{{ zone.filename }}"]
+    argv: ["named-checkzone", "-k", "fail", "{{ zone.name }}", "{{ zone.path }}/{{ zone.filename }}"]
   register: __bind9_debug_checkzone
   changed_when: false
   failed_when: false

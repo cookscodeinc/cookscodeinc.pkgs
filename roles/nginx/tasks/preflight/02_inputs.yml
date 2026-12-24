@@ -1,0 +1,108 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# A setting is written as it is given or refused here with the site's name, never left out: a site must not be more open
+# than its settings say.
+- name: Check the sites passed in nginx_sites
+  when: nginx_state | default('present') == 'present'
+  vars:
+    # One entry for each site and one for each of its locations: [the site, the site itself or the location].
+    nginx_places: >-
+      {{ (nginx_sites | zip(nginx_sites) | list) + (nginx_sites | subelements('locations', skip_missing=True)) }}
+    nginx_place_label: "{{ nginx_place.0.name }} {{ nginx_place.1.location_path | default('') }}"
+  block:
+    - name: Validate the sites
+      ansible.builtin.assert:
+        that:
+          - nginx_sites | map(attribute='name', default='') | select('match', '^[a-z0-9][a-z0-9._-]*$') | list | length
+            == nginx_sites | length
+          - nginx_sites | map(attribute='name') | unique | list | length == nginx_sites | length
+        fail_msg: "Every entry of nginx_sites needs a unique name made of a-z, 0-9, '.', '_' and '-'."
+
+    # A misspelt key would be ignored: "restrict" instead of "restricted" would leave the site open to everyone.
+    - name: Validate the keys of each site and location
+      ansible.builtin.assert:
+        that:
+          - nginx_place_unknown | length == 0
+        fail_msg: >-
+          Site {{ nginx_place_label | trim }}: the role does not know {{ nginx_place_unknown | join(', ') }} here.
+          It knows {{ nginx_place_known | join(', ') }}.
+        quiet: true
+      loop: "{{ nginx_places }}"
+      loop_control:
+        loop_var: nginx_place
+        label: "{{ nginx_place_label }}"
+      vars:
+        nginx_place_known: >-
+          {{ (nginx_site_only_keys if nginx_place.1 == nginx_place.0 else []) + nginx_location_keys }}
+        nginx_place_unknown: "{{ nginx_place.1 | list | reject('in', nginx_place_known) | list }}"
+
+    - name: Validate who may use each site and location
+      ansible.builtin.assert:
+        that:
+          - nginx_place.1.allowed_ips | default([]) is not string
+          - (nginx_place.1.restricted | default(false) is truthy) == (nginx_place_clients | length > 0)
+        fail_msg: >-
+          Site {{ nginx_place_label | trim }}: "restricted: true" and its clients go together. Name the clients in
+          allowed_ips (a list) or allowed_subnet, or leave all three out.
+        quiet: true
+      loop: "{{ nginx_places }}"
+      loop_control:
+        loop_var: nginx_place
+        label: "{{ nginx_place_label }}"
+      vars:
+        nginx_place_clients: >-
+          {{ (nginx_place.1.allowed_ips | default([], true))
+             + ([nginx_place.1.allowed_subnet | default('', true)] | select | list) }}
+
+    # nginx answers a redirect before it looks at the client's address, so a redirect cannot be limited.
+    - name: Validate what each site and location does
+      ansible.builtin.assert:
+        that:
+          - nginx_place_does | length <= (0 if nginx_place.1.locations is defined else 1)
+          - >-
+            'redirect_target' not in nginx_place_does
+            or nginx_place | selectattr('restricted', 'defined') | selectattr('restricted') | list | length == 0
+        fail_msg: >-
+          Site {{ nginx_place_label | trim }} has {{ nginx_place_does | join(', ') }}. Give one of proxy_pass,
+          redirect_target and fastcgi_pass, inside an entry of locations when the site has locations; and no
+          redirect_target in a site or location that is restricted, because nginx would redirect every client.
+        quiet: true
+      loop: "{{ nginx_places }}"
+      loop_control:
+        loop_var: nginx_place
+        label: "{{ nginx_place_label }}"
+      vars:
+        nginx_place_does: >-
+          {{ ['proxy_pass', 'redirect_target', 'fastcgi_pass'] | select('in', nginx_place.1) | list }}
+
+    # nginx prefers a pattern ("~ ...") to a plain path, takes the first pattern that fits, and looks at no pattern
+    # under a "^~ ..." path: beside an open "~ \.php$", a limited "/admin/" would leave /admin/index.php open.
+    - name: Validate that no open location wins over a limited one
+      ansible.builtin.assert:
+        that:
+          - nginx_site_locations | rejectattr('location_path', 'defined') | list | length == 0
+          - nginx_site_patterns | length == 0 or nginx_site_limited_plain | length == 0
+          - nginx_site_pattern_limits == nginx_site_pattern_limits | sort(reverse=true)
+          - 1 not in nginx_site_pattern_limits or 0 not in nginx_site_final_limits
+        fail_msg: >-
+          Site {{ nginx_site.name }}: every entry of locations needs a location_path. In a site with a pattern location
+          ("~ ..."), write each restricted location as a pattern too (for example "~ ^/admin/"), list it before the
+          open patterns, and write no open location with "^~"; otherwise nginx answers from the open one.
+        quiet: true
+      loop: "{{ nginx_sites }}"
+      loop_control:
+        loop_var: nginx_site
+        label: "{{ nginx_site.name }}"
+      vars:
+        nginx_site_locations: "{{ nginx_site.locations | default([]) }}"
+        nginx_site_patterns: "{{ nginx_site_locations | selectattr('location_path', 'match', ' *~') | list }}"
+        nginx_site_limited_plain: >-
+          {{ nginx_site_locations | rejectattr('location_path', 'match', ' *(~|\^~|=|@)')
+             | map(attribute='restricted', default=false) | select | list }}
+        # In the order of the list, 1 for a restricted location and 0 for an open one: the patterns, and the "^~" paths.
+        nginx_site_pattern_limits: >-
+          {{ nginx_site_patterns | map(attribute='restricted', default=false) | map('ternary', 1, 0) | list }}
+        nginx_site_final_limits: >-
+          {{ nginx_site_locations | selectattr('location_path', 'match', ' *\^~')
+             | map(attribute='restricted', default=false) | map('ternary', 1, 0) | list }}

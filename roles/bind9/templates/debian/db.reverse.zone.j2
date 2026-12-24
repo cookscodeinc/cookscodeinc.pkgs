@@ -23,7 +23,7 @@
 {%- set network = bind9_reverse_network | default(bind9_ip_address_space) ~ '.' -%}
 $TTL 86400
 @   IN  SOA     {{ bind9_primary_hostname }}.{{ bind9_domain_name }}. root.{{ bind9_domain_name }}. (
-        {{ ansible_date_time.year }}{{ ansible_date_time.month }}{{ ansible_date_time.day }}01  ;Serial
+        {{ bind9_zone_serial }}  ;Serial, higher with every change
         3600        ;Refresh
         1800        ;Retry
         604800      ;Expire

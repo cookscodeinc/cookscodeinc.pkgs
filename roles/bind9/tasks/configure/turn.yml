@@ -1,0 +1,143 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# One name server's turn. configure/main.yml includes this file once for each name server of the run, the primary first,
+# so the next server is only touched when the one before it serves its zones with the new files.
+- name: Load the new files on this name server
+  when: inventory_hostname == __bind9_server_in_turn
+  block:
+    - name: Leave this server alone when one before it did not come through
+      ansible.builtin.assert:
+        that:
+          - __bind9_not_through | length == 0
+        fail_msg: >-
+          {{ __bind9_not_through | join(', ') }} did not come through its turn, so nothing was changed on
+          {{ inventory_hostname }}: it goes on with the files and the zones it has.
+        quiet: true
+      vars:
+        __bind9_not_through: >-
+          {{ __bind9_turns[:__bind9_turns.index(inventory_hostname)] | map('extract', hostvars)
+             | rejectattr('__bind9_came_through') | map(attribute='inventory_hostname') | list }}
+
+    # Still there from an earlier run: that one stopped before named had taken its files.
+    - name: Leave a note until named has taken the new files
+      ansible.builtin.copy:
+        content: "A run of the role bind9 stopped before named had loaded its files. The next run reloads named.\n"
+        dest: "{{ bind9_file.reload_pending }}"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+      register: __bind9_note
+      changed_when: __bind9_note is not changed
+      notify: RNDC Reload
+
+    - name: Generate Template files needed for Bind9 configuration
+      ansible.builtin.include_tasks: "os/{{ ansible_facts['os_family'] | lower }}.yml"
+
+    - name: Look which zones named has not loaded as they are now
+      ansible.builtin.command:
+        argv: "{{ __bind9_zone_status }}"
+      register: __bind9_loaded
+      changed_when: not (__bind9_is_loaded | bool)
+      failed_when: false
+      check_mode: false
+      loop: "{{ bind9_zones }}"
+      loop_control:
+        loop_var: zone
+        label: "{{ zone.name }}"
+      notify: RNDC Reload
+
+    # For a zone without dynamic updates everything is in the zone file. A journal of an older file beside it makes
+    # named refuse the zone when it loads it for the first time.
+    - name: Remove the journal of a zone that named has not loaded at all
+      ansible.builtin.file:
+        path: "{{ zone.0.zone.path }}/{{ zone.0.zone.filename }}.{{ zone.1 }}"
+        state: absent
+      loop: >-
+        {{ __bind9_loaded.results | rejectattr('stdout', 'search', '(?m)^serial: [1-9]') | product(['jnl', 'jbk'])
+           | list }}
+      loop_control:
+        loop_var: zone
+        label: "{{ zone.0.zone.filename }}.{{ zone.1 }}"
+      when:
+        - bind9_is_primary | bool
+        - not (bind9_enable_dydns | bool)
+
+    # Two tasks: the reload is left out after a start, and "changed" must not come from the second one.
+    - name: Ensure Bind9 service is started
+      ansible.builtin.systemd:
+        name: "{{ bind9_service }}"
+        state: started
+      register: __bind9_started
+
+    - name: Ensure Bind9 service starts with the machine
+      ansible.builtin.systemd:
+        name: "{{ bind9_service }}"
+        enabled: true
+
+    - name: Reload named now, before the next server has its turn
+      ansible.builtin.meta: flush_handlers
+
+    - name: Require every zone as it is in its file
+      when:
+        - bind9_is_primary | bool
+        - not ansible_check_mode
+      block:
+        - name: Wait until named has loaded every zone
+          ansible.builtin.command:
+            argv: "{{ __bind9_zone_status }}"
+          register: __bind9_loaded
+          changed_when: false
+          until: __bind9_is_loaded | bool
+          retries: "{{ __bind9_attempts }}"
+          delay: 2
+          loop: "{{ bind9_zones }}"
+          loop_control:
+            loop_var: zone
+            label: "{{ zone.name }}"
+      rescue:
+        - name: Stop when named has not loaded a zone
+          ansible.builtin.fail:
+            msg: >-
+              named on {{ inventory_hostname }} has not loaded {{ __bind9_not_loaded | join(', ') }}. Its reason is in
+              {{ bind9_file.log_file }}.
+          vars:
+            __bind9_not_loaded: >-
+              {%- set zones = [] -%}
+              {%- for result in __bind9_loaded.results if result is failed -%}
+                {%- set serial = result.stdout | default('') | regex_search('(?m)^serial: ([1-9][0-9]*)', '\\1') -%}
+                {%- set _ = zones.append(result.zone.name
+                    ~ (' with serial ' ~ __bind9_zone_serials[result.zone.name]
+                       if result.zone.name in __bind9_zone_serials else '')
+                    ~ ' (it has ' ~ (serial | first if serial else 'no such zone') ~ ')') -%}
+              {%- endfor -%}
+              {{ zones }}
+
+    - name: Require the zones of the primary on this server
+      when:
+        - not (bind9_is_primary | bool)
+        - not ansible_check_mode
+      block:
+        # The primary tells its secondaries about a change once; this asks it again for a message that got lost.
+        - name: Let named ask the primary for changes now
+          ansible.builtin.command:
+            argv: ["rndc", "-p", "{{ bind9_controls.port }}", "refresh", "{{ zone.name }}"]
+          changed_when: false
+          failed_when: false
+          loop: "{{ bind9_zones }}"
+          loop_control:
+            loop_var: zone
+            label: "{{ zone.name }}"
+
+        - name: Wait for the zones of the primary
+          ansible.builtin.include_tasks: served.yml
+
+    - name: Take the note away
+      ansible.builtin.file:
+        path: "{{ bind9_file.reload_pending }}"
+        state: absent
+      changed_when: false
+
+    - name: Let the next server have its turn
+      ansible.builtin.set_fact:
+        __bind9_came_through: true

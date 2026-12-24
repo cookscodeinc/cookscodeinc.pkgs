@@ -27,6 +27,7 @@
     loop_var: client_fqdn
     label: "Creates tsig key at {{ key_dir }}"
 
+# Only a key that was made just now: for one that is there, stdout is Ansible's own "skipped, since ... exists".
 - name: Save each TSIG key to file
   ansible.builtin.copy:
     content: "{{ key.stdout }}"
@@ -41,17 +42,7 @@
     loop_var: key
     label: "Writing key file for {{ key.client_fqdn | default('skipped') }}"
   when:
-    - key.stdout is defined
-    - key.stdout | length > 0
-
-- name: Generate named.conf.keys from saved TSIG keys
-  ansible.builtin.template:
-    src: "{{ ansible_facts['os_family'] | lower }}/named.conf.keys.j2"
-    dest: "{{ bind9_file.named_conf_keys }}"
-    owner: "{{ bind9_user }}"
-    group: "{{ bind9_group }}"
-    mode: "0640"
-  when:
-    - ansible_facts['os_family'] == 'Debian'
+    - key is changed
+    - key.stdout | default('') | length > 0
 
   # TODO: Need to setup template options for RHEL.

@@ -16,5 +16,10 @@ vagrant_build_dir: "{{ '/vagrant_builds/' + vagrant_vm_name }}"
 vagrant_roles:
   - role: cookscodeinc.pkgs.nginx
     vars:
-      nginx_enabled_sites:
-        - { server_vars: plex.yml }
+      nginx_sites:
+        - name: "plex"
+          server_name: "plex"
+          listen: 80
+          root: "/var/lib/plexmediaserver"
+          location_path: "/"
+          autoindex: "on"

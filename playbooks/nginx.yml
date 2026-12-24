@@ -6,9 +6,17 @@
   gather_facts: true
   become: true
   vars:
-    # Use this variable to chose sites.
-    nginx_enabled_sites:
-      - { server_vars: pxeboot.yml }
-      - { server_vars: mixxx.yml }
+    # Sites to serve (keys in roles/nginx/README.md).
+    nginx_sites:
+      - name: "pxeboot"
+        server_name: "pxeboot"
+        root: "/var/www/html/pxe"
+        location_path: "/"
+        autoindex: "on"
+      - name: "mixxx"
+        server_name: "mixxx"
+        root: "/var/www/mixxx"
+        location_path: "/stream/"
+        autoindex: "on"
   roles:
     - nginx

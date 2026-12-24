@@ -42,7 +42,8 @@ argument_specs:
         required: false
         description: "Collection of individual DNS resource record objects (A, AAAA, CNAME,
           MX, TXT) used to build zone contents. A record may set subdomain (for example agents) to be named
-          hostname.subdomain inside the zone, with its PTR record to match."
+          hostname.subdomain inside the zone, with its PTR record to match. Host names and aliases are checked before
+          anything is written."
       bind9_top_level_domain:
         type: str
         default: "com"
@@ -71,7 +72,8 @@ argument_specs:
         default: false
         required: false
         description: "Enables Dynamic DNS (DDNS) zone transaction modifications, allowing
-          automated clients to push runtime entry updates."
+          automated clients to push runtime entry updates. The role then writes a zone file once, and never over the
+          one named keeps."
       bind9_dydns_update_servers:
         type: list
         elements: str
@@ -163,6 +165,12 @@ argument_specs:
         required: false
         description: "Remove the dated backup copies (<file>.<pid>.<date>@<time>~) that earlier versions of this role
           left next to the files it writes. Only those copies are removed."
+      bind9_zone_timeout:
+        type: int
+        default: 60
+        required: false
+        description: "Seconds a zone may take until named has loaded it, and then until every other name server has
+          fetched it from the primary. After that the run fails and names the server and the zone."
       bind9_debug_mode:
         type: bool
         default: false

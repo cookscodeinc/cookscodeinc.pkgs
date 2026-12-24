@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# named refuses a whole zone for one wrong name in it.
+- name: Require names that a zone can have
+  ansible.builtin.assert:
+    that:
+      - __bind9_refused_names | length == 0
+    fail_msg: >-
+      bind9_zone_records: this cannot be a name in {{ bind9_domain_name }}: {{ __bind9_refused_names | join(', ') }}.
+      A name is made of letters, digits and hyphens, with a letter or digit at both ends; dots separate its parts.
+      Nothing was changed.
+    quiet: true
+  when: bind9_state | default('present') == 'present'
+
+# The zone files, which only the primary writes, name it.
+- name: Require a name for the first name server
+  ansible.builtin.assert:
+    that:
+      - bind9_primary_hostname | length > 0
+    fail_msg: >-
+      bind9_zone_records has no record with the address of the primary name server (the first of bind9_primary_servers:
+      '{{ bind9_primary_ip }}'), so {{ bind9_domain_name }} would name no name server and named would refuse it.
+      Nothing was changed.
+    quiet: true
+  when:
+    - bind9_state | default('present') == 'present'
+    - bind9_is_primary | bool

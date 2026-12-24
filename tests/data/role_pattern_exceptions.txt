@@ -19,7 +19,6 @@ bash: no tasks/preflight
 bash: no tasks/state/install.yml
 bash: no tasks/state/teardown.yml
 bash: no tasks/state/uninstall.yml
-bind9: no tasks/preflight
 bind9: no tasks/state/install.yml
 bind9: no tasks/state/teardown.yml
 bind9: no tasks/state/uninstall.yml
@@ -151,12 +150,6 @@ nfs_utils: no tasks/preflight
 nfs_utils: vars/archlinux.yml name without nfs_utils_os_
 nfs_utils: vars/debian.yml name without nfs_utils_os_
 nfs_utils: vars/redhat.yml name without nfs_utils_os_
-nginx: no tasks/preflight
-nginx: no tasks/state/install.yml
-nginx: no tasks/state/teardown.yml
-nginx: no tasks/state/uninstall.yml
-nginx: vars/debian.yml name without nginx_os_
-nginx: vars/redhat.yml name without nginx_os_
 nvidia: no tasks/preflight
 nvidia: vars/debian.yml name without nvidia_os_
 nvidia_container_toolkit: no tasks/preflight

@@ -19,6 +19,12 @@ vagrant_forwarded_ports:
 vagrant_roles:
   - role: cookscodeinc.pkgs.nginx
     vars:
-      # This matches the filename vars/pxeboot.yml in your role
-      nginx_enabled_sites:
-        - { server_vars: default.yml }
+      nginx_sites:
+        - name: "default"
+          server_name: "_"
+          listen: 80
+          root: "/var/www/html"
+          location_path: "/"
+          autoindex: "on"
+          autoindex_exact_size: "off"
+          autoindex_localtime: "on"
