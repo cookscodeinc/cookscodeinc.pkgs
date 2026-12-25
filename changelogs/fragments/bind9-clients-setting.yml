@@ -1,0 +1,8 @@
+---
+minor_changes:
+  - >-
+    bind9 - ``bind9_acl_clients``, the clients that a name server answers, is a setting of the role now. The default is
+    what it was (the host itself and ``bind9_ip_address_space`` with ``bind9_prefix_length``). A site can add networks,
+    for example those of containers on the name server's own host. A list that leaves out the host itself or one of the
+    name servers, or that is open to everybody, stops the run before anything is changed. An inventory that has set
+    ``bind9_acl_clients`` before had no effect with it; now it has.
