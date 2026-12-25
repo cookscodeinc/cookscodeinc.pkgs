@@ -63,4 +63,7 @@ jobs:
           # Run it as a throwaway unprivileged account, exactly like a developer workstation.
           useradd --create-home --uid 10001 --shell /bin/bash ci
           chown -R ci:ci .
-          runuser -u ci -- env HOME=/home/ci make CI=1 test
+          # Two workers (pytest-xdist), one for each processor a job is planned with. "--dist loadfile" has to stay:
+          # it keeps each test file whole on one worker. Tests of a file share runs of a role, and
+          # tests/test_bind9_zone_changes.py starts all of its tests at once: split up, each worker does it all.
+          runuser -u ci -- env HOME=/home/ci PYTEST_ADDOPTS="-n 2 --dist loadfile" make CI=1 test
