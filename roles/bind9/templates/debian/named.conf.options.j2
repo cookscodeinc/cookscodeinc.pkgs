@@ -23,7 +23,7 @@
 {%- macro named_conf_options() -%}
 # Limit access to local network and home LAN
 acl "clients" {
-{% for client in bind9_acl_clients | default(['127.0.0.1', '192.168.0.0/24']) %}
+{% for client in bind9_acl_clients %}
 	{{ client }};
 {% endfor %}
 };
