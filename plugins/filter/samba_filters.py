@@ -24,7 +24,7 @@ from typing import Any
 
 DOCUMENTATION = """
     name: to_ntlm
-    author: Jared W. Cook (jcook3701)
+    author: Jared W. Cook
     version_added: "1.0.0"
     short_description: Convert a plaintext password into an NTLM MD4 hash.
     description:
