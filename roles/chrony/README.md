@@ -9,8 +9,8 @@ NTP (Network Time Protocol), a networking protocol used to synchronize the clock
 | `chrony_state` | `present` | String | `present`, `absent`, `teardown` | Controls the lifecycle state of the Chrony service and package. |
 | `chrony_is_server` | `false` | Boolean | `true`, `false` | Controls whether this host acts as an NTP server for other clients. |
 | `chrony_enable_nts` | `false` | Boolean | `true`, `false` | Enables Network Time Security (NTS) for secure upstream time synchronization. |
-| `chrony_upstream_servers` | `[]` | List | Strings (IPs / FQDNs) | A list of upstream NTP servers or NTS-enabled endpoints to sync time from. |
-| `chrony_allow_networks` | `[]` | List | Strings (Subnets / CIDRs) | A list of subnets or IP ranges allowed to query this Chrony server (used when `chrony_is_server` is `true`). |
+| `chrony_upstream_servers` | three public servers (`defaults/main.yml`) | List | Strings (IPs / FQDNs) | A list of upstream NTP servers or NTS-enabled endpoints to sync time from. |
+| `chrony_allow_networks` | `[192.168.1.0/24]` | List | Strings (Subnets / CIDRs) | A list of subnets or IP ranges allowed to query this Chrony server (used when `chrony_is_server` is `true`). |
 
 ## Author Information
 

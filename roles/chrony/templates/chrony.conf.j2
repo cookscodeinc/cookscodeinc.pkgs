@@ -30,7 +30,7 @@ driftfile {{ chrony_directory.state }}/drift
 
 {% if chrony_enable_nts -%}
 # Save NTS keys, certificates, and cookies to disk
-ntsdumpdir {{ chrony_directory._state }}
+ntsdumpdir {{ chrony_directory.state }}
 {%- endif %}
 
 # Log files location.
