@@ -1,10 +1,11 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""docker_ce on a machine that already has another Docker, or Docker's repository, or both.
+"""docker_ce on a machine that already has another Docker, or Docker's repository, or both; the plugins; Red Hat; and a
+run that goes on where an earlier one broke off.
 
 The role runs with real Ansible in a scratch folder that stands for the machine's root: its own tasks, handler, template
-and filter run, and every file is really written. Stand-ins (STANDIN below): the modules for packages and services,
-apt-get, dpkg-query and systemctl. They keep a list of installed packages, read the sources as apt does (two entries of
+and filter run, and every file is really written. Stand-ins (STANDIN below): the modules for packages, services
+and accounts, apt-get, dpkg, dpkg-query, rpm and systemctl. They keep a list of installed packages, read the sources as apt does (two entries of
 one repository with different keys, and nothing that uses apt works) and treat the engine as systemd does (one whose
 removed predecessor left its socket open does not start). cookscodeinc.utils.repo_add is one too: it writes the same file
 and refreshes the same way.
@@ -20,12 +21,13 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import jinja2
 import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 AS_ROOT = ROOT / "tests/data/bin/python-as-root"  # files owned by root are owned by the account running the tests
-MODULES = ("package_facts", "package", "apt", "service_facts", "systemd", "service")
+MODULES = ("package_facts", "package", "apt", "dnf", "service_facts", "systemd", "service", "group", "user")
 STANDIN = r'''
 import json, os, re, sys
 from pathlib import Path
@@ -33,6 +35,7 @@ from pathlib import Path
 root, state = Path(os.environ["ROOT"]), Path(os.environ["STATE"])
 engine, socket = state / "engine", state / "socket-without-a-file"
 installed = set(json.loads((state / "installed").read_text()))
+CONFLICTS = {"podman-docker", "moby-engine", "containerd", "runc"}  # what a package of Docker CE says it cannot be beside
 
 
 def engine_starts():
@@ -75,11 +78,33 @@ def apt_says():
 def module(name):
     args = json.load(open(sys.argv[1]))
     answer, broken = {"changed": False}, ""
+    breaks = (state / "breaks-at").read_text() if (state / "breaks-at").exists() else "nothing"
     if name in ("package_facts", "package", "apt"):
         broken = apt_says()
         broken = broken if name == "apt" or "Conflicting" in broken else ""
+    if name in ("package", "dnf") and args["name"]:
+        with open(state / "order", "a") as order:
+            verb = "remove" if args["state"] == "absent" else "dnf" if name == "dnf" else "install"
+            order.write(" ".join([verb, *args["name"]]) + "\n")
+    if breaks in (args.get("name") or []):
+        broken = "The run broke off here"
     if broken:
         pass
+    elif name in ("group", "user"):
+        pass
+    elif name == "dnf":
+        in_the_way = installed & CONFLICTS
+        if (state / "unreachable").exists():
+            broken = "No package docker-ce available."
+        elif in_the_way and not args.get("allowerasing"):
+            broken = "docker-ce conflicts with " + min(in_the_way)
+        elif not args.get("download_only"):
+            answer["changed"] = packages(installed - in_the_way | set(args["name"]))
+        (state / "refreshed").touch()
+    elif name == "package" and args["state"] != "absent" and (state / "cut-off").exists():
+        broken = "E: dpkg was interrupted"
+    elif name == "package" and "docker-ce" in args["name"] and installed & CONFLICTS and "docker.io" not in installed:
+        broken = "docker-ce conflicts with " + min(installed & CONFLICTS)
     elif name == "package_facts":
         answer["ansible_facts"] = {"packages": {package: [{}] for package in installed}}
     elif name == "apt":
@@ -88,10 +113,15 @@ def module(name):
         broken = "No package matching 'docker-ce' is available"
     elif name == "package":
         names = set(args["name"])
+        if args["state"] == "absent" and "runc" in names - installed:
+            names.add("containerd.io")  # it provides runc, and dnf removes what provides the name
         answer["changed"] = packages(installed - names if args["state"] == "absent" else installed | names)
     elif name == "service_facts":
         there = {"docker.service": {}} if installed & {"docker-ce", "docker.io"} else {}
         answer["ansible_facts"] = {"services": there}
+    elif args["state"] == "stopped":
+        answer["changed"] = engine.read_text() == "active"
+        engine.write_text("inactive")
     elif args["state"] == "restarted" or engine.read_text() != "active":
         answer["changed"] = True
         broken = "" if engine_starts() else "Unable to start service docker"
@@ -110,9 +140,47 @@ def dpkg_query():
     sys.exit(0 if set(names) <= installed else 1)
 
 
+def dpkg():
+    if sys.argv[1:] != ["--force-confdef", "--force-confold", "--configure", "--pending"]:
+        sys.exit(2)
+    with open(state / "order", "a") as order:
+        order.write("dpkg goes on\n")
+    if (state / "cut-off").exists():
+        (state / "cut-off").unlink()
+        print("Setting up docker-ce ...")
+
+
+def docker():
+    """The engine's answer. A question wakes one that somebody stopped, as docker.socket does."""
+    with open(state / "asked", "a") as asked:
+        asked.write(" ".join(sys.argv[1:]) + "\n")
+    if engine.read_text() != "active":
+        engine.write_text("active")
+    held = json.loads((state / "holds").read_text()) if (state / "holds").exists() else {}
+    if held.get("silent") or sys.argv[1] != "--host=unix:///var/run/docker.sock":
+        sys.exit("Cannot connect to the Docker daemon")
+    if sys.argv[2:] == ["volume", "ls", "--quiet"]:
+        print(*(f"volume{n}" for n in range(held.get("volumes", 0))), sep="\n")
+    elif sys.argv[3:] == ["--format=[{{json .Driver}},{{json .DockerRootDir}},{{.Containers}},{{.Images}}]"]:
+        where = [held.get("driver", "overlay2"), held.get("folder", "/var/lib/docker")]
+        print(json.dumps([*where, held.get("containers", 0), held.get("images", 0)]))
+    else:
+        sys.exit("wrong question")
+
+
+def rpm():
+    if sys.argv[1:4] != ["--query", "--queryformat", "%{NAME}\\n"]:
+        sys.exit("wrong question")
+    names = sys.argv[4:]
+    print(*(name if name in installed else f"package {name} is not installed" for name in names), sep="\n")
+    sys.exit(len(set(names) - installed))
+
+
 def apt_get():
     names = [name for name in sys.argv[2:] if not name.startswith("--")]
     (state / "exchange").write_text(json.dumps(names))
+    if (state / "cut-off").exists():
+        sys.exit("E: dpkg was interrupted")
     if sys.argv[1] != "install" or apt_says() or (state / "download-fails").exists():
         sys.exit("E: Failed to fetch the packages")
     gone = {name[:-1] for name in names if name.endswith("-")}
@@ -135,7 +203,14 @@ def systemctl():
         sys.exit("Failed to reset failed state of unit docker.service: Unit docker.service not loaded.")
 '''
 MODULE = "#!/usr/bin/python3\n# WANT_JSON\nimport standin\nstandin.module(%r)\n"
-PROGRAMS = {"dpkg-query": "dpkg_query", "apt-get": "apt_get", "systemctl": "systemctl"}
+PROGRAMS = {
+    "dpkg-query": "dpkg_query",
+    "dpkg": "dpkg",
+    "rpm": "rpm",
+    "docker": "docker",
+    "apt-get": "apt_get",
+    "systemctl": "systemctl",
+}
 REPO_ADD = """- name: Write the entry
   ansible.builtin.copy:
     dest: "{{ repo_directory }}/{{ repo_add_id }}.sources"
@@ -147,6 +222,14 @@ REPO_ADD = """- name: Write the entry
       Signed-By: /etc/apt/keyrings/docker-ce.asc
       Enabled: yes
   notify: Refresh
+  when: ansible_facts['os_family'] == 'Debian'
+- name: Write the entry of Red Hat
+  ansible.builtin.copy:
+    dest: "{{ repo_directory }}/{{ repo_add_id }}.repo"
+    content: |
+      baseurl={{ repo_add_redhat_baseurl }}
+      gpgkey={{ repo_add_redhat_gpgkey | default('https://example.com') }}
+  when: ansible_facts['os_family'] == 'RedHat'
 - name: Refresh now
   ansible.builtin.meta: flush_handlers
 """
@@ -159,6 +242,8 @@ OWN_TEXT = DEB822.replace("docker.asc", "docker-ce.asc").replace("debian/", "deb
 DOCUMENTATION = ["docker-doc"]
 ENGINE = ["docker-compose", "docker-doc", "docker.io"]
 DOCKER_CE = ["containerd.io", "docker-ce", "docker-ce-cli"]
+PLUGINS = ["docker-buildx-plugin", "docker-compose-plugin"]
+RESTART = "HANDLER [cookscodeinc.pkgs.docker_ce : Restart docker service]"
 REPLACE = {"docker_ce_replace_other_docker": True}
 PUT_AWAY = [f"{step} docker.socket docker.service" for step in ("stop", "reset-failed")]
 
@@ -170,6 +255,7 @@ class Machine:
         self.directory = self.root / "etc/apt/sources.list.d"
         self.keys = self.root / "etc/apt/keyrings"
         self.config = self.root / "etc/docker/daemon.json"
+        self.unfinished = self.root / "etc/docker/.installation-unfinished"
         data = self.root / "var/lib/docker/containers"
         for folder in (self.directory, self.keys, self.config.parent, data, self.state, tmp / "library", tmp / "bin"):
             folder.mkdir(parents=True)
@@ -209,6 +295,10 @@ class Machine:
         runs = {"docker.io", "docker-ce"} & set(names)
         (self.state / "engine").write_text("active" if runs else "inactive")
 
+    def holds(self, **held: Any) -> None:
+        """What the running engine answers when it is asked for its storage; without this: the role's own, and nothing."""
+        (self.state / "holds").write_text(json.dumps(held))
+
     def installed(self) -> list[str]:
         return json.loads((self.state / "installed").read_text())
 
@@ -226,11 +316,17 @@ class Machine:
     def sources(self) -> list[str]:
         return sorted(path.name for path in self.directory.iterdir())
 
-    def play(self, *options: str, release: str = "12", **settings: Any) -> tuple[bool, int, str]:
+    def order(self) -> list[str]:
+        """What was asked of the package tools, one line for each time."""
+        return (self.state / "order").read_text().splitlines()
+
+    def play(
+        self, *options: str, distribution: str = "Debian", release: str = "12", **settings: Any
+    ) -> tuple[bool, int, str]:
         """Run the role: did it come through, how many steps changed something, what it said."""
         system = {
-            "os_family": "Debian",
-            "distribution": "Debian",
+            "os_family": "Debian" if distribution == "Debian" else "RedHat",
+            "distribution": distribution,
             "distribution_major_version": release,
             "distribution_release": "bookworm",
         }
@@ -517,3 +613,296 @@ def test_an_old_release_writes_one_line_and_keeps_it(machine: Machine) -> None:
     done, _, said = machine.play(release="10")
     assert done, said
     assert "docker-ce.list" in machine.sources() and "docker.list" not in machine.sources()
+
+
+def test_the_role_installs_the_plugins_it_is_asked_for(machine: Machine) -> None:
+    """The package manager here brings no recommended packages along."""
+    machine.comes_through()
+    assert set(PLUGINS) <= set(machine.installed())
+    done, _, said = machine.play(docker_ce_state="absent")
+    assert done and machine.installed() == DOCUMENTATION, said
+
+
+@pytest.mark.parametrize(
+    ("setting", "left"), [("docker_ce_install_compose", PLUGINS[0]), ("docker_ce_install_buildx", PLUGINS[1])]
+)
+def test_a_plugin_nobody_wants_is_not_installed(machine: Machine, setting: str, left: str) -> None:
+    machine.comes_through(**{setting: False})
+    assert set(PLUGINS) & set(machine.installed()) == {left}
+
+
+def test_every_name_the_role_reads_is_set_somewhere() -> None:
+    """A name that nothing sets is an empty list behind its default, and the step that reads it does nothing."""
+    role = ROOT / "roles/docker_ce"
+    variables = [role / "defaults/main.yml", *(role / "vars").glob("*.yml")]
+    known = {name for path in variables for name in yaml.safe_load(path.read_text(encoding="utf-8"))}
+    texts = [
+        re.sub(r"(?m)(^|\s)#.*$", "", path.read_text(encoding="utf-8"))
+        for folder in ("vars", "tasks", "handlers", "templates")
+        for path in (role / folder).rglob("*.*")
+    ]
+    for text in texts:
+        known |= set(re.findall(r"(?:register|loop_var): \"?(\w+)", text))
+    read = {name for text in texts for name in re.findall(r"(?<![\w.])docker_ce_\w+", text)}
+    assert read <= known, sorted(read - known)
+
+
+@pytest.mark.parametrize(
+    "starts", [{}, {"config": "{}\n"}, {"engine": "nothing-is-started"}], ids=["none", "an old one", "no start"]
+)
+def test_a_run_that_broke_off_after_the_installation_is_finished(machine: Machine, starts: dict[str, str]) -> None:
+    """The packages are there and the engine may run, but not with the role's configuration."""
+    machine.config.parent.chmod(0o700)
+    if "config" in starts:
+        machine.config.write_text(starts["config"])
+    if "engine" in starts:
+        (machine.state / starts["engine"]).touch()
+    breaks = machine.state / "breaks-at"
+    breaks.write_text("docker-buildx-plugin")
+    for _ in range(2):  # as long as the reason is there, no run looks well
+        done, _, said = machine.play()
+        assert not done and "The run broke off here" in said
+        assert set(DOCKER_CE) <= set(machine.installed())
+        assert (machine.config.read_text() if machine.config.exists() else None) == starts.get("config")
+    breaks.unlink()
+    assert RESTART in machine.comes_through()  # and a second run changes nothing
+    assert set(PLUGINS) <= set(machine.installed()) and not machine.unfinished.exists()
+    assert machine.config.parent.stat().st_mode & 0o777 == 0o700, "the folder was there and stays as it was"
+
+
+def test_a_user_that_cannot_be_added_does_not_cost_the_engine_its_restart(machine: Machine) -> None:
+    users = {"docker_ce_manage_group": True, "docker_ce_users": [{"name": "deploy"}]}
+    breaks = machine.state / "breaks-at"
+    breaks.write_text("deploy")
+    done, _, said = machine.play(**users)
+    assert not done and "The run broke off here" in said and not machine.config.exists()
+    breaks.unlink()
+    assert RESTART in machine.comes_through(**users)
+
+
+def test_a_run_that_goes_on_restarts_no_engine_that_has_its_configuration(machine: Machine) -> None:
+    machine.comes_through()
+    machine.unfinished.touch()
+    done, _, said = machine.play()
+    assert done and RESTART not in said and machine.steps() == [], said
+    assert not machine.unfinished.exists() and machine.engine() == "active"
+
+
+def test_an_unfinished_installation_that_is_removed_is_forgotten(machine: Machine) -> None:
+    """Somebody else's Docker CE, installed after it, must not be taken for the role's own."""
+    (machine.state / "breaks-at").write_text("docker-buildx-plugin")
+    assert not machine.play()[0] and machine.unfinished.exists()
+    (machine.state / "breaks-at").unlink()
+    assert machine.play(docker_ce_state="absent")[0] and not machine.unfinished.exists()
+    machine.install(*DOCKER_CE)
+    assert machine.play()[:2] == (True, 0) and not machine.config.exists()
+
+
+OWN_STORE = {"driver": "overlayfs", "containers": 2, "images": 3, "volumes": 1}  # as Docker 29 begins
+GO_ON = {"docker_ce_replace_other_storage": True}
+
+
+@pytest.fixture(params=["a run that broke off", "docker.io of version 29"])
+def due(request: pytest.FixtureRequest, machine: Machine) -> tuple[Machine, dict[str, Any]]:
+    """An engine runs, and the role is about to write its configuration."""
+    if request.param == "docker.io of version 29":
+        machine.install("docker.io")
+        return machine, REPLACE
+    (machine.state / "breaks-at").write_text("docker-buildx-plugin")
+    assert not machine.play()[0] and machine.unfinished.exists() and machine.engine() == "active"
+    (machine.state / "breaks-at").unlink()
+    return machine, {}
+
+
+def test_containers_do_not_go_out_of_sight_without_a_word(due: tuple[Machine, dict[str, Any]]) -> None:
+    machine, settings = due
+    machine.holds(**OWN_STORE)
+    machine.refuses(
+        "holds 2 containers, 3 images in /var/lib/docker with the storage driver overlayfs. This role would set "
+        "/var/lib/docker and overlay2, and Docker would not show them any more (hidden, not deleted), so nothing was changed",
+        "set docker_ce_replace_other_storage to true",
+        **settings,
+    )
+    done, changed, said = machine.play("--check", **settings)
+    assert not done and changed == 0 and "holds 2 containers" in said
+    feature = {"features": {"containerd-snapshotter": True}}
+    advice = "set docker_ce_storage_driver to overlayfs, docker_ce_data_root to /var/lib/docker, and features: "
+    assert f"{advice}{{containerd-snapshotter: true}} in docker_ce_config_custom. To go on without them" in said
+    done, _, said = machine.play(**settings, docker_ce_storage_driver="overlayfs", docker_ce_config_custom=feature)
+    assert done, said
+    written = json.loads(machine.config.read_text())
+    assert written["storage-driver"] == "overlayfs" and written["features"] == feature["features"]
+
+
+@pytest.mark.parametrize(
+    ("held", "more"),
+    [
+        (OWN_STORE, GO_ON),
+        (OWN_STORE, {"docker_ce_manage_config": False}),
+        (OWN_STORE, {"docker_ce_storage_driver": ""}),
+        (OWN_STORE, {"docker_ce_config_custom": {"storage-driver": "overlayfs"}}),
+        ({"driver": "overlayfs", "volumes": 1}, {}),
+        ({"containers": 2, "images": 3, "volumes": 1}, {}),
+        ({**OWN_STORE, "silent": True}, {}),
+    ],
+    ids=[
+        "asked for",
+        "not written",
+        "the engine's choice",
+        "by the free settings",
+        "holds nothing",
+        "the same",
+        "silent",
+    ],
+)
+def test_nothing_goes_out_of_sight_or_somebody_said_so(
+    due: tuple[Machine, dict[str, Any]], held: dict[str, Any], more: dict[str, Any]
+) -> None:
+    machine, settings = due
+    machine.holds(**held)
+    done, _, said = machine.play(**settings, **more)
+    assert done and set(DOCKER_CE) <= set(machine.installed()) and machine.engine() == "active", said
+    asked = machine.state / "asked"
+    asked.unlink(missing_ok=True)
+    assert (
+        machine.play()[:2] == (True, 0) and not asked.exists()
+    ), "a finished machine is not asked, and the setting can go"
+
+
+@pytest.mark.parametrize(
+    ("held", "words"),
+    [
+        ({"volumes": 4}, "holds 0 containers, 0 images and 4 volumes in {folder} with the storage driver overlay2"),
+        ({"images": 1}, "holds 0 containers, 1 images and 0 volumes in {folder} with the storage driver overlay2"),
+    ],
+    ids=["a volume", "an image"],
+)
+def test_another_folder(machine: Machine, held: dict[str, Any], words: str) -> None:
+    folder = machine.tmp / "engine"
+    folder.mkdir()
+    (machine.tmp / "link").symlink_to(folder)
+    machine.install("docker.io")
+    machine.holds(folder=str(folder), **held)
+    machine.refuses(words.format(folder=folder), **REPLACE)
+    for name in ("engine", "link"):
+        machine.install("docker.io")  # a finished machine would not be asked
+        asked = (machine.state / "asked").read_text()
+        done, _, said = machine.play(**REPLACE, docker_ce_data_root=str(machine.tmp / name))
+        assert done and (machine.state / "asked").read_text() != asked, f"{name}: {said}"
+
+
+def test_a_storage_driver_that_was_never_tried_is_not_advised(machine: Machine) -> None:
+    machine.install("docker.io")
+    machine.holds(driver="devicemapper", containers=1)
+    done, changed, said = machine.play(**REPLACE)
+    assert not done and changed == 0 and "Save what you need first" in said and "To keep them" not in said
+
+
+def test_an_engine_somebody_stopped_is_not_started_to_look(machine: Machine) -> None:
+    machine.install("docker.io")
+    machine.holds(**OWN_STORE)
+    (machine.state / "engine").write_text("inactive")
+    (machine.state / "unreachable").touch()  # the run ends right after the look
+    assert not machine.play(**REPLACE)[0]
+    assert machine.engine() == "inactive" and not (machine.state / "asked").exists()
+
+
+def test_containerd_alone_is_not_docker_ce(machine: Machine) -> None:
+    machine.install("containerd.io")
+    machine.comes_through()
+
+
+def test_another_docker_beside_containerd_of_docker_is_not_replaced_unasked(machine: Machine) -> None:
+    machine.install("containerd.io", "docker.io")
+    machine.refuses("This machine has another Docker installed (docker.io) and nothing was changed")
+
+
+@pytest.mark.parametrize("other", [[], ENGINE], ids=["no Docker before", "docker.io before"])
+def test_a_run_that_was_cut_off_inside_dpkg_is_finished(machine: Machine, other: list[str]) -> None:
+    machine.install(*other)
+    (machine.state / "breaks-at").write_text("docker-buildx-plugin")
+    done, _, said = machine.play(**REPLACE)
+    assert not done and "dpkg goes on" not in machine.order(), said
+    (machine.state / "breaks-at").unlink()
+    machine.install(*other, "containerd.io", "docker-ce-cli")  # the engine itself is not there yet
+    (machine.state / "cut-off").touch()
+    machine.comes_through(**REPLACE)
+    assert machine.order().count("dpkg goes on") == 1, "and not in the run after it"
+
+
+def test_somebody_elses_dpkg_is_not_touched(machine: Machine) -> None:
+    (machine.state / "cut-off").touch()
+    done, _, said = machine.play()
+    assert not done and "dpkg was interrupted" in said and (machine.state / "cut-off").exists()
+
+
+RED_HAT = {"distribution": "RedHat", "release": "9"}
+OLDER = ["docker-common", "podman-docker", "runc"]
+
+
+def test_red_hat_gets_the_repository_and_docker_ce(machine: Machine) -> None:
+    machine.install("podman")
+    (machine.state / "nothing-is-started").touch()  # the packages start no engine there
+    done, _, said = machine.play(**RED_HAT)
+    assert done, said
+    assert machine.sources() == ["docker-ce.repo"]
+    url = "https://download.docker.com/linux/rhel"
+    entry = f"baseurl={url}/$releasever/$basearch/stable\ngpgkey={url}/gpg\n"
+    assert (machine.directory / "docker-ce.repo").read_text() == entry
+    assert machine.order()[0] == f"dnf {' '.join(DOCKER_CE)}"
+    assert machine.installed() == sorted([*DOCKER_CE, *PLUGINS, "podman"]) and machine.engine() == "active"
+    assert json.loads(machine.config.read_text())["live-restore"] is True
+    before = machine.files()
+    assert machine.play(**RED_HAT)[:2] == (True, 0) and machine.files() == before
+
+
+@pytest.mark.parametrize("package", ["docker-common", "moby-engine", "podman-docker"])
+def test_red_hat_keeps_another_docker_nobody_asked_to_replace(machine: Machine, package: str) -> None:
+    machine.install("podman", package)
+    machine.refuses(f"This machine has another Docker installed ({package}) and nothing was changed", **RED_HAT)
+
+
+@pytest.mark.parametrize("package", ["containerd", "runc"])
+def test_red_hat_keeps_a_runtime_podman_can_be_using(machine: Machine, package: str) -> None:
+    machine.install("podman", package)
+    machine.refuses(f"This machine has {package} installed, which Podman or another program can be using", **RED_HAT)
+
+
+@pytest.mark.parametrize("fails", ["unreachable", ""], ids=["not reachable at first", "at once"])
+@pytest.mark.parametrize("older", [OLDER, ["podman-docker"], ["moby-engine", "runc"], ["docker-common"]], ids=" ".join)
+def test_red_hat_replaces_in_one_transaction_or_changes_nothing(machine: Machine, older: list[str], fails: str) -> None:
+    """A conflict that only an erasure solves is solved in the installation itself, not promised by a check before it."""
+    machine.install("podman", *older)
+    if fails:
+        (machine.state / fails).touch()
+        for _ in range(2):
+            done, _, said = machine.play(**RED_HAT, **REPLACE)
+            assert not done and "No package docker-ce available." in said
+            assert machine.installed() == sorted(["podman", *older]) and not machine.config.exists()
+        (machine.state / fails).unlink()
+        (machine.state / "order").unlink()
+    done, _, said = machine.play(**RED_HAT, **REPLACE)
+    assert done, said
+    left = ["remove docker-common"] if "docker-common" in older else []
+    assert machine.order()[: 1 + len(left)] == [f"dnf {' '.join(DOCKER_CE)}", *left]
+    assert machine.installed() == sorted([*DOCKER_CE, *PLUGINS, "podman"]) and machine.engine() == "active"
+    assert machine.play(**RED_HAT, **REPLACE)[:2] == (True, 0)
+
+
+@pytest.mark.parametrize(
+    ("distribution", "folder"),
+    [
+        ("RedHat", "rhel"),
+        ("CentOS", "centos"),
+        ("Fedora", "fedora"),
+        ("Rocky", "rocky"),
+        ("AlmaLinux", "alma"),
+        ("OracleLinux", "oracle"),
+    ],
+)
+def test_the_folder_of_each_red_hat_system_on_dockers_server(distribution: str, folder: str) -> None:
+    names = yaml.safe_load((ROOT / "roles/docker_ce/vars/redhat.yml").read_text(encoding="utf-8"))
+    template = jinja2.Environment().from_string(names["docker_ce_os_redhat_url"])
+    facts = {"distribution": distribution}
+    url = template.render(ansible_facts=facts, docker_ce_download_url="https://download.docker.com")
+    assert url == f"https://download.docker.com/linux/{folder}"

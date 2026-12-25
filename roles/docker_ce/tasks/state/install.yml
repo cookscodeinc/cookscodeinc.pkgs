@@ -1,12 +1,21 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: Ensure removal of older Docker versions
-  ansible.builtin.package:
-    name: "{{ docker_ce_unofficial_pkg_names | default([]) }}"
-    state: "absent"
+# A run that was cut off inside dpkg: until this is done apt-get installs nothing. Packages that still miss another one
+# after it are completed by the installation below.
+- name: Finish the packages an earlier run was cut off in
+  ansible.builtin.command:
+    argv: ["dpkg", "--force-confdef", "--force-confold", "--configure", "--pending"]
+  environment:
+    DEBIAN_FRONTEND: noninteractive
   become: true
-  when: ansible_facts['os_family'] != 'Debian'
+  register: _docker_ce_pending
+  changed_when: _docker_ce_pending.stdout | length > 0
+  # 1: a package waits for one that is not there yet
+  failed_when: _docker_ce_pending.rc not in [0, 1]
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - _docker_ce_unfinished.stat.exists
 
 - name: Setup Docker Community Edition Package Repository
   ansible.builtin.include_role:
@@ -21,10 +30,11 @@
     repo_add_debian_components: "{{ docker_ce_debian_component | default(omit) }}"
     repo_add_debian_signed_by: "{{ docker_ce_debian_signed_by | default(omit) }}"
     # Red Hat Overrides
-    repo_add_redhat_baseurl: "{{ docker_ce_redhat_baseurl | default(omit) }}"
+    repo_add_redhat_baseurl: "{{ docker_ce_redhat_url }}/$releasever/$basearch/stable"
+    repo_add_redhat_gpgkey: "{{ docker_ce_redhat_url }}/gpg"
     # Arch Linux Overrides
     repo_add_arch_server: "{{ docker_ce_arch_server | default(omit) }}"
-  when: ansible_os_family in ['Debian', 'Redhat']
+  when: ansible_facts['os_family'] in ['Debian', 'RedHat']
 
 # repo_add refreshes only when it changed something, so a run after a failed one would not notice that it still fails.
 - name: Read the package lists, Docker's repository among them, before anything is removed
@@ -33,6 +43,25 @@
   become: true
   changed_when: false
   when: ansible_facts['os_family'] == 'Debian'
+
+# From here to the end of the configuration a run that breaks off leaves this file, and the next one goes on.
+- name: Ensure the folder of Docker's configuration exists
+  ansible.builtin.file:
+    path: "{{ docker_ce_directory.conf }}"
+    state: directory
+    mode: "u=rwX"  # a folder that is there keeps what it allows to others
+  become: true
+
+- name: Note that the installation has begun
+  ansible.builtin.copy:
+    dest: "{{ docker_ce_file.unfinished }}"
+    content: |
+      # Written by cookscodeinc.pkgs.docker_ce: an installation that has not come to its end.
+      # The next run of the role finishes it and removes this file.
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  become: true
 
 # One call of apt: it fetches everything first, and only then takes the old packages off and puts Docker CE on. A
 # repository or a download that fails leaves the machine's Docker running. The apt module cannot remove and install in
@@ -54,26 +83,58 @@
     - docker_ce_replace_other_docker | bool
     - older | length > 0
 
+# One transaction of dnf: it fetches everything, takes off what conflicts with Docker CE and puts Docker CE on, or
+# changes nothing. cookscodeinc.utils.pkg_manager cannot allow dnf to take something off.
+- name: Install Docker Community Edition with dnf in the place of another Docker
+  ansible.builtin.dnf:
+    name: "{{ docker_ce_pkg_names }}"
+    state: present
+    update_cache: true
+    allowerasing: "{{ docker_ce_replace_other_docker | bool }}"
+  become: true
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Remove what is left of the other Docker
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - docker_ce_replace_other_docker | bool
+  block:
+    - name: Look which packages of the other Docker are left
+      ansible.builtin.command:
+        argv: "{{ ['rpm', '--query', '--queryformat', '%{NAME}\\n'] + docker_ce_unofficial_pkg_names }}"
+      register: _docker_ce_left
+      changed_when: false
+      failed_when: false  # its exit code is the number of packages that are not installed
+
+    # Only names that are installed: containerd.io can answer to the name runc, and dnf would take it off for that.
+    - name: Remove them
+      ansible.builtin.package:
+        name: "{{ left }}"
+        state: absent
+      become: true
+      vars:
+        left: "{{ docker_ce_unofficial_pkg_names | select('in', _docker_ce_left.stdout_lines) | list }}"
+      when: left | length > 0
+
 - name: Installing Docker Community Edition
   ansible.builtin.include_role:
     name: cookscodeinc.utils.pkg_manager
   vars:
-    pkg_manager_pkgs: >-
-      {{ docker_ce_dep_pkg_names | default([])
-          + docker_ce_pkg_names | default([]) }}
+    pkg_manager_pkgs: "{{ docker_ce_pkg_names }}"
     pkg_manager_state: present
     pkg_manager_update_cache: true
+  when: ansible_facts['os_family'] != 'RedHat'
 
 - name: Installing Docker Community Edition Compose Plugin
   ansible.builtin.package:
-    name: "{{ docker_ce_compose_pkgs | default([]) }}"
+    name: "{{ docker_ce_compose_pkg_names }}"
     state: present
   become: true
   when: docker_ce_install_compose | bool
 
 - name: Installing Docker Community Edition Buildx Plugin
   ansible.builtin.package:
-    name: "{{ docker_ce_buildx_pkg_names | default([]) }}"
+    name: "{{ docker_ce_buildx_pkg_names }}"
     state: present
   become: true
   when: docker_ce_install_buildx | bool

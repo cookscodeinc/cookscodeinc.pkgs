@@ -1,0 +1,5 @@
+---
+bugfixes:
+  - >-
+    chrony - with ``chrony_enable_nts: true`` the role writes its configuration again. Before, it stopped there with
+    "object of type 'dict' has no attribute '_state'". The keys and cookies are kept in the state directory.

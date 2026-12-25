@@ -33,6 +33,14 @@
     - docker_ce_service ~ '.service' in ansible_facts.services
     - _docker_ce_active.stdout | default('') != 'active'
 
+# Before the restart: an engine that cannot start is no unfinished installation; tasks/main.yml speaks of it in every
+# run.
+- name: Note that the installation came to its end
+  ansible.builtin.file:
+    path: "{{ docker_ce_file.unfinished }}"
+    state: absent
+  become: true
+
 - name: Restart the engine now, not at the end of the play, where its configuration changed
   ansible.builtin.meta: flush_handlers
 
