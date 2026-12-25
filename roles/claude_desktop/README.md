@@ -12,8 +12,10 @@ work in a local virtual machine and needs KVM access and the `vhost_vsock` kerne
   deb822 entry `/etc/apt/sources.list.d/claude-desktop.sources` (the same pattern as `docker_ce` and `code`).
 * **One entry per repository:** the package's postinst (and the upstream manual instructions) register the same
   repository in `claude-desktop.list` with another `signed-by` key. Two entries with different keys break every
-  `apt update`, so the role removes that one-line entry; the postinst leaves its own out while another apt source
-  lists the repository.
+  `apt update`, so `cookscodeinc.utils.repo_add` puts that file aside as `claude-desktop.list.save`, and back when the
+  role's own entry does not work; the postinst leaves its own out while another apt source lists the repository.
+  A machine on which `apt update` is broken that way already is repaired by the next run. Only where GnuPG is missing
+  too, the run stops: the role checks the key with it before `repo_add` may use the key, and apt cannot install it then.
 * **Cowork prerequisites (optional):** adds existing accounts to the `kvm` group and loads `vhost_vsock` now and at
   boot (`/etc/modules-load.d/vhost_vsock.conf`).
 * **Built-in proof:** after installing, the run fails unless the installed key carries exactly the expected

@@ -1,9 +1,12 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# Only for the removal: on a machine whose apt reads no sources, this step fails, and the repository step of the
+# installation would repair it.
 - name: Gather target host package facts
   ansible.builtin.package_facts:
     manager: auto
+  when: naps_state | default('present') == 'absent'
 
 - name: Load NAPS OS-specific variables
   ansible.builtin.include_vars: "{{ naps_vars }}"

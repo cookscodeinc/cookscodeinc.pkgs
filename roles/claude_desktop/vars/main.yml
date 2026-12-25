@@ -10,8 +10,6 @@ claude_desktop_repo_id: "{{ claude_desktop_os_repo_id | default('claude-desktop'
 claude_desktop_repo_name: "{{ claude_desktop_os_repo_name | default('Claude Desktop') }}"
 
 claude_desktop_signing_key: "{{ claude_desktop_os_signing_key | default('/etc/apt/keyrings/claude-desktop.asc') }}"
-claude_desktop_package_sources_file: >-
-  {{ claude_desktop_os_package_sources_file | default('/etc/apt/sources.list.d/claude-desktop.list') }}
 
 claude_desktop_kvm_group: "{{ claude_desktop_os_kvm_group | default('kvm') }}"
 claude_desktop_vhost_vsock_module: "{{ claude_desktop_os_vhost_vsock_module | default('vhost_vsock') }}"

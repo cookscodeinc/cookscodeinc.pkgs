@@ -1,0 +1,11 @@
+---
+bugfixes:
+  - >-
+    virtualbox, naps, flatpak, claude_desktop - on a Debian or Ubuntu machine whose apt read no sources any more because
+    two entries of the role's own repository contradicted each other, the role stopped at a step that asks apt, in every
+    run, and never reached ``cookscodeinc.utils.repo_add``, which repairs such a machine. The repository step comes
+    first now. claude_desktop installs GnuPG only where it is missing.
+  - >-
+    claude_desktop - the package's own entry ``claude-desktop.list`` is not deleted any more.
+    ``cookscodeinc.utils.repo_add`` puts it aside as ``claude-desktop.list.save``, and back when the role's entry does
+    not work.
