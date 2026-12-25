@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# named takes every list that it can read, and refuses whoever is not in it from the reload on. So the list is looked at
+# before anything is written.
+- name: Require addresses of the name servers
+  ansible.builtin.assert:
+    that:
+      - __bind9_clients.no_address | length == 0
+    fail_msg: >-
+      bind9_primary_servers and bind9_secondary_servers hold plain addresses, no names and no ports. This is none:
+      {{ __bind9_clients.no_address | join(', ') }}. Nothing was changed.
+    quiet: true
+  when: bind9_state | default('present') == 'present'
+
+- name: Require this host and every name server among the clients
+  ansible.builtin.assert:
+    that:
+      - __bind9_clients.missing | length == 0
+    fail_msg: >-
+      bind9_acl_clients leaves out {{ __bind9_clients.missing | join(', ') }}. This host itself (127.0.0.1) and every
+      name server have to be in a network of the list; whoever is not in it gets no answer, and most likely the whole
+      network of a missing name server is missing too. An entry such as !localnets counts as a no for whatever
+      comes after it, because only the server knows whom it means. The list is:
+      {{ bind9_acl_clients | join(', ') or 'empty' }}. Nothing was changed.
+    quiet: true
+  when: bind9_state | default('present') == 'present'
+
+# This role always lets the clients look up every name on the internet too (recursion).
+- name: Refuse a list that is open to everybody
+  ansible.builtin.assert:
+    that:
+      - __bind9_clients.everybody | length == 0
+    fail_msg: >-
+      bind9_acl_clients has {{ __bind9_clients.everybody | join(' and ') }}, so everybody who reaches this server
+      could use it for every name on the internet, also to flood others with its answers. Name the networks that may
+      ask. Nothing was changed.
+    quiet: true
+  when: bind9_state | default('present') == 'present'

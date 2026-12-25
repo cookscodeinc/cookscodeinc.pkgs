@@ -11,3 +11,7 @@
 # ── PHASE 2: names in the zone (only needed to install) ───────────────────────
 - name: Check the names in the zone records
   ansible.builtin.include_tasks: 02_zone_records.yml
+
+# ── PHASE 3: who may ask (only needed to install) ─────────────────────────────
+- name: Check the clients
+  ansible.builtin.include_tasks: 03_clients.yml
