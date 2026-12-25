@@ -325,11 +325,15 @@ def test_a_zone_that_names_no_name_server_is_refused(net: Net) -> None:
             r"named\.conf\.options:\d+: expected IP address near 'nonsense'",
         ),
         (
+            {"bind9_zone_records": with_aliases("wiki"), "bind9_acl_clients": ["127.0.0.0/8", "192.0.2.5/24"]},
+            r"named\.conf\.options:\d+: '192.0.2.5/24': address/prefix length mismatch '24'",
+        ),
+        (
             {"bind9_zone_records": with_aliases("code_review"), "__bind9_refused_names": []},
             r"db\.example\.zone:\d+: code_review\.example\.com: bad owner name \(check-names\)",
         ),
     ],
-    ids=["zone", "configuration", "name"],
+    ids=["zone", "configuration", "client", "name"],
 )
 @at_the_same_time
 def test_what_bind_refuses_replaces_nothing_on_any_server(net: Net, settings: dict[str, Any], words: str) -> None:
@@ -338,6 +342,41 @@ def test_what_bind_refuses_replaces_nothing_on_any_server(net: Net, settings: di
     said = net.run("-e", json.dumps(settings), fails=True)
     assert "BIND refuses the new files, so none of them was put in place" in said
     assert re.search(words, said), said
+    assert net.files() == before
+    assert net.events() == []
+
+
+def clients(net: Net, server: str) -> list[str]:
+    """The networks that a name server answers, from its own configuration."""
+    text = net.path(server, "etc/bind/named.conf.options").read_text()
+    (block,) = re.findall(r'^acl "clients" \{(.*?)^\};', text, re.M | re.S)
+    assert 'allow-query { "clients"; };' in " ".join(text.split())
+    return [client.strip() for client in block.split(";") if client.strip()]
+
+
+@at_the_same_time
+def test_the_clients_are_a_setting_of_both_servers(net: Net) -> None:
+    """The default is this host and its network. Another list reaches both, one after the other, without a restart, and
+    the zones keep their serial."""
+    for server in ("ns1", "ns2"):
+        assert clients(net, server) == ["127.0.0.0/8", "192.0.2.0/24"]
+    before, wanted = net.serials("ns1"), ["127.0.0.0/8", "192.0.2.0/24", "172.16.0.0/12", "localnets"]
+    net.run(bind9_acl_clients=wanted)
+    for server in ("ns1", "ns2"):
+        assert clients(net, server) == wanted
+        assert net.serials(server) == before
+    assert [event for event in net.events() if event.endswith(ACTS)] == ["ns1 reload", "ns2 reload"]
+    net.run(bind9_acl_clients=wanted)
+    assert all(counts["changed"] == 0 for counts in net.recap.values())
+
+
+@at_the_same_time
+def test_clients_without_the_host_itself_are_refused_before_anything_is_written(net: Net) -> None:
+    """named would take such a list, and the house would find out: also the empty one."""
+    before = net.files()
+    for wanted, shown in (([], "empty"), (["192.0.2.0/24", "172.16.0.0/12"], "192.0.2.0/24, 172.16.0.0/12")):
+        said = net.run(bind9_acl_clients=wanted, bind9_zone_records=with_aliases("wiki"), fails=True)
+        assert f"Add 127.0.0.0/8. The list is: {shown}. Nothing was changed." in said
     assert net.files() == before
     assert net.events() == []
 

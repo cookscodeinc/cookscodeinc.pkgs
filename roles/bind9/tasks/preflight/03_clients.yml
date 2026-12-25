@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The role asks named on this host for every zone at the end. named would refuse that, and with an empty list everybody,
+# only after it has taken the new files.
+- name: Require this host among the clients
+  ansible.builtin.assert:
+    that:
+      - bind9_acl_clients | map('trim') | select('match', '^(127[.]|localhost$|any$)') | list | length > 0
+    fail_msg: >-
+      bind9_acl_clients has no entry for this host itself, so named would refuse this role and every program here. Add
+      127.0.0.0/8. The list is: {{ bind9_acl_clients | join(', ') or 'empty' }}. Nothing was changed.
+    quiet: true
+  when: bind9_state | default('present') == 'present'

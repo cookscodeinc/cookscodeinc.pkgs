@@ -60,6 +60,29 @@ they have to answer it (its address belongs to `bind9_ip_address_space`).
 
 The primary needs a record of its own in `bind9_zone_records`: the zone names it as its name server.
 
+## Who may ask
+
+A name server answers only the clients in `bind9_acl_clients`; it refuses everybody else. The default is the host itself
+and its own network (`bind9_ip_address_space` with `bind9_prefix_length`). The list is the same for the primary and the
+secondaries, and a site that sets it writes the whole list:
+
+```yaml
+bind9_acl_clients:
+  - "127.0.0.0/8"
+  - "192.0.2.0/24"      # the network, with every name server in it
+  - "172.16.0.0/12"     # containers on the name server's own host
+```
+
+Containers on a name server's own host need an entry when that server is asked by the host's address: they ask from the
+address they have in Docker's network, because Docker hides that address only on the way to other machines. When it is
+refused, Docker asks the next server of the host's `/etc/resolv.conf`, and one that does not know your zones answers that
+the name does not exist. Containers on every other machine ask from that machine's address and need nothing.
+
+Each entry is a network, an address, or a name of BIND's own such as `localnets` (every network this host has an address
+in). Without an entry for the host itself the run stops before it changes anything. An entry that BIND cannot read is
+refused by `named-checkconf` before a file is replaced. A name server that is missing in the list cannot fetch the zones,
+and the run fails and names it.
+
 ## Zones with dynamic updates
 
 With `bind9_enable_dydns`, named keeps the names it gets from the DHCP server in the zone files. The role therefore writes

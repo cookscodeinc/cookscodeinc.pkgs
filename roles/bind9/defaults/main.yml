@@ -55,6 +55,13 @@ bind9_reverse_ip_address_space: "0.168.192"
 # prefix_length - Standard Options: 8, 12, 16, 24
 bind9_prefix_length: "24"
 
+# Who may ask this server for names (BIND's allow-query): networks, addresses, or BIND's own names such as localnets.
+# Everybody else is refused. A site that sets this list writes the whole of it: this host itself (127.0.0.0/8), its
+# network with every name server, and what else may ask, such as the networks of containers on a name server's host.
+bind9_acl_clients:
+  - "127.0.0.0/8"
+  - "{{ bind9_ip_address_space }}.0/{{ bind9_prefix_length }}"
+
 # Upstream DNS Forwarders
 bind9_forwarders:
   - 1.1.1.1

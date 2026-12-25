@@ -78,10 +78,6 @@ bind9_file:
   dnssec_log: "{{ bind9_directory.log }}/dnssec.log"
 
 # Items below this line should not be touched for basic DNS setup. #
-bind9_acl_clients:
-  - "{{ bind9_ip_loopback_space }}.0/8"
-  - "{{ bind9_ip_address_space }}.0/{{ bind9_prefix_length }}"
-
 bind9_options:
   listen_on: "port {{ bind9_dns_port }} { any; }"
   listen_on_v6: "port {{ bind9_dns_port }} { any; }"

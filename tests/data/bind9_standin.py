@@ -101,6 +101,16 @@ def read_configuration(path):
                 except ValueError:
                     line = text[: text.index(f"{address};")].count("\n") + 1
                     raise RefusedError(f"{current}:{line}: expected IP address near '{address}'") from None
+        for block in re.findall(r'^acl "clients" \{(.*?)\};', text, re.M | re.S):
+            for client in filter(None, map(str.strip, block.split(";"))):
+                try:
+                    if client not in ("any", "localhost", "localnets"):
+                        ipaddress.ip_network(client)
+                except ValueError:
+                    line = text[: text.index(f"{client};")].count("\n") + 1
+                    raise RefusedError(
+                        f"{current}:{line}: '{client}': address/prefix length mismatch '{client.split('/')[-1]}'"
+                    ) from None
     whole = "\n".join(texts)
     zones = {}
     for part in [part for text in texts for part in re.split(r'^zone "', text, flags=re.M)[1:]]:

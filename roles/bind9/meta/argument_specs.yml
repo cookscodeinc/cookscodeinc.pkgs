@@ -150,6 +150,16 @@ argument_specs:
         required: false
         description: "The subnet mask bits representing your internal address space
           limits for client ACL definition calculations."
+      bind9_acl_clients:
+        type: list
+        elements: str
+        default:
+          - "127.0.0.0/8"
+          - "{{ bind9_ip_address_space }}.0/{{ bind9_prefix_length }}"
+        required: false
+        description: "Who may ask this server for names (allow-query): networks, addresses, or BIND's own names such as
+          localnets. It has to hold this host itself (127.0.0.0/8, localhost or any) and every name server of the
+          zones."
       bind9_forwarders:
         type: list
         elements: str
