@@ -146,6 +146,10 @@ in, whichever they are, because apt installs nothing before that. `absent` and `
 One moment is not covered: a run that is cut off after `daemon.json` is written and before the engine is restarted for it.
 The next run sees the file as it should be and restarts nothing; the engine reads it at its next start.
 
+The package starts the engine before the role has written `daemon.json`. Where Docker 29 began with an empty folder, that
+engine uses containerd's store, and the finished installation uses `docker_ce_storage_driver`. So containers and images that
+somebody made between the two runs do not show up any more; their data stays on the disk.
+
 Docker CE without that file is left as it is: its `daemon.json` or the lack of one, its plugins, and an engine that
 somebody stopped. An installation that an older version of this role did not finish has no such file, and the role cannot tell
 it from an engine that was set up by hand. It does not guess, because a new `daemon.json` restarts the engine and, with
