@@ -46,8 +46,9 @@ argument_specs:
       docker_ce_replace_other_docker:
         type: "bool"
         default: false
-        description: "Debian and Ubuntu: replace another Docker that is installed, such as docker.io, with Docker CE.
-          The containers it runs stop and start once. With false the role stops before it changes anything."
+        description: "Debian, Ubuntu and Red Hat: replace another Docker that is installed, such as docker.io, or
+          docker-common and runc on Red Hat, with Docker CE. The containers it runs stop and start once. With false the
+          role stops before it changes anything."
 
       # -------------------------------------------------------------------------
       # CLI Plugins & Companion Packages
@@ -55,13 +56,14 @@ argument_specs:
       docker_ce_install_compose:
         type: "bool"
         default: true
-        description: "Controls whether the modern Docker Compose v2 CLI plugin package is included
-          in the installation sweep."
+        description: "Controls whether the role installs the Docker Compose v2 CLI plugin package. With false the
+          package manager can still bring it along as a recommended package of Docker CE."
 
       docker_ce_install_buildx:
         type: "bool"
         default: true
-        description: "Controls whether the next-generation Docker Buildx CLI extension plugin package is deployed."
+        description: "Controls whether the role installs the Docker Buildx CLI plugin package. With false the package
+          manager can still bring it along as a recommended package of Docker CE."
 
       # -------------------------------------------------------------------------
       # Docker Daemon Configuration (/etc/docker/daemon.json)

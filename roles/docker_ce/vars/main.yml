@@ -11,13 +11,19 @@ docker_ce_group: "{{ docker_ce_os_group | default('docker') }}"
 # Package Settings
 docker_ce_unofficial_pkg_names: "{{ docker_ce_os_unofficial_pkg_names | default([]) }}"
 docker_ce_engine_pkg_names: "{{ docker_ce_os_engine_pkg_names | default([]) }}"
-# Read from the answer of dpkg-query in tasks/state/other_docker.yml; a package that is half installed counts.
+# Debian and Ubuntu: read from the answer of dpkg-query in tasks/state/other_docker.yml; a package that is half
+# installed counts. Elsewhere: from the package facts.
 docker_ce_installed_pkg_names: >-
   {{ _docker_ce_dpkg.stdout.split() | reject('match', '(not-installed|config-files):')
-     | map('regex_replace', '^[^:]*:', '') | list }}
+     | map('regex_replace', '^[^:]*:', '') | list
+     if ansible_facts['os_family'] == 'Debian' else ansible_facts.packages | list }}
 docker_ce_pkg_names: "{{ docker_ce_os_pkg_names | default([]) }}"
-docker_ce_compose_pkgs: "{{ docker_ce_os_compose_pkgs | default([]) }}"
+docker_ce_compose_pkg_names: "{{ docker_ce_os_compose_pkg_names | default([]) }}"
 docker_ce_buildx_pkg_names: "{{ docker_ce_os_buildx_pkg_names | default([]) }}"
+# A package is missing, or an earlier run began the installation and did not come to its end.
+docker_ce_install_due: >-
+  {{ docker_ce_pkg_names | difference(ansible_facts.packages | list) | length > 0
+     or _docker_ce_unfinished.stat.exists }}
 
 # System File Settings
 docker_ce_directory:
@@ -32,6 +38,8 @@ docker_ce_directory:
 docker_ce_file:
   default: "{{ docker_ce_directory.default }}/docker"
   daemon_json: "{{ docker_ce_directory.conf }}/daemon.json"
+  # There from the first package an installation touches until its configuration is written.
+  unfinished: "{{ docker_ce_directory.conf }}/.installation-unfinished"
   systemd_override_conf: "{{ docker_ce_directory.systemd_override }}/override.conf"
   systemd_socket_override_conf: "{{ docker_ce_directory.systemd_socket_override }}/override.conf"
 
@@ -39,3 +47,4 @@ docker_ce_file:
 docker_ce_repo_id: "{{ docker_ce_os_repo_id | default('docker-ce') }}"
 docker_ce_repo_name: "{{ docker_ce_os_repo_name | default('Docker Community Edition') }}"
 docker_ce_apt: "{{ docker_ce_os_apt | default({}) }}"
+docker_ce_redhat_url: "{{ docker_ce_os_redhat_url | default('') }}"

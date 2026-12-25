@@ -7,27 +7,16 @@
 - name: Look which Docker packages are installed, without apt
   ansible.builtin.command:
     argv: >-
-      {{ ['dpkg-query', '--show', '--showformat=${db:Status-Status}:${Package} ', docker_ce_pkg_names[0]]
-         + docker_ce_unofficial_pkg_names }}
+      {{ ['dpkg-query', '--show', '--showformat=${db:Status-Status}:${Package} ']
+         + docker_ce_pkg_names + docker_ce_unofficial_pkg_names }}
   register: _docker_ce_dpkg
   changed_when: false
   # 1: it does not know one of them
   failed_when: _docker_ce_dpkg.rc not in [0, 1]
   check_mode: false
 
-- name: Stop where another Docker is installed that nobody asked to replace
-  ansible.builtin.assert:
-    that: found | length == 0
-    fail_msg: >-
-      This machine has another Docker installed ({{ found | join(', ') }}) and nothing was changed: to let this role
-      replace it with Docker CE, set docker_ce_replace_other_docker to true; the containers it runs then stop, and start
-      again with the new engine as their restart policy says.
-    quiet: true
-  vars:
-    found: "{{ docker_ce_engine_pkg_names | select('in', docker_ce_installed_pkg_names) | list }}"
-  when:
-    - not docker_ce_replace_other_docker | bool
-    - docker_ce_pkg_names[0] not in docker_ce_installed_pkg_names
+- name: Look at the Docker the machine has already
+  ansible.builtin.include_tasks: keep_other_docker.yml
 
 - name: Find the files apt reads its sources from
   ansible.builtin.find:
@@ -41,7 +30,7 @@
 # A machine with Docker CE keeps the entry it was installed from, unless the role's own is there too: apt wants one.
 - name: Take over other apt entries of Docker's repository
   when: >-
-    docker_ce_pkg_names[0] not in docker_ce_installed_pkg_names
+    docker_ce_pkg_names | difference(docker_ce_installed_pkg_names) | length > 0
     or docker_ce_apt.own in _docker_ce_apt_files.files | map(attribute='path')
   become: true
   vars:

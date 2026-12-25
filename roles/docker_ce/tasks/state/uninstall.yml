@@ -26,11 +26,17 @@
     name: cookscodeinc.utils.pkg_manager
   vars:
     pkg_manager_pkgs: >-
-      {{ docker_ce_pkg_names | default([])
-          + docker_ce_compose_pkgs | default([])
-          + docker_ce_buildx_pkg_names | default([]) }}
+      {{ docker_ce_pkg_names
+          + docker_ce_compose_pkg_names
+          + docker_ce_buildx_pkg_names }}
     pkg_manager_state: absent
     pkg_manager_remove_level: complete
+
+- name: Forget an installation that did not come to its end
+  ansible.builtin.file:
+    path: "{{ docker_ce_file.unfinished }}"
+    state: absent
+  become: true
 
 - name: Ensure removal of Docker group
   ansible.builtin.group:

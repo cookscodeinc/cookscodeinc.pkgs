@@ -22,9 +22,9 @@ Docker Engine is an open source containerization technology for building and con
 | **`docker_ce_users`** | A declarative list of local system accounts that will be added to the managed `docker` system group. | `[{"name": "{{ ansible_user \| default(ansible_user_id) }}"}]` |
 | **`docker_ce_manage_group`** | Toggles whether the role ensures the foundational `docker` system group is actively declared and maintained. | `true` |
 | **`docker_ce_download_url`** | The primary upstream URL base path used to fetch docker repository files. | `https://download.docker.com` |
-| **`docker_ce_replace_other_docker`** | Debian and Ubuntu: replace another Docker that is installed, such as `docker.io` (see "A machine that already has another Docker"). With `false` the role stops before it changes anything. | `false` |
-| **`docker_ce_install_compose`** | Controls whether the modern Docker Compose v2 CLI plugin package is included in the installation. | `true` |
-| **`docker_ce_install_buildx`** | Controls whether the next-generation Docker Buildx CLI extension plugin package is deployed. | `true` |
+| **`docker_ce_replace_other_docker`** | Debian, Ubuntu and Red Hat: replace another Docker that is installed, such as `docker.io` (see "A machine that already has another Docker"). With `false` the role stops before it changes anything. | `false` |
+| **`docker_ce_install_compose`** | Controls whether the role installs the Docker Compose v2 CLI plugin package. With `false` the package manager can still bring it along as a recommended package of Docker CE. | `true` |
+| **`docker_ce_install_buildx`** | Controls whether the role installs the Docker Buildx CLI plugin package, in the same way. | `true` |
 | **`docker_ce_manage_config`** | Master switch to determine if the role renders and manages the main `/etc/docker/daemon.json` configuration file. | `true` |
 | **`docker_ce_data_root`** | Absolute directory path on the host node where images, containers, and volumes persist. | `"/var/lib/docker"` |
 | **`docker_ce_storage_driver`** | Storage execution driver utilized by the kernel to stitch container root filesystems. | `"overlay2"` |
@@ -80,13 +80,28 @@ After the exchange it changes nothing any more and can go again. What happens th
 - `/etc/docker/daemon.json` is written by this role; what was in it goes (`docker_ce_manage_config`).
 - The command `docker-compose` (version 1, or the distribution's version 2) goes with its package; Docker CE has
   `docker compose`. Scripts and units that call the old name have to be changed.
-- The distribution's `containerd` goes too, because Docker's `containerd.io` takes its place. Configuration files that are
-  there already (`/etc/default/docker`, `/etc/containerd/config.toml`) stay as they are.
+- The distribution's `containerd` and `runc` go too, because Docker's `containerd.io` takes the place of both. Where Podman
+  uses `runc`, apt can put `crun` in its place. Configuration files that are there already (`/etc/default/docker`,
+  `/etc/containerd/config.toml`) stay as they are.
 - Docker 29 answers only programs that speak version 1.44 of its interface or newer. A container that uses the engine's
   socket, such as an older reverse proxy or dashboard, may have to be updated, or `docker_ce_config_custom` gets
   `min-api-version: "1.24"`.
 
 `docker-doc` alone stops nothing and stays. A machine without any Docker gets Docker CE as before.
+
+### On Red Hat and its relatives
+
+The same setting decides. The role stops when one of `docker-client`, `docker-client-latest`, `docker-common`,
+`docker-latest`, `docker-latest-logrotate`, `docker-logrotate`, `docker-engine` or `runc` is installed. `runc` can be the
+one Podman uses: with `docker_ce_replace_other_docker: true` it goes, and dnf takes the packages that need it off too.
+
+- The repository is `docker_ce_download_url` with Docker's folder for the system (`rhel`, `centos`, `fedora`, `rocky`,
+  `alma`, `oracle`). It is written to `/etc/yum.repos.d/docker-ce.repo`, the file Docker's own instructions make; what was in
+  that file goes.
+- The order is: repository, dnf fetches Docker CE without installing it, then the other packages go, then Docker CE is
+  installed. A repository or a download that fails leaves the machine's packages as they are. The removal and the
+  installation are two steps, not one as on Debian.
+- This part is tested against stand-ins for dnf, not on a Red Hat machine.
 
 ## A machine that already has Docker's repository
 
@@ -112,6 +127,21 @@ A Docker that was removed can leave its `docker.socket` behind, open for systemd
 starts ("no sockets found via socket activation"). When the engine is not up after the installation, the role puts the old
 socket and the failed starts away and starts it again. Every run ends with a look at the service: one that failed stops the
 run with a sentence. On a machine that had Docker CE before, an engine that somebody stopped is left alone.
+
+## A run that broke off
+
+Right before the role touches the first package it writes `/etc/docker/.installation-unfinished`, and it removes the file when
+the packages, the users and `daemon.json` are done. A run that ends in between, because a download failed or the connection
+was lost, leaves the file, and the next run goes through the installation again: it adds what is missing, starts the engine,
+and restarts it only when `daemon.json` changes. `absent` and `teardown` remove the file.
+
+Docker CE without that file is left as it is: its `daemon.json` or the lack of one, its plugins, and an engine that
+somebody stopped. An installation that an older version of this role did not finish has no such file, and the role cannot tell
+it from an engine that was set up by hand. It does not guess, because a new `daemon.json` restarts the engine and, with
+another storage driver, hides its images and containers. The sign of such a machine: Docker CE is installed and
+`/etc/docker/daemon.json` is missing.
+
+Installed means all packages of Docker CE. A machine that has only `containerd.io` gets the others.
 
 ## Daily cleanup
 

@@ -16,6 +16,9 @@ docker_ce_os_unofficial_pkg_names:
   - docker-engine
   - runc
 
+# All of them, runc too: Podman can be using it, and containerd.io brings its own.
+docker_ce_os_engine_pkg_names: "{{ docker_ce_os_unofficial_pkg_names }}"
+
 docker_ce_os_pkg_names:
   - containerd.io
   - docker-ce
@@ -34,4 +37,8 @@ docker_ce_os_directory:
 docker_ce_os_repo_id: "docker-ce"
 docker_ce_os_repo_name: "Docker Community Edition Official DNF Repository"
 
-docker_ce_redhat_baseurl: "{{ docker_ce_download_url }}/linux/{{ ansible_distribution | lower }}/$basearch"
+# Docker has a folder for each of rhel, centos, fedora, rocky, alma and oracle.
+docker_ce_os_redhat_url: >-
+  {{ docker_ce_download_url }}/linux/{{
+     {'RedHat': 'rhel', 'AlmaLinux': 'alma', 'OracleLinux': 'oracle'}[ansible_facts['distribution']]
+     | default(ansible_facts['distribution'] | lower) }}

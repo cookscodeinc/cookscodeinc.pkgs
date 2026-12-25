@@ -20,12 +20,27 @@
   ansible.builtin.package_facts:
     manager: auto
 
+- name: Look at the Docker the machine has already
+  ansible.builtin.include_tasks: state/keep_other_docker.yml
+  when:
+    - docker_ce_state | default('present') == 'present'
+    - ansible_facts['os_family'] == 'RedHat'
+
+# tasks/state/install.yml writes this file and takes it away again. Docker CE without it is an installation that came to
+# its end, or somebody else's, and is left as it is.
+- name: Look whether an earlier run broke off in the installation
+  ansible.builtin.stat:
+    path: "{{ docker_ce_file.unfinished }}"
+  become: true
+  register: _docker_ce_unfinished
+  when: docker_ce_state | default('present') == 'present'
+
 - name: Ensure Docker Community Edition is installed and configured
   ansible.builtin.include_tasks: state/install.yml
   when:
     - docker_ce_state | default('present') == 'present'
     - ansible_facts.packages is defined
-    - docker_ce_pkg_names[0] not in ansible_facts.packages
+    - docker_ce_install_due | bool
 
 # Runs on every present run, also where Docker was already installed (install.yml is skipped there).
 - name: "Keep or remove the daily Docker cleanup timer"
@@ -57,7 +72,7 @@
   ansible.builtin.assert:
     that: >-
       _docker_ce_runs.stdout | default('') not in
-      ['failed', 'activating'] + ([] if docker_ce_pkg_names[0] in ansible_facts.packages else ['inactive'])
+      ['failed', 'activating'] + (['inactive'] if docker_ce_install_due | bool else [])
     fail_msg: >-
       Docker CE is installed, but its engine does not run: {{ docker_ce_service }}.service is
       "{{ _docker_ce_runs.stdout }}". This shows why: journalctl -u {{ docker_ce_service }}
