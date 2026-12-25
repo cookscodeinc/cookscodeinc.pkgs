@@ -88,10 +88,12 @@ The run stops before it changes anything when
 - the list is open to everybody (`any`, `0.0.0.0/0`, `::/0`): on a machine that the internet reaches that is an open
   resolver, which others use for attacks.
 
-An entry with `!` in front refuses; as in BIND the first entry that fits decides. BIND's own name `localnets` (every
-network this host has an address in) can be added, but does not stand in for the networks above, because only the server
-knows them; on a rented server it is the network of the provider, with its other customers. An entry that BIND cannot read
-is refused by `named-checkconf` before a file is replaced.
+An entry with `!` in front refuses; as in BIND the first entry that fits decides. Put an entry such as `!localnets`
+behind the networks: the run stops when it stands before them, because it may refuse them. BIND's short form `172.16/12`
+is `172.16.0.0/12`. The name servers themselves are plain addresses, without a name or a port. BIND's own name
+`localnets` (every network this host has an address in) can be added, but does not stand in for the networks above,
+because only the server knows them; on a rented server it is the network of the provider, with its other customers. An
+entry that BIND cannot read is refused by `named-checkconf` before a file is replaced.
 
 ## Zones with dynamic updates
 

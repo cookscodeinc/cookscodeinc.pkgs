@@ -15,7 +15,9 @@ DOCUMENTATION = """
         - Compares addresses with the networks of the list. As in BIND the first entry that fits decides, and one with "!" in
           front refuses.
         - missing holds the addresses that no entry surely answers. What localnets and the name of another list stand for is
-          known on the server only, so they answer for none of the addresses; localhost answers for loopback addresses.
+          known on the server only, so they answer for none of the addresses, and with "!" in front they may refuse each
+          of them. localhost answers for loopback addresses.
+        - no_address holds what was given as an address and is none.
         - everybody holds the entries that answer every address, such as any and 0.0.0.0/0.
         - An entry that is no address and no network is passed over; named-checkconf has the right words for it.
     positional_arguments_description:
@@ -25,25 +27,42 @@ DOCUMENTATION = """
 
 
 def _network(entry: str) -> ipaddress.IPv4Network | ipaddress.IPv6Network | None:
+    """The network of an entry. BIND lets the last zeros of an IPv4 network go: 172.16/12 is 172.16.0.0/12."""
+    start, slash, length = entry.partition("/")
+    if slash and ":" not in start:
+        entry = f"{start}{'.0' * (3 - start.count('.'))}/{length}"
     try:
         return ipaddress.ip_network(entry, strict=False)
     except ValueError:
         return None
 
 
-def _fits(entry: str, address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    if entry == "localhost":
-        return address.is_loopback
+def _fits(entry: str, answers: bool, address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if entry in ("any", "none"):
+        return entry == "any"
+    if entry == "localhost" and address.is_loopback:
+        return True
     network = _network(entry)
-    return entry == "any" or (network is not None and network.version == address.version and address in network)
+    if network is None:  # only the server knows whom it means: no yes to rely on, and maybe a no
+        return not answers
+    return network.version == address.version and address in network
+
+
+def _is_address(text: str) -> bool:
+    try:
+        ipaddress.ip_address(text)
+    except ValueError:
+        return False
+    return True
 
 
 def _answered(entries: list[tuple[str, bool]], address: str) -> bool:
-    return next((answers for entry, answers in entries if _fits(entry, ipaddress.ip_address(address))), False)
+    asked = ipaddress.ip_address(address)
+    return next((answers for entry, answers in entries if _fits(entry, answers, asked)), False)
 
 
 def bind9_clients_look(clients: list[Any], addresses: list[str]) -> dict[str, list[str]]:
-    """The addresses that the list leaves out, and its entries that answer everybody."""
+    """What is no address, the addresses that the list leaves out, and its entries that answer everybody."""
     texts = [str(client).strip() for client in clients]
     entries = [(text.removeprefix("!").strip(), not text.startswith("!")) for text in texts]
     open_to_all = [
@@ -51,7 +70,9 @@ def bind9_clients_look(clients: list[Any], addresses: list[str]) -> dict[str, li
         for entry, answers in entries
         if answers and (entry == "any" or getattr(_network(entry), "prefixlen", 1) == 0)
     ]
-    return {"missing": [one for one in addresses if not _answered(entries, one)], "everybody": open_to_all}
+    no_address = [one for one in addresses if not _is_address(one)]
+    missing = [one for one in addresses if one not in no_address and not _answered(entries, one)]
+    return {"no_address": no_address, "missing": missing, "everybody": open_to_all}
 
 
 class FilterModule:

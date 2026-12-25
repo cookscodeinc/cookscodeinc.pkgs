@@ -404,9 +404,17 @@ def test_clients_that_would_close_or_open_the_house_are_refused_before_anything_
 
 
 @at_the_same_time
+def test_a_name_server_given_by_name_is_refused_before_anything_is_written(net: Net) -> None:
+    before = net.files()
+    said = net.run(bind9_secondary_servers=["ns2.example.com"], bind9_zone_records=with_aliases("wiki"), fails=True)
+    assert "no names and no ports. This is none: ns2.example.com. Nothing was changed." in said
+    assert net.files() == before
+
+
+@at_the_same_time
 def test_a_name_server_that_is_refused_ends_the_run(net: Net) -> None:
     """What the look saves the house from: without it the primary refuses the secondary, and only the last check says so."""
-    look = json.dumps({"__bind9_clients": {"missing": [], "everybody": []}})
+    look = json.dumps({"__bind9_clients": {"no_address": [], "missing": [], "everybody": []}})
     wanted = ["127.0.0.0/8", "192.0.2.2/32"]
     said = net.run("-e", look, bind9_acl_clients=wanted, bind9_zone_records=with_aliases("wiki"), fails=True)
     assert "Not every name server has the zones" in said
