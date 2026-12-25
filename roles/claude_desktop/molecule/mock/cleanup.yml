@@ -35,6 +35,7 @@
         state: absent
       loop:
         - /etc/apt/sources.list.d/claude-desktop.list
+        - /etc/apt/sources.list.d/claude-desktop.list.save
         - "{{ claude_desktop_mock_dir }}"
 
     - name: Remove the test accounts

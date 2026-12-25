@@ -18,6 +18,7 @@
         - /etc/modules-load.d/vhost_vsock.conf
         - /var/lib/claude_desktop_role.json
         - /etc/apt/sources.list.d/claude-desktop.list
+        - /etc/apt/sources.list.d/claude-desktop.list.save
       register: claude_desktop_mock_files
 
     - name: Read the role's record
@@ -42,7 +43,8 @@
           - claude_desktop_mock_files.results[1].stat.exists
           - claude_desktop_mock_files.results[2].stat.exists
           - claude_desktop_mock_files.results[3].stat.exists
-          - not claude_desktop_mock_files.results[4].stat.exists  # replaced by the deb822 entry
+          - not claude_desktop_mock_files.results[4].stat.exists  # repo_add put it aside
+          - claude_desktop_mock_files.results[5].stat.exists
           - "'claude-desktop install ok installed' in claude_desktop_mock_state.stdout"
           - "'claude-desktop-mock-recommended install ok installed' in claude_desktop_mock_state.stdout"
           - claude_desktop_mock_user in (claude_desktop_mock_state.stdout_lines[-1].split(':')[3].split(','))

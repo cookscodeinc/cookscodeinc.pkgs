@@ -15,20 +15,30 @@
       {{ ansible_facts['architecture'] }}.
     quiet: true
 
+# Without apt: on a machine whose apt reads no sources, only the repository step below repairs that, and it needs the
+# verified key first.
+- name: Look for GnuPG
+  ansible.builtin.command:
+    argv: ["gpg", "--version"]
+  register: claude_desktop_gpg
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
 - name: Ensure GnuPG is available to verify the signing key
   ansible.builtin.package:
     name: "gnupg"
     state: present
   become: true
+  when: claude_desktop_gpg.rc != 0
 
 - name: Setup the Claude Desktop package repository from a verified key
   block:
     - name: Download and verify the repository signing key
       ansible.builtin.include_tasks: configure/key.yml
 
-    - name: Replace another apt entry for the same repository
-      ansible.builtin.include_tasks: configure/sources.yml
-
+    # The package's postinst and the upstream manual instructions write an entry of their own (claude-desktop.list)
+    # with another key: repo_add puts it aside.
     - name: Setup Claude Desktop Package Repository
       ansible.builtin.include_role:
         name: cookscodeinc.utils.repo_add

@@ -23,11 +23,6 @@ claude_desktop_debian_component: "{{ claude_desktop_repo_component }}"
 # Where repo_add installs the verified key (its keyring directory + repo id + .asc).
 claude_desktop_os_signing_key: "/etc/apt/keyrings/claude-desktop.asc"
 
-# One-line entry the package's postinst writes, and the upstream manual install
-# instructions create, for the same repository. A second entry with another
-# signed-by key makes every apt update fail, so the role replaces it with its own.
-claude_desktop_os_package_sources_file: "/etc/apt/sources.list.d/claude-desktop.list"
-
 claude_desktop_os_kvm_group: "kvm"
 claude_desktop_os_vhost_vsock_module: "vhost_vsock"
 claude_desktop_os_modules_load_file: "/etc/modules-load.d/vhost_vsock.conf"
