@@ -9,7 +9,7 @@ from typing import Any
 
 DOCUMENTATION = """
     name: apt_repository_entries
-    author: Jared W. Cook (jcook3701)
+    author: Jared W. Cook
     version_added: "1.0.0"
     short_description: Find the apt entries of one repository.
     description:

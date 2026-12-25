@@ -8,7 +8,7 @@ from typing import Any
 
 DOCUMENTATION = """
     name: bind9_clients_look
-    author: Jared W. Cook (jcook3701)
+    author: Jared W. Cook
     version_added: "1.0.0"
     short_description: Say whom a list of BIND clients leaves out, and whether it is open to everybody.
     description:
