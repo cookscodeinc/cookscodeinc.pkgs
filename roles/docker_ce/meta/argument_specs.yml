@@ -46,8 +46,16 @@ argument_specs:
       docker_ce_replace_other_docker:
         type: "bool"
         default: false
-        description: "Debian and Ubuntu: replace another Docker that is installed, such as docker.io, with Docker CE.
-          The containers it runs stop and start once. With false the role stops before it changes anything."
+        description: "Debian, Ubuntu and Red Hat: replace another Docker that is installed, such as docker.io, with
+          Docker CE. The containers it runs stop and start once. On Red Hat it also allows Docker CE to take the place
+          of containerd and runc. With false the role stops before it changes anything."
+
+      docker_ce_replace_other_storage:
+        type: "bool"
+        default: false
+        description: "Go on where a running engine holds containers, images or volumes in another folder or with
+          another storage driver than docker_ce_data_root and docker_ce_storage_driver. Docker does not show them any
+          more; their data stays on the disk. With false the role stops before it changes anything."
 
       # -------------------------------------------------------------------------
       # CLI Plugins & Companion Packages
@@ -55,13 +63,14 @@ argument_specs:
       docker_ce_install_compose:
         type: "bool"
         default: true
-        description: "Controls whether the modern Docker Compose v2 CLI plugin package is included
-          in the installation sweep."
+        description: "Controls whether the role installs the Docker Compose v2 CLI plugin package. With false the
+          package manager can still bring it along as a recommended package of Docker CE."
 
       docker_ce_install_buildx:
         type: "bool"
         default: true
-        description: "Controls whether the next-generation Docker Buildx CLI extension plugin package is deployed."
+        description: "Controls whether the role installs the Docker Buildx CLI plugin package. With false the package
+          manager can still bring it along as a recommended package of Docker CE."
 
       # -------------------------------------------------------------------------
       # Docker Daemon Configuration (/etc/docker/daemon.json)
