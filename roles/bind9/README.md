@@ -62,9 +62,12 @@ The primary needs a record of its own in `bind9_zone_records`: the zone names it
 
 ## Who may ask
 
-A name server answers only the clients in `bind9_acl_clients`; it refuses everybody else. The default is the host itself
-and its own network (`bind9_ip_address_space` with `bind9_prefix_length`). The list is the same for the primary and the
-secondaries, and a site that sets it writes the whole list:
+A name server answers only the clients in `bind9_acl_clients`; it refuses everybody else. **Whoever is in the list may use
+the server for every name on the internet**, not only for the names of your zones: the role always switches recursion on,
+and BIND lets the clients of `allow-query` use it.
+
+The default is the host itself and its own network (`bind9_ip_address_space` with `bind9_prefix_length`), for the primary
+and the secondaries alike. A site that sets the list writes the whole list. It can do so for one machine only:
 
 ```yaml
 bind9_acl_clients:
@@ -78,10 +81,17 @@ address they have in Docker's network, because Docker hides that address only on
 refused, Docker asks the next server of the host's `/etc/resolv.conf`, and one that does not know your zones answers that
 the name does not exist. Containers on every other machine ask from that machine's address and need nothing.
 
-Each entry is a network, an address, or a name of BIND's own such as `localnets` (every network this host has an address
-in). Without an entry for the host itself the run stops before it changes anything. An entry that BIND cannot read is
-refused by `named-checkconf` before a file is replaced. A name server that is missing in the list cannot fetch the zones,
-and the run fails and names it.
+The run stops before it changes anything when
+
+- the host itself (`127.0.0.1`) or an address of `bind9_primary_servers` or `bind9_secondary_servers` is in none of the
+  networks: named would take such a list and refuse the network from that moment on;
+- the list is open to everybody (`any`, `0.0.0.0/0`, `::/0`): on a machine that the internet reaches that is an open
+  resolver, which others use for attacks.
+
+An entry with `!` in front refuses; as in BIND the first entry that fits decides. BIND's own name `localnets` (every
+network this host has an address in) can be added, but does not stand in for the networks above, because only the server
+knows them; on a rented server it is the network of the provider, with its other customers. An entry that BIND cannot read
+is refused by `named-checkconf` before a file is replaced.
 
 ## Zones with dynamic updates
 

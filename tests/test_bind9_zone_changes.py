@@ -55,6 +55,9 @@ class Net:
         self.hosts.mkdir()
         self.role = tmp / "coll/ansible_collections/cookscodeinc/pkgs/roles/bind9"
         shutil.copytree(ROOT / "roles/bind9", self.role, ignore=shutil.ignore_patterns("molecule"))
+        filters = self.role.parents[1] / "plugins/filter"
+        filters.mkdir(parents=True)
+        shutil.copy(ROOT / "plugins/filter/bind9_filters.py", filters)
         for path in [p for p in self.role.rglob("*") if p.suffix == ".yml"]:
             text = re.sub(
                 r"^( *)ansible\.builtin\.(package_facts|package|systemd|service):\n",
@@ -370,15 +373,45 @@ def test_the_clients_are_a_setting_of_both_servers(net: Net) -> None:
     assert all(counts["changed"] == 0 for counts in net.recap.values())
 
 
+HOUSE = "192.0.2.0/24"
+
+
+@pytest.mark.parametrize(
+    ("wanted", "one_server", "words"),
+    [
+        ([], False, "leaves out 127.0.0.1, 192.0.2.2, 192.0.2.3. "),
+        ([HOUSE, "172.16.0.0/12"], False, "leaves out 127.0.0.1. "),
+        (["127.0.0.0/8", "172.16.0.0/12"], False, "leaves out 192.0.2.2, 192.0.2.3. "),
+        (["127.0.0.0/8", "172.16.0.0/12"], True, "leaves out 192.0.2.2. "),
+        (["127.0.0.0/8", "192.0.2.2/32"], False, "leaves out 192.0.2.3. "),
+        (["127.0.0.0/8", "localnets"], False, "leaves out 192.0.2.2, 192.0.2.3. "),
+        (["127.0.0.0/8", HOUSE, "any"], False, "has any, so everybody who reaches this server could use it"),
+    ],
+    ids=["empty", "no-host", "no-house", "no-house-one-server", "no-secondary", "localnets", "any"],
+)
 @at_the_same_time
-def test_clients_without_the_host_itself_are_refused_before_anything_is_written(net: Net) -> None:
-    """named would take such a list, and the house would find out: also the empty one."""
+def test_clients_that_would_close_or_open_the_house_are_refused_before_anything_is_written(
+    net: Net, wanted: list[str], one_server: bool, words: str
+) -> None:
+    """named would take each of these lists, and everybody would find out from the reload on."""
     before = net.files()
-    for wanted, shown in (([], "empty"), (["192.0.2.0/24", "172.16.0.0/12"], "192.0.2.0/24, 172.16.0.0/12")):
-        said = net.run(bind9_acl_clients=wanted, bind9_zone_records=with_aliases("wiki"), fails=True)
-        assert f"Add 127.0.0.0/8. The list is: {shown}. Nothing was changed." in said
+    alone = {"bind9_secondary_servers": []} if one_server else {}
+    limit = ("--limit", "ns1") if one_server else ()
+    said = net.run(*limit, bind9_acl_clients=wanted, bind9_zone_records=with_aliases("wiki"), fails=True, **alone)
+    assert f"bind9_acl_clients {words}" in said and "Nothing was changed." in said
     assert net.files() == before
     assert net.events() == []
+
+
+@at_the_same_time
+def test_a_name_server_that_is_refused_ends_the_run(net: Net) -> None:
+    """What the look saves the house from: without it the primary refuses the secondary, and only the last check says so."""
+    look = json.dumps({"__bind9_clients": {"missing": [], "everybody": []}})
+    wanted = ["127.0.0.0/8", "192.0.2.2/32"]
+    said = net.run("-e", look, bind9_acl_clients=wanted, bind9_zone_records=with_aliases("wiki"), fails=True)
+    assert "Not every name server has the zones" in said
+    assert clients(net, "ns1") == wanted
+    assert "ns2 is refused example.com" in net.events()
 
 
 @at_the_same_time

@@ -205,6 +205,12 @@ __bind9_refused_names: >-
   {%- endfor -%}
   {{ refused }}
 
+# What the list of clients means for those who have to be answered: this host and every name server.
+__bind9_clients: >-
+  {{ bind9_acl_clients | default([], true)
+     | cookscodeinc.pkgs.bind9_clients_look(([bind9_ip_loopback_address] + bind9_primary_servers
+                                             + bind9_secondary_servers) | select | unique | list) }}
+
 # Whom a name server asks for the serial of a zone: the servers it has to agree with, and itself last. dig answers one
 # line for each server that serves the zone, "<primary> <mailbox> <serial> ... from server <address> in <n> ms.".
 __bind9_servers_to_ask: >-

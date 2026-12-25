@@ -13,7 +13,8 @@ events (what the servers did, in order). It behaves as the real one was seen to 
   serial the journal does not know;
 - a secondary fetches a zone when the primary tells it (or rndc refresh does) and only with a higher serial;
 - rndc reload answers "successful" whatever becomes of the zones;
-- it leaves the file of a zone with dynamic updates alone while it runs.
+- it leaves the file of a zone with dynamic updates alone while it runs;
+- it answers only the networks of the list "clients", also a secondary that wants a zone.
 
 A file in the server's folder switches a fault on: signs, writes-journals, deaf (gets no message from the primary),
 no-transfer, refuses-reload.
@@ -122,13 +123,27 @@ def read_configuration(path):
             "dynamic": 'key "' in block,
             "masters": re.findall(r"[0-9.]+", masters[1]) if masters else [],
         }
+    clients = re.search(r'^acl "clients" \{(.*?)\};', whole, re.M | re.S)
     port = re.search(r"inet \S+ port (\d+)", whole)
     notify = re.search(r"also-notify \{(.*?)\};", whole, re.S)
     return {
         "zones": zones,
         "port": int(port[1]) if port else 953,
         "notify": re.findall(r"[0-9.]+", notify[1]) if notify else [],
+        "clients": [one.strip() for one in clients[1].split(";") if one.strip()] if clients else None,
     }
+
+
+def address_of(root):
+    return next((address for address, folder in servers().items() if folder == str(root)), "")
+
+
+def answers(state, asker):
+    """Whether a named answers this address: it is in a network of the clients. The package's own files name none."""
+    if state.get("clients") is None:
+        return True
+    networks = [ipaddress.ip_network(one) for one in state["clients"] if one[0].isdigit()]
+    return "any" in state["clients"] or any(ipaddress.ip_address(asker) in network for network in networks)
 
 
 class Named:
@@ -208,7 +223,9 @@ class Named:
         for address in zone["masters"]:
             there = Named(servers()[address]).state
             theirs = there["zones"].get(name, {})
-            if there["running"] and theirs.get("served", 0) > zone.get("served", 0):
+            if there["running"] and not answers(there, address_of(self.root)):
+                self.event(f"is refused {name}")
+            elif there["running"] and theirs.get("served", 0) > zone.get("served", 0):
                 zone.update({key: theirs[key] for key in ("records", "served")}, serial=theirs["served"])
                 self.event(f"fetches {name} {zone['served']}")
                 return
@@ -303,6 +320,8 @@ def dig(arguments):
         state = Named(root).state if root else {"running": False}
         if not state["running"]:
             print(f";; communications error to {address}#53: connection refused\n;; no servers could be reached")
+        elif not answers(state, address if address == "127.0.0.1" else address_of(os.environ["BIND_ROOT"])):
+            pass  # REFUSED: with +short dig prints nothing for it
         elif "served" in state["zones"].get(name, {}):
             serial = state["zones"][name]["served"]
             print(f"ns1.example.com. root.example.com. {serial} 3600 1800 604800 86400 from server {address} in 0 ms.")

@@ -157,9 +157,9 @@ argument_specs:
           - "127.0.0.0/8"
           - "{{ bind9_ip_address_space }}.0/{{ bind9_prefix_length }}"
         required: false
-        description: "Who may ask this server for names (allow-query): networks, addresses, or BIND's own names such as
-          localnets. It has to hold this host itself (127.0.0.0/8, localhost or any) and every name server of the
-          zones."
+        description: "Who may ask this server (allow-query), for the names of the zones and for every name on the
+          internet: networks and addresses. The networks have to hold this host itself (127.0.0.0/8) and every name
+          server of the zones. A list that is open to everybody (any, 0.0.0.0/0) is refused."
       bind9_forwarders:
         type: list
         elements: str
