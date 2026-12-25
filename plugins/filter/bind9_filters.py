@@ -46,11 +46,15 @@ def _network(entry: str) -> ipaddress.IPv4Network | ipaddress.IPv6Network | None
         return None
 
 
-def _fits(entry: str, answers: bool, address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+def _fits(
+    entry: str, answers: bool, address: ipaddress.IPv4Address | ipaddress.IPv6Address
+) -> bool:
     if entry == "any" or (entry == "localhost" and address.is_loopback):
         return True
     network = _network(entry)
-    if network is None:  # only the server knows whom it means: no yes to rely on, and maybe a no
+    if (
+        network is None
+    ):  # only the server knows whom it means: no yes to rely on, and maybe a no
         return not answers
     return network.version == address.version and address in network
 
@@ -65,10 +69,14 @@ def _is_address(text: str) -> bool:
 
 def _answered(entries: list[tuple[str, bool]], address: str) -> bool:
     asked = ipaddress.ip_address(address)
-    return next((answers for entry, answers in entries if _fits(entry, answers, asked)), False)
+    return next(
+        (answers for entry, answers in entries if _fits(entry, answers, asked)), False
+    )
 
 
-def bind9_clients_look(clients: list[Any], addresses: list[str]) -> dict[str, list[str]]:
+def bind9_clients_look(
+    clients: list[Any], addresses: list[str]
+) -> dict[str, list[str]]:
     """What is no address, the addresses that the list leaves out, and its entries that answer everybody."""
     texts = [str(client).strip() for client in clients]
     entries = [_read(text) for text in texts]
@@ -78,7 +86,11 @@ def bind9_clients_look(clients: list[Any], addresses: list[str]) -> dict[str, li
         if answers and (entry == "any" or getattr(_network(entry), "prefixlen", 1) == 0)
     ]
     no_address = [one for one in addresses if not _is_address(one)]
-    missing = [one for one in addresses if one not in no_address and not _answered(entries, one)]
+    missing = [
+        one
+        for one in addresses
+        if one not in no_address and not _answered(entries, one)
+    ]
     return {"no_address": no_address, "missing": missing, "everybody": open_to_all}
 
 

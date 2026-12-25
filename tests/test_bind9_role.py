@@ -158,6 +158,9 @@ def test_the_clients_are_a_default_that_a_site_can_change() -> None:
     """A role's vars/ is stronger than every inventory; the argument specs have to say the same."""
     assert "bind9_acl_clients" not in load("vars/main.yml")
     default = load("defaults/main.yml")["bind9_acl_clients"]
-    assert default == ["127.0.0.0/8", "{{ bind9_ip_address_space }}.0/{{ bind9_prefix_length }}"]
+    assert default == [
+        "127.0.0.0/8",
+        "{{ bind9_ip_address_space }}.0/{{ bind9_prefix_length }}",
+    ]
     options = load("meta/argument_specs.yml")["argument_specs"]["main"]["options"]
     assert options["bind9_acl_clients"]["default"] == default
