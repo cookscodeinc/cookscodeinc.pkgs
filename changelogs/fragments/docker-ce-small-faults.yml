@@ -6,13 +6,14 @@ bugfixes:
     plugin now, and ``absent`` and ``teardown`` remove it.
   - >-
     docker_ce - on Red Hat the repository was never set up, and the older Docker packages and ``runc`` were removed all
-    the same. The role sets the repository up, with Docker's folder for the system and its key, lets dnf fetch Docker CE
-    and only then removes the older packages. It does so only when ``docker_ce_replace_other_docker`` is true; otherwise
-    it stops before the first change and names what is installed, as on Debian and Ubuntu.
+    the same. The role sets the repository up, with Docker's folder for the system and its key, and one transaction of
+    dnf puts Docker CE in the place of another Docker, ``containerd`` and ``runc``. It does so only when
+    ``docker_ce_replace_other_docker`` is true; otherwise it stops before the first change and names what is installed.
+    On Debian and Ubuntu ``containerd`` and ``runc`` alone do not stop the role.
   - >-
     docker_ce - a run that broke off after the packages were installed was never finished, because the next one skipped
     ``daemon.json``, the users and the start of the engine. The role leaves the file
-    ``/etc/docker/.installation-unfinished`` while it installs, and the next run goes on from there. A machine whose
-    installation came to its end, or that somebody else set up, is left alone as before.
+    ``/etc/docker/.installation-unfinished`` while it installs, and the next run goes on from there, also when dpkg was
+    cut off. A machine whose installation came to its end, or that somebody else set up, is left alone as before.
   - >-
     docker_ce - a machine that had only ``containerd.io`` was taken for one with Docker CE, and no engine was installed.

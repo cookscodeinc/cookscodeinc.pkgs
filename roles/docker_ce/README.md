@@ -89,19 +89,26 @@ After the exchange it changes nothing any more and can go again. What happens th
 
 `docker-doc` alone stops nothing and stays. A machine without any Docker gets Docker CE as before.
 
+**Not asked on Debian and Ubuntu:** a machine that has the distribution's `containerd` or `runc` for something else, such as
+Podman, and none of the packages named above. Docker CE takes the place of both there, also with `false`.
+
 ### On Red Hat and its relatives
 
-The same setting decides. The role stops when one of `docker-client`, `docker-client-latest`, `docker-common`,
-`docker-latest`, `docker-latest-logrotate`, `docker-logrotate`, `docker-engine` or `runc` is installed. `runc` can be the
-one Podman uses: with `docker_ce_replace_other_docker: true` it goes, and dnf takes the packages that need it off too.
+The same setting decides. With `false` the role stops when one of these is installed:
+
+- another Docker: `docker`, `docker-client`, `docker-client-latest`, `docker-common`, `docker-latest`,
+  `docker-latest-logrotate`, `docker-logrotate`, `docker-engine`, `docker-engine-selinux`, `docker-selinux`, `moby-engine` or
+  `podman-docker`;
+- `containerd` or `runc`, which Podman or another program can be using. Docker's `containerd.io` takes the place of both.
+
+What happens with `true`:
 
 - The repository is `docker_ce_download_url` with Docker's folder for the system (`rhel`, `centos`, `fedora`, `rocky`,
   `alma`, `oracle`). It is written to `/etc/yum.repos.d/docker-ce.repo`, the file Docker's own instructions make; what was in
   that file goes.
-- The order is: repository, dnf fetches Docker CE without installing it, then the other packages go, then Docker CE is
-  installed. A repository or a download that fails leaves the machine's packages as they are. The removal and the
-  installation are two steps, not one as on Debian.
-- This part is tested against stand-ins for dnf, not on a Red Hat machine.
+- One transaction of dnf fetches Docker CE, takes off everything that conflicts with it, also packages that need `runc`, and
+  installs it. When it fails, the machine's packages are as they were. What is left of the list above goes after it.
+- This part is tested against stand-ins for dnf and rpm, not on a Red Hat machine.
 
 ## A machine that already has Docker's repository
 
@@ -133,7 +140,11 @@ run with a sentence. On a machine that had Docker CE before, an engine that some
 Right before the role touches the first package it writes `/etc/docker/.installation-unfinished`, and it removes the file when
 the packages, the users and `daemon.json` are done. A run that ends in between, because a download failed or the connection
 was lost, leaves the file, and the next run goes through the installation again: it adds what is missing, starts the engine,
-and restarts it only when `daemon.json` changes. `absent` and `teardown` remove the file.
+and restarts it only when `daemon.json` changes. On Debian and Ubuntu it first lets dpkg finish the packages it was cut off
+in, whichever they are, because apt installs nothing before that. `absent` and `teardown` remove the file.
+
+One moment is not covered: a run that is cut off after `daemon.json` is written and before the engine is restarted for it.
+The next run sees the file as it should be and restarts nothing; the engine reads it at its next start.
 
 Docker CE without that file is left as it is: its `daemon.json` or the lack of one, its plugins, and an engine that
 somebody stopped. An installation that an older version of this role did not finish has no such file, and the role cannot tell

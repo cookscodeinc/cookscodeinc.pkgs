@@ -7,6 +7,7 @@ docker_ce_os_user: "docker"
 docker_ce_os_service: "docker"
 
 docker_ce_os_unofficial_pkg_names:
+  - docker
   - docker-client
   - docker-client-latest
   - docker-common
@@ -14,10 +15,19 @@ docker_ce_os_unofficial_pkg_names:
   - docker-latest-logrotate
   - docker-logrotate
   - docker-engine
+  - docker-engine-selinux
+  - docker-selinux
+  - moby-engine
+  - podman-docker
+  - containerd
   - runc
 
-# All of them, runc too: Podman can be using it, and containerd.io brings its own.
-docker_ce_os_engine_pkg_names: "{{ docker_ce_os_unofficial_pkg_names }}"
+# Podman or something else can be using these two. containerd.io takes the place of both.
+docker_ce_os_runtime_pkg_names:
+  - containerd
+  - runc
+
+docker_ce_os_engine_pkg_names: "{{ docker_ce_os_unofficial_pkg_names | difference(docker_ce_os_runtime_pkg_names) }}"
 
 docker_ce_os_pkg_names:
   - containerd.io

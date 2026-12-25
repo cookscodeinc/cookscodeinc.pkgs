@@ -46,9 +46,9 @@ argument_specs:
       docker_ce_replace_other_docker:
         type: "bool"
         default: false
-        description: "Debian, Ubuntu and Red Hat: replace another Docker that is installed, such as docker.io, or
-          docker-common and runc on Red Hat, with Docker CE. The containers it runs stop and start once. With false the
-          role stops before it changes anything."
+        description: "Debian, Ubuntu and Red Hat: replace another Docker that is installed, such as docker.io, with
+          Docker CE. The containers it runs stop and start once. On Red Hat it also allows Docker CE to take the place
+          of containerd and runc. With false the role stops before it changes anything."
 
       # -------------------------------------------------------------------------
       # CLI Plugins & Companion Packages

@@ -11,6 +11,7 @@ docker_ce_group: "{{ docker_ce_os_group | default('docker') }}"
 # Package Settings
 docker_ce_unofficial_pkg_names: "{{ docker_ce_os_unofficial_pkg_names | default([]) }}"
 docker_ce_engine_pkg_names: "{{ docker_ce_os_engine_pkg_names | default([]) }}"
+docker_ce_runtime_pkg_names: "{{ docker_ce_os_runtime_pkg_names | default([]) }}"
 # Debian and Ubuntu: read from the answer of dpkg-query in tasks/state/other_docker.yml; a package that is half
 # installed counts. Elsewhere: from the package facts.
 docker_ce_installed_pkg_names: >-

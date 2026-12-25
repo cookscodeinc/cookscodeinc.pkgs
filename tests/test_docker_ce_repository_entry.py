@@ -5,7 +5,7 @@ run that goes on where an earlier one broke off.
 
 The role runs with real Ansible in a scratch folder that stands for the machine's root: its own tasks, handler, template
 and filter run, and every file is really written. Stand-ins (STANDIN below): the modules for packages, services
-and accounts, apt-get, dpkg-query and systemctl. They keep a list of installed packages, read the sources as apt does (two entries of
+and accounts, apt-get, dpkg, dpkg-query, rpm and systemctl. They keep a list of installed packages, read the sources as apt does (two entries of
 one repository with different keys, and nothing that uses apt works) and treat the engine as systemd does (one whose
 removed predecessor left its socket open does not start). cookscodeinc.utils.repo_add is one too: it writes the same file
 and refreshes the same way.
@@ -35,6 +35,7 @@ from pathlib import Path
 root, state = Path(os.environ["ROOT"]), Path(os.environ["STATE"])
 engine, socket = state / "engine", state / "socket-without-a-file"
 installed = set(json.loads((state / "installed").read_text()))
+CONFLICTS = {"podman-docker", "moby-engine", "containerd", "runc"}  # what a package of Docker CE says it cannot be beside
 
 
 def engine_starts():
@@ -83,7 +84,7 @@ def module(name):
         broken = broken if name == "apt" or "Conflicting" in broken else ""
     if name in ("package", "dnf") and args["name"]:
         with open(state / "order", "a") as order:
-            verb = "remove" if args["state"] == "absent" else "fetch" if name == "dnf" else "install"
+            verb = "remove" if args["state"] == "absent" else "dnf" if name == "dnf" else "install"
             order.write(" ".join([verb, *args["name"]]) + "\n")
     if breaks in (args.get("name") or []):
         broken = "The run broke off here"
@@ -92,15 +93,18 @@ def module(name):
     elif name in ("group", "user"):
         pass
     elif name == "dnf":
-        other = sorted(installed & {"docker-common", "runc"})
+        in_the_way = installed & CONFLICTS
         if (state / "unreachable").exists():
             broken = "No package docker-ce available."
-        elif other and not args["allowerasing"]:
-            broken = "containerd.io conflicts with " + other[0]
-        elif not args["download_only"]:
-            broken = "this stand-in only fetches"
-        answer["changed"] = True
+        elif in_the_way and not args.get("allowerasing"):
+            broken = "docker-ce conflicts with " + min(in_the_way)
+        elif not args.get("download_only"):
+            answer["changed"] = packages(installed - in_the_way | set(args["name"]))
         (state / "refreshed").touch()
+    elif name == "package" and args["state"] != "absent" and (state / "cut-off").exists():
+        broken = "E: dpkg was interrupted"
+    elif name == "package" and "docker-ce" in args["name"] and installed & CONFLICTS and "docker.io" not in installed:
+        broken = "docker-ce conflicts with " + min(installed & CONFLICTS)
     elif name == "package_facts":
         answer["ansible_facts"] = {"packages": {package: [{}] for package in installed}}
     elif name == "apt":
@@ -109,6 +113,8 @@ def module(name):
         broken = "No package matching 'docker-ce' is available"
     elif name == "package":
         names = set(args["name"])
+        if args["state"] == "absent" and "runc" in names - installed:
+            names.add("containerd.io")  # it provides runc, and dnf removes what provides the name
         answer["changed"] = packages(installed - names if args["state"] == "absent" else installed | names)
     elif name == "service_facts":
         there = {"docker.service": {}} if installed & {"docker-ce", "docker.io"} else {}
@@ -134,9 +140,29 @@ def dpkg_query():
     sys.exit(0 if set(names) <= installed else 1)
 
 
+def dpkg():
+    if sys.argv[1:] != ["--force-confdef", "--force-confold", "--configure", "--pending"]:
+        sys.exit(2)
+    with open(state / "order", "a") as order:
+        order.write("dpkg goes on\n")
+    if (state / "cut-off").exists():
+        (state / "cut-off").unlink()
+        print("Setting up docker-ce ...")
+
+
+def rpm():
+    if sys.argv[1:4] != ["--query", "--queryformat", "%{NAME}\\n"]:
+        sys.exit("wrong question")
+    names = sys.argv[4:]
+    print(*(name if name in installed else f"package {name} is not installed" for name in names), sep="\n")
+    sys.exit(len(set(names) - installed))
+
+
 def apt_get():
     names = [name for name in sys.argv[2:] if not name.startswith("--")]
     (state / "exchange").write_text(json.dumps(names))
+    if (state / "cut-off").exists():
+        sys.exit("E: dpkg was interrupted")
     if sys.argv[1] != "install" or apt_says() or (state / "download-fails").exists():
         sys.exit("E: Failed to fetch the packages")
     gone = {name[:-1] for name in names if name.endswith("-")}
@@ -159,7 +185,13 @@ def systemctl():
         sys.exit("Failed to reset failed state of unit docker.service: Unit docker.service not loaded.")
 '''
 MODULE = "#!/usr/bin/python3\n# WANT_JSON\nimport standin\nstandin.module(%r)\n"
-PROGRAMS = {"dpkg-query": "dpkg_query", "apt-get": "apt_get", "systemctl": "systemctl"}
+PROGRAMS = {
+    "dpkg-query": "dpkg_query",
+    "dpkg": "dpkg",
+    "rpm": "rpm",
+    "apt-get": "apt_get",
+    "systemctl": "systemctl",
+}
 REPO_ADD = """- name: Write the entry
   ansible.builtin.copy:
     dest: "{{ repo_directory }}/{{ repo_add_id }}.sources"
@@ -653,8 +685,27 @@ def test_another_docker_beside_containerd_of_docker_is_not_replaced_unasked(mach
     machine.refuses("This machine has another Docker installed (docker.io) and nothing was changed")
 
 
+@pytest.mark.parametrize("other", [[], ENGINE], ids=["no Docker before", "docker.io before"])
+def test_a_run_that_was_cut_off_inside_dpkg_is_finished(machine: Machine, other: list[str]) -> None:
+    machine.install(*other)
+    (machine.state / "breaks-at").write_text("docker-buildx-plugin")
+    done, _, said = machine.play(**REPLACE)
+    assert not done and "dpkg goes on" not in machine.order(), said
+    (machine.state / "breaks-at").unlink()
+    machine.install(*other, "containerd.io", "docker-ce-cli")  # the engine itself is not there yet
+    (machine.state / "cut-off").touch()
+    machine.comes_through(**REPLACE)
+    assert machine.order().count("dpkg goes on") == 1, "and not in the run after it"
+
+
+def test_somebody_elses_dpkg_is_not_touched(machine: Machine) -> None:
+    (machine.state / "cut-off").touch()
+    done, _, said = machine.play()
+    assert not done and "dpkg was interrupted" in said and (machine.state / "cut-off").exists()
+
+
 RED_HAT = {"distribution": "RedHat", "release": "9"}
-OLDER = ["docker-common", "runc"]
+OLDER = ["docker-common", "podman-docker", "runc"]
 
 
 def test_red_hat_gets_the_repository_and_docker_ce(machine: Machine) -> None:
@@ -666,33 +717,44 @@ def test_red_hat_gets_the_repository_and_docker_ce(machine: Machine) -> None:
     url = "https://download.docker.com/linux/rhel"
     entry = f"baseurl={url}/$releasever/$basearch/stable\ngpgkey={url}/gpg\n"
     assert (machine.directory / "docker-ce.repo").read_text() == entry
-    assert machine.order()[:2] == [f"fetch {' '.join(DOCKER_CE)}", f"install {' '.join(DOCKER_CE)}"]
+    assert machine.order()[0] == f"dnf {' '.join(DOCKER_CE)}"
     assert machine.installed() == sorted([*DOCKER_CE, *PLUGINS, "podman"]) and machine.engine() == "active"
     assert json.loads(machine.config.read_text())["live-restore"] is True
     before = machine.files()
     assert machine.play(**RED_HAT)[:2] == (True, 0) and machine.files() == before
 
 
-@pytest.mark.parametrize("package", OLDER)
+@pytest.mark.parametrize("package", ["docker-common", "moby-engine", "podman-docker"])
 def test_red_hat_keeps_another_docker_nobody_asked_to_replace(machine: Machine, package: str) -> None:
     machine.install("podman", package)
     machine.refuses(f"This machine has another Docker installed ({package}) and nothing was changed", **RED_HAT)
 
 
-def test_red_hat_removes_nothing_before_docker_ce_is_there_to_install(machine: Machine) -> None:
-    machine.install(*OLDER)
-    (machine.state / "unreachable").touch()
-    for _ in range(2):
-        done, _, said = machine.play(**RED_HAT, **REPLACE)
-        assert not done and "No package docker-ce available." in said
-        assert machine.installed() == OLDER and not machine.config.exists() and not machine.unfinished.exists()
-    (machine.state / "unreachable").unlink()
-    (machine.state / "order").unlink()
+@pytest.mark.parametrize("package", ["containerd", "runc"])
+def test_red_hat_keeps_a_runtime_podman_can_be_using(machine: Machine, package: str) -> None:
+    machine.install("podman", package)
+    machine.refuses(f"This machine has {package} installed, which Podman or another program can be using", **RED_HAT)
+
+
+@pytest.mark.parametrize("fails", ["unreachable", ""], ids=["not reachable at first", "at once"])
+@pytest.mark.parametrize("older", [OLDER, ["podman-docker"], ["moby-engine", "runc"], ["docker-common"]], ids=" ".join)
+def test_red_hat_replaces_in_one_transaction_or_changes_nothing(machine: Machine, older: list[str], fails: str) -> None:
+    """A conflict that only an erasure solves is solved in the installation itself, not promised by a check before it."""
+    machine.install("podman", *older)
+    if fails:
+        (machine.state / fails).touch()
+        for _ in range(2):
+            done, _, said = machine.play(**RED_HAT, **REPLACE)
+            assert not done and "No package docker-ce available." in said
+            assert machine.installed() == sorted(["podman", *older]) and not machine.config.exists()
+        (machine.state / fails).unlink()
+        (machine.state / "order").unlink()
     done, _, said = machine.play(**RED_HAT, **REPLACE)
     assert done, said
-    assert [line.split()[0] for line in machine.order()[:3]] == ["fetch", "remove", "install"]
-    assert machine.order()[1] == "remove docker-common runc", "what is not installed is not asked for"
-    assert machine.installed() == sorted([*DOCKER_CE, *PLUGINS]) and machine.engine() == "active"
+    left = ["remove docker-common"] if "docker-common" in older else []
+    assert machine.order()[: 1 + len(left)] == [f"dnf {' '.join(DOCKER_CE)}", *left]
+    assert machine.installed() == sorted([*DOCKER_CE, *PLUGINS, "podman"]) and machine.engine() == "active"
+    assert machine.play(**RED_HAT, **REPLACE)[:2] == (True, 0)
 
 
 @pytest.mark.parametrize(
