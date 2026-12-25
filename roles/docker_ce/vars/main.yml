@@ -26,6 +26,11 @@ docker_ce_install_due: >-
   {{ docker_ce_pkg_names | difference(ansible_facts.packages | list) | length > 0
      or _docker_ce_unfinished.stat.exists }}
 
+# What the role writes into daemon.json about the engine's storage
+docker_ce_storage:
+  driver: "{{ docker_ce_config_custom['storage-driver'] | default(docker_ce_storage_driver) }}"
+  folder: "{{ docker_ce_config_custom['data-root'] | default(docker_ce_data_root) }}"
+
 # System File Settings
 docker_ce_directory:
   conf: "{{ docker_ce_os_directory.conf | default('/etc/docker') }}"

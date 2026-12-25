@@ -9,6 +9,15 @@
     loop_var: docker_ce_vars
     label: "Loading variables file: {{ docker_ce_vars }}"
 
+# tasks/state/install.yml writes this file and takes it away again. Docker CE without it is an installation that came to
+# its end, or somebody else's, and is left as it is.
+- name: Look whether an earlier run broke off in the installation
+  ansible.builtin.stat:
+    path: "{{ docker_ce_file.unfinished }}"
+  become: true
+  register: _docker_ce_unfinished
+  when: docker_ce_state | default('present') == 'present'
+
 # Before the package facts: they cannot be read while two entries of Docker's repository contradict each other.
 - name: Look at the Docker and the entries of Docker's repository the machine has already
   ansible.builtin.include_tasks: state/other_docker.yml
@@ -24,16 +33,7 @@
   ansible.builtin.include_tasks: state/keep_other_docker.yml
   when:
     - docker_ce_state | default('present') == 'present'
-    - ansible_facts['os_family'] == 'RedHat'
-
-# tasks/state/install.yml writes this file and takes it away again. Docker CE without it is an installation that came to
-# its end, or somebody else's, and is left as it is.
-- name: Look whether an earlier run broke off in the installation
-  ansible.builtin.stat:
-    path: "{{ docker_ce_file.unfinished }}"
-  become: true
-  register: _docker_ce_unfinished
-  when: docker_ce_state | default('present') == 'present'
+    - ansible_facts['os_family'] != 'Debian'
 
 - name: Ensure Docker Community Edition is installed and configured
   ansible.builtin.include_tasks: state/install.yml

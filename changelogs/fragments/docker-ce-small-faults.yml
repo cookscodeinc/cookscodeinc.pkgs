@@ -1,4 +1,10 @@
 ---
+minor_changes:
+  - >-
+    docker_ce - before it installs Docker CE, or finishes an installation that broke off, the role asks a running engine
+    for its folder and its storage driver. Where they differ from what the role writes into ``daemon.json`` and the
+    engine holds containers, images or volumes, which Docker would not show any more, the role stops before the first
+    change and says how to keep them. ``docker_ce_replace_other_storage`` (new, default false) lets it go on.
 bugfixes:
   - >-
     docker_ce - ``docker_ce_install_compose`` installed nothing, because the role read a name that no system sets, and
@@ -15,5 +21,8 @@ bugfixes:
     ``daemon.json``, the users and the start of the engine. The role leaves the file
     ``/etc/docker/.installation-unfinished`` while it installs, and the next run goes on from there, also when dpkg was
     cut off. A machine whose installation came to its end, or that somebody else set up, is left alone as before.
+  - >-
+    docker_ce - the README's example with ``containerd-snapshotter`` gave a Docker 29 that does not start, because
+    the storage driver stayed ``overlay2``.
   - >-
     docker_ce - a machine that had only ``containerd.io`` was taken for one with Docker CE, and no engine was installed.

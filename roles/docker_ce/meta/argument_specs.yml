@@ -50,6 +50,13 @@ argument_specs:
           Docker CE. The containers it runs stop and start once. On Red Hat it also allows Docker CE to take the place
           of containerd and runc. With false the role stops before it changes anything."
 
+      docker_ce_replace_other_storage:
+        type: "bool"
+        default: false
+        description: "Go on where a running engine holds containers, images or volumes in another folder or with
+          another storage driver than docker_ce_data_root and docker_ce_storage_driver. Docker does not show them any
+          more; their data stays on the disk. With false the role stops before it changes anything."
+
       # -------------------------------------------------------------------------
       # CLI Plugins & Companion Packages
       # -------------------------------------------------------------------------

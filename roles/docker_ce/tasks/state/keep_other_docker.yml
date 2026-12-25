@@ -29,3 +29,86 @@
   when:
     - not docker_ce_replace_other_docker | bool
     - docker_ce_pkg_names | difference(docker_ce_installed_pkg_names) | length > 0
+
+# An engine lists only what lies in its own folder and was made with its own storage driver, and this role writes both
+# into daemon.json. systemd is asked first: a question to docker.socket would start an engine that somebody stopped.
+- name: Look whether an engine runs that this run would give another configuration
+  ansible.builtin.command:
+    argv: ["systemctl", "is-active", "{{ docker_ce_service }}.service"]
+  register: _docker_ce_before
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - docker_ce_manage_config | bool
+    - not docker_ce_replace_other_storage | bool
+    - >-
+      docker_ce_pkg_names | difference(docker_ce_installed_pkg_names) | length > 0
+      or _docker_ce_unfinished.stat.exists
+
+- name: Keep the containers and images of that engine in sight
+  when: _docker_ce_before.stdout | default('') == 'active'
+  vars:
+    engine: "{{ _docker_ce_storage.stdout | from_json if _docker_ce_storage.rc == 0 else ['', '', 0, 0] }}"
+    driver: "{{ engine[0] }}"
+    folder: "{{ engine[1] }}"
+    # An empty driver is the engine's own choice.
+    other_driver: "{{ docker_ce_storage.driver not in ['', driver] }}"
+    other_folder: "{{ _docker_ce_folder.rc | default(0) != 0 }}"
+    volumes: "{{ _docker_ce_volumes.stdout_lines | default([]) | length }}"
+    # Only what was tried with an engine. overlayfs is containerd's store: with data of overlay2 in the same folder
+    # Docker takes that name only together with the feature.
+    keep:
+      overlay2: ""
+      overlayfs: ", and features: {containerd-snapshotter: true} in docker_ce_config_custom"
+  block:
+    - name: Ask the engine where it keeps what it holds
+      ansible.builtin.command:
+        argv:
+          - "timeout"
+          - "30"
+          - "docker"
+          - "--host=unix:///var/run/docker.sock"
+          - "info"
+          - "--format={{ '[{{json .Driver}},{{json .DockerRootDir}},{{.Containers}},{{.Images}}]' }}"
+      become: true
+      register: _docker_ce_storage
+      changed_when: false
+      failed_when: false  # an engine that does not answer stops nothing
+      check_mode: false
+
+    - name: Look whether the two folders are one, also through a link
+      ansible.builtin.command:
+        argv: ["test", "{{ folder }}", "-ef", "{{ docker_ce_storage.folder }}"]
+      become: true
+      register: _docker_ce_folder
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: folder not in ['', docker_ce_storage.folder]
+
+    - name: Count the volumes of the other folder
+      ansible.builtin.command:
+        argv: ["timeout", "30", "docker", "--host=unix:///var/run/docker.sock", "volume", "ls", "--quiet"]
+      become: true
+      register: _docker_ce_volumes
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: other_folder | bool
+
+    - name: Stop where containers, images or volumes would go out of sight
+      ansible.builtin.assert:
+        that: >-
+          driver == '' or not (other_driver | bool or other_folder | bool)
+          or engine[2] | int + engine[3] | int + volumes | int == 0
+        fail_msg: >-
+          The Docker engine of this machine holds {{ engine[2] }} containers, {{ engine[3] }} images
+          {{ 'and ' ~ volumes ~ ' volumes ' if other_folder | bool else '' }}in {{ folder }} with the storage driver
+          {{ driver }}. This role would set {{ docker_ce_storage.folder }} and {{ docker_ce_storage.driver }}, and
+          Docker would not show them any more (hidden, not deleted), so nothing was changed.
+          {{ 'To keep them, set docker_ce_storage_driver to ' ~ driver ~ ', docker_ce_data_root to ' ~ folder
+          ~ keep[driver] ~ '.' if driver in keep
+          else 'Save what you need first: whether Docker CE still has this storage driver was never tried.' }}
+          To go on without them, set docker_ce_replace_other_storage to true.
+        quiet: true

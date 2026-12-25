@@ -150,6 +150,24 @@ def dpkg():
         print("Setting up docker-ce ...")
 
 
+def docker():
+    """The engine's answer. A question wakes one that somebody stopped, as docker.socket does."""
+    with open(state / "asked", "a") as asked:
+        asked.write(" ".join(sys.argv[1:]) + "\n")
+    if engine.read_text() != "active":
+        engine.write_text("active")
+    held = json.loads((state / "holds").read_text()) if (state / "holds").exists() else {}
+    if held.get("silent") or sys.argv[1] != "--host=unix:///var/run/docker.sock":
+        sys.exit("Cannot connect to the Docker daemon")
+    if sys.argv[2:] == ["volume", "ls", "--quiet"]:
+        print(*(f"volume{n}" for n in range(held.get("volumes", 0))), sep="\n")
+    elif sys.argv[3:] == ["--format=[{{json .Driver}},{{json .DockerRootDir}},{{.Containers}},{{.Images}}]"]:
+        where = [held.get("driver", "overlay2"), held.get("folder", "/var/lib/docker")]
+        print(json.dumps([*where, held.get("containers", 0), held.get("images", 0)]))
+    else:
+        sys.exit("wrong question")
+
+
 def rpm():
     if sys.argv[1:4] != ["--query", "--queryformat", "%{NAME}\\n"]:
         sys.exit("wrong question")
@@ -189,6 +207,7 @@ PROGRAMS = {
     "dpkg-query": "dpkg_query",
     "dpkg": "dpkg",
     "rpm": "rpm",
+    "docker": "docker",
     "apt-get": "apt_get",
     "systemctl": "systemctl",
 }
@@ -275,6 +294,10 @@ class Machine:
         (self.state / "installed").write_text(json.dumps(sorted(names)))
         runs = {"docker.io", "docker-ce"} & set(names)
         (self.state / "engine").write_text("active" if runs else "inactive")
+
+    def holds(self, **held: Any) -> None:
+        """What the running engine answers when it is asked for its storage; without this: the role's own, and nothing."""
+        (self.state / "holds").write_text(json.dumps(held))
 
     def installed(self) -> list[str]:
         return json.loads((self.state / "installed").read_text())
@@ -673,6 +696,115 @@ def test_an_unfinished_installation_that_is_removed_is_forgotten(machine: Machin
     assert machine.play(docker_ce_state="absent")[0] and not machine.unfinished.exists()
     machine.install(*DOCKER_CE)
     assert machine.play()[:2] == (True, 0) and not machine.config.exists()
+
+
+OWN_STORE = {"driver": "overlayfs", "containers": 2, "images": 3, "volumes": 1}  # as Docker 29 begins
+GO_ON = {"docker_ce_replace_other_storage": True}
+
+
+@pytest.fixture(params=["a run that broke off", "docker.io of version 29"])
+def due(request: pytest.FixtureRequest, machine: Machine) -> tuple[Machine, dict[str, Any]]:
+    """An engine runs, and the role is about to write its configuration."""
+    if request.param == "docker.io of version 29":
+        machine.install("docker.io")
+        return machine, REPLACE
+    (machine.state / "breaks-at").write_text("docker-buildx-plugin")
+    assert not machine.play()[0] and machine.unfinished.exists() and machine.engine() == "active"
+    (machine.state / "breaks-at").unlink()
+    return machine, {}
+
+
+def test_containers_do_not_go_out_of_sight_without_a_word(due: tuple[Machine, dict[str, Any]]) -> None:
+    machine, settings = due
+    machine.holds(**OWN_STORE)
+    machine.refuses(
+        "holds 2 containers, 3 images in /var/lib/docker with the storage driver overlayfs. This role would set "
+        "/var/lib/docker and overlay2, and Docker would not show them any more (hidden, not deleted), so nothing was changed",
+        "set docker_ce_replace_other_storage to true",
+        **settings,
+    )
+    done, changed, said = machine.play("--check", **settings)
+    assert not done and changed == 0 and "holds 2 containers" in said
+    feature = {"features": {"containerd-snapshotter": True}}
+    advice = "set docker_ce_storage_driver to overlayfs, docker_ce_data_root to /var/lib/docker, and features: "
+    assert f"{advice}{{containerd-snapshotter: true}} in docker_ce_config_custom. To go on without them" in said
+    done, _, said = machine.play(**settings, docker_ce_storage_driver="overlayfs", docker_ce_config_custom=feature)
+    assert done, said
+    written = json.loads(machine.config.read_text())
+    assert written["storage-driver"] == "overlayfs" and written["features"] == feature["features"]
+
+
+@pytest.mark.parametrize(
+    ("held", "more"),
+    [
+        (OWN_STORE, GO_ON),
+        (OWN_STORE, {"docker_ce_manage_config": False}),
+        (OWN_STORE, {"docker_ce_storage_driver": ""}),
+        (OWN_STORE, {"docker_ce_config_custom": {"storage-driver": "overlayfs"}}),
+        ({"driver": "overlayfs", "volumes": 1}, {}),
+        ({"containers": 2, "images": 3, "volumes": 1}, {}),
+        ({**OWN_STORE, "silent": True}, {}),
+    ],
+    ids=[
+        "asked for",
+        "not written",
+        "the engine's choice",
+        "by the free settings",
+        "holds nothing",
+        "the same",
+        "silent",
+    ],
+)
+def test_nothing_goes_out_of_sight_or_somebody_said_so(
+    due: tuple[Machine, dict[str, Any]], held: dict[str, Any], more: dict[str, Any]
+) -> None:
+    machine, settings = due
+    machine.holds(**held)
+    done, _, said = machine.play(**settings, **more)
+    assert done and set(DOCKER_CE) <= set(machine.installed()) and machine.engine() == "active", said
+    asked = machine.state / "asked"
+    asked.unlink(missing_ok=True)
+    assert (
+        machine.play()[:2] == (True, 0) and not asked.exists()
+    ), "a finished machine is not asked, and the setting can go"
+
+
+@pytest.mark.parametrize(
+    ("held", "words"),
+    [
+        ({"volumes": 4}, "holds 0 containers, 0 images and 4 volumes in {folder} with the storage driver overlay2"),
+        ({"images": 1}, "holds 0 containers, 1 images and 0 volumes in {folder} with the storage driver overlay2"),
+    ],
+    ids=["a volume", "an image"],
+)
+def test_another_folder(machine: Machine, held: dict[str, Any], words: str) -> None:
+    folder = machine.tmp / "engine"
+    folder.mkdir()
+    (machine.tmp / "link").symlink_to(folder)
+    machine.install("docker.io")
+    machine.holds(folder=str(folder), **held)
+    machine.refuses(words.format(folder=folder), **REPLACE)
+    for name in ("engine", "link"):
+        machine.install("docker.io")  # a finished machine would not be asked
+        asked = (machine.state / "asked").read_text()
+        done, _, said = machine.play(**REPLACE, docker_ce_data_root=str(machine.tmp / name))
+        assert done and (machine.state / "asked").read_text() != asked, f"{name}: {said}"
+
+
+def test_a_storage_driver_that_was_never_tried_is_not_advised(machine: Machine) -> None:
+    machine.install("docker.io")
+    machine.holds(driver="devicemapper", containers=1)
+    done, changed, said = machine.play(**REPLACE)
+    assert not done and changed == 0 and "Save what you need first" in said and "To keep them" not in said
+
+
+def test_an_engine_somebody_stopped_is_not_started_to_look(machine: Machine) -> None:
+    machine.install("docker.io")
+    machine.holds(**OWN_STORE)
+    (machine.state / "engine").write_text("inactive")
+    (machine.state / "unreachable").touch()  # the run ends right after the look
+    assert not machine.play(**REPLACE)[0]
+    assert machine.engine() == "inactive" and not (machine.state / "asked").exists()
 
 
 def test_containerd_alone_is_not_docker_ce(machine: Machine) -> None:

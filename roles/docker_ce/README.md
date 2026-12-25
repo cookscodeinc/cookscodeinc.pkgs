@@ -23,6 +23,7 @@ Docker Engine is an open source containerization technology for building and con
 | **`docker_ce_manage_group`** | Toggles whether the role ensures the foundational `docker` system group is actively declared and maintained. | `true` |
 | **`docker_ce_download_url`** | The primary upstream URL base path used to fetch docker repository files. | `https://download.docker.com` |
 | **`docker_ce_replace_other_docker`** | Debian, Ubuntu and Red Hat: replace another Docker that is installed, such as `docker.io` (see "A machine that already has another Docker"). With `false` the role stops before it changes anything. | `false` |
+| **`docker_ce_replace_other_storage`** | Go on where a running engine holds containers, images or volumes that Docker would not show any more (see "Containers that would go out of sight"). With `false` the role stops before it changes anything. | `false` |
 | **`docker_ce_install_compose`** | Controls whether the role installs the Docker Compose v2 CLI plugin package. With `false` the package manager can still bring it along as a recommended package of Docker CE. | `true` |
 | **`docker_ce_install_buildx`** | Controls whether the role installs the Docker Buildx CLI plugin package, in the same way. | `true` |
 | **`docker_ce_manage_config`** | Master switch to determine if the role renders and manages the main `/etc/docker/daemon.json` configuration file. | `true` |
@@ -74,9 +75,8 @@ After the exchange it changes nothing any more and can go again. What happens th
   the one that was there, because the new engine is restarted for it.
 - Images, containers and volumes stay in `/var/lib/docker`, the folder of both engines. The new engine shows them only when it
   uses the same folder and the same storage driver, and this role writes both into `daemon.json`: `docker_ce_data_root` and
-  `docker_ce_storage_driver` (`overlay2`, which is what Docker before version 29 uses). A Docker 29 that started with an empty
-  folder uses containerd's store instead, and its containers and images do not show up after the exchange. Look before you
-  allow it, and set the two to what this says: `docker info --format '{{ .DockerRootDir }} {{ .Driver }}'`.
+  `docker_ce_storage_driver` (`overlay2`, which is what Docker before version 29 uses). Where they differ, the role stops:
+  see "Containers that would go out of sight".
 - `/etc/docker/daemon.json` is written by this role; what was in it goes (`docker_ce_manage_config`).
 - The command `docker-compose` (version 1, or the distribution's version 2) goes with its package; Docker CE has
   `docker compose`. Scripts and units that call the old name have to be changed.
@@ -109,6 +109,37 @@ What happens with `true`:
 - One transaction of dnf fetches Docker CE, takes off everything that conflicts with it, also packages that need `runc`, and
   installs it. When it fails, the machine's packages are as they were. What is left of the list above goes after it.
 - This part is tested against stand-ins for dnf and rpm, not on a Red Hat machine.
+
+## Containers that would go out of sight
+
+An engine shows only what lies in its own folder and was made with its own storage driver. This role writes both into
+`daemon.json`. Before it installs Docker CE, or finishes an installation, it asks an engine that runs for its two values. When
+one differs and the engine holds a container, an image or (another folder) a volume, the role stops before it changes
+anything. It says how many there are and what the engine uses. The usual case is a Docker 29 that began with an empty folder:
+it uses containerd's store, which it calls `overlayfs`, and the role's default is `overlay2`.
+
+| What you want | Set |
+| :--- | :--- |
+| Keep them | What the message says, for this machine and for good: `docker_ce_storage_driver`, `docker_ce_data_root`, and for `overlayfs` the feature below |
+| Keep them, and write `daemon.json` yourself | `docker_ce_manage_config: false` |
+| Go on without them | `docker_ce_replace_other_storage: true`, for one run |
+
+- Without them means: Docker does not list them any more and their containers do not run. The data stays on the disk and takes
+  its room; an engine that gets the old driver and folder back lists them again.
+- Keeping them was tried with `overlay2` and `overlayfs`. For another storage driver the message says that you save what you
+  need first.
+- containerd's store needs both of these. In a folder that also holds data of `overlay2`, Docker 29 does not start with the
+  driver alone ("driver not supported: overlayfs"):
+
+```yaml
+docker_ce_storage_driver: "overlayfs"
+docker_ce_config_custom:
+  features:
+    containerd-snapshotter: true
+```
+
+- An engine that is stopped or does not answer is not asked and stops nothing. The role does not start it to look.
+- A machine whose installation came to its end is not asked either.
 
 ## A machine that already has Docker's repository
 
@@ -146,9 +177,8 @@ in, whichever they are, because apt installs nothing before that. `absent` and `
 One moment is not covered: a run that is cut off after `daemon.json` is written and before the engine is restarted for it.
 The next run sees the file as it should be and restarts nothing; the engine reads it at its next start.
 
-The package starts the engine before the role has written `daemon.json`. Where Docker 29 began with an empty folder, that
-engine uses containerd's store, and the finished installation uses `docker_ce_storage_driver`. So containers and images that
-somebody made between the two runs do not show up any more; their data stays on the disk.
+The package starts the engine before the role has written `daemon.json`, so between the two runs that engine can have
+another store than the role sets. When somebody used it, the next run stops: see "Containers that would go out of sight".
 
 Docker CE without that file is left as it is: its `daemon.json` or the lack of one, its plugins, and an engine that
 somebody stopped. An installation that an older version of this role did not finish has no such file, and the role cannot tell
@@ -210,6 +240,7 @@ Configures Docker to run its storage root on a dedicated NVMe array, connects to
         docker_ce_experimental: true
         docker_ce_registry_mirrors:
           - "https://domain.com"
+        docker_ce_storage_driver: "overlayfs" # containerd's store; with overlay2 beside it Docker 29 does not start
         docker_ce_config_custom:
           features:
             containerd-snapshotter: true
