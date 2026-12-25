@@ -3,4 +3,5 @@
 ---
 trivial:
   - >-
-    samba_filters, apt_sources_filters, bash - author lines and one comment no longer hold an account name.
+    samba_filters, apt_sources_filters, bind9_filters, bash - author lines and one comment no longer hold an account
+    name. One test vector of samba_filters is a new made-up one.

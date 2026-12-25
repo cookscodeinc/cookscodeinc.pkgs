@@ -143,7 +143,7 @@ if __name__ == "__main__":
         ("Admin_Samba_99", "DFCE12EEF45AD8E6367B5862AFB95838"),
         ("k3rb3ros_Ldap#", "4C9271F27355B398B248380723E4194B"),
         ("Net_Share_Game_84", "0D8DFE9FE73884AC0D65EB092F600865"),
-        ("Infra_CEO_JCook3", "8F17E37B7D96B0E55ED0D88DB4EB5437"),
+        ("Example-Password-5", "774D48EDF7CEA4CEE7CB8CB4ECF683DD"),
     ]
 
     print("--- Running NTLM Filter Verification ---")
