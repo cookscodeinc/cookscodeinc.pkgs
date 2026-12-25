@@ -18,12 +18,21 @@ DOCUMENTATION = """
           known on the server only, so they answer for none of the addresses, and with "!" in front they may refuse each
           of them. localhost answers for loopback addresses.
         - no_address holds what was given as an address and is none.
-        - everybody holds the entries that answer every address, such as any and 0.0.0.0/0.
+        - everybody holds the entries that answer every address, such as any, "!none" and 0.0.0.0/0.
+        - As in BIND, none is "!any", and capitals in any, none, localhost and localnets make no difference.
         - An entry that is no address and no network is passed over; named-checkconf has the right words for it.
     positional_arguments_description:
         - clients: The list, as it goes into the configuration.
         - addresses: The addresses that have to be answered.
 """
+
+
+def _read(text: str) -> tuple[str, bool]:
+    """An entry without its "!", and whether it answers."""
+    entry, answers = text.removeprefix("!").strip(), not text.startswith("!")
+    if entry.lower() in ("any", "none", "localhost", "localnets"):
+        entry = entry.lower()
+    return ("any", not answers) if entry == "none" else (entry, answers)
 
 
 def _network(entry: str) -> ipaddress.IPv4Network | ipaddress.IPv6Network | None:
@@ -38,9 +47,7 @@ def _network(entry: str) -> ipaddress.IPv4Network | ipaddress.IPv6Network | None
 
 
 def _fits(entry: str, answers: bool, address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    if entry in ("any", "none"):
-        return entry == "any"
-    if entry == "localhost" and address.is_loopback:
+    if entry == "any" or (entry == "localhost" and address.is_loopback):
         return True
     network = _network(entry)
     if network is None:  # only the server knows whom it means: no yes to rely on, and maybe a no
@@ -64,10 +71,10 @@ def _answered(entries: list[tuple[str, bool]], address: str) -> bool:
 def bind9_clients_look(clients: list[Any], addresses: list[str]) -> dict[str, list[str]]:
     """What is no address, the addresses that the list leaves out, and its entries that answer everybody."""
     texts = [str(client).strip() for client in clients]
-    entries = [(text.removeprefix("!").strip(), not text.startswith("!")) for text in texts]
+    entries = [_read(text) for text in texts]
     open_to_all = [
-        entry
-        for entry, answers in entries
+        text
+        for text, (entry, answers) in zip(texts, entries, strict=True)
         if answers and (entry == "any" or getattr(_network(entry), "prefixlen", 1) == 0)
     ]
     no_address = [one for one in addresses if not _is_address(one)]

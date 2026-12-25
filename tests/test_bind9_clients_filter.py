@@ -35,7 +35,10 @@ HERE, HOUSE = "127.0.0.1", "192.0.2.3"
         (["127.0.0.0/8", "!localnets", "192.0.2.0/24"], [HOUSE]),  # only the server knows whom it refuses
         (["127.0.0.0/8", "192.0.2.0/24", "!localnets"], []),
         (["127.0.0.0/8", "!localhost", "192.0.2.0/24"], [HOUSE]),
-        (["none", "127.0.0.0/8", "192.0.2.0/24"], []),
+        (["none", "127.0.0.0/8", "192.0.2.0/24"], [HERE, HOUSE]),  # none is !any
+        (["127.0.0.0/8", "192.0.2.0/24", "None"], []),
+        (["LocalHost", "192.0.2.0/24"], []),  # capitals make no difference in BIND's own names
+        (["127.0.0.0/8", "LOCALNETS"], [HOUSE]),
     ],
 )
 def test_who_is_left_out(clients: list[str], missing: list[str]) -> None:
@@ -48,7 +51,18 @@ def test_a_name_server_that_is_no_address(server: str) -> None:
     assert look == {"no_address": [server], "missing": [], "everybody": []}
 
 
-@pytest.mark.parametrize("entry", ["any", "0.0.0.0/0", "0/0", "::/0"])
+@pytest.mark.parametrize("entry", ["any", "ANY", "!none", "!None", "0.0.0.0/0", "0/0", "::/0"])
 def test_what_is_open_to_everybody(entry: str) -> None:
-    assert FILTERS.bind9_clients_look(["127.0.0.0/8", entry], [HERE])["everybody"] == [entry]
-    assert FILTERS.bind9_clients_look(["127.0.0.0/8", f"!{entry}"], [HERE])["everybody"] == []
+    assert FILTERS.bind9_clients_look(["127.0.0.0/8", "192.0.2.0/24", entry], [HERE])["everybody"] == [entry]
+
+
+@pytest.mark.parametrize("entry", ["!any", "!ANY", "none", "NONE", "!0.0.0.0/0", "!0/0", "!::/0"])
+def test_what_refuses_everybody_opens_nothing(entry: str) -> None:
+    assert FILTERS.bind9_clients_look(["127.0.0.0/8", entry], [HERE])["everybody"] == []
+
+
+@pytest.mark.parametrize("entry", ["any", "ANY", "!none"])
+def test_any_leaves_nobody_out(entry: str) -> None:
+    """So the run says that the list is open, and not that somebody is missing in it."""
+    look = FILTERS.bind9_clients_look([entry], [HERE, HOUSE])
+    assert look == {"no_address": [], "missing": [], "everybody": [entry]}
