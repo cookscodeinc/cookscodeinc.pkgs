@@ -55,6 +55,9 @@ class Net:
         self.hosts.mkdir()
         self.role = tmp / "coll/ansible_collections/cookscodeinc/pkgs/roles/bind9"
         shutil.copytree(ROOT / "roles/bind9", self.role, ignore=shutil.ignore_patterns("molecule"))
+        filters = self.role.parents[1] / "plugins/filter"
+        filters.mkdir(parents=True)
+        shutil.copy(ROOT / "plugins/filter/bind9_filters.py", filters)
         for path in [p for p in self.role.rglob("*") if p.suffix == ".yml"]:
             text = re.sub(
                 r"^( *)ansible\.builtin\.(package_facts|package|systemd|service):\n",
@@ -325,11 +328,15 @@ def test_a_zone_that_names_no_name_server_is_refused(net: Net) -> None:
             r"named\.conf\.options:\d+: expected IP address near 'nonsense'",
         ),
         (
+            {"bind9_zone_records": with_aliases("wiki"), "bind9_acl_clients": ["127.0.0.0/8", "192.0.2.5/24"]},
+            r"named\.conf\.options:\d+: '192.0.2.5/24': address/prefix length mismatch '24'",
+        ),
+        (
             {"bind9_zone_records": with_aliases("code_review"), "__bind9_refused_names": []},
             r"db\.example\.zone:\d+: code_review\.example\.com: bad owner name \(check-names\)",
         ),
     ],
-    ids=["zone", "configuration", "name"],
+    ids=["zone", "configuration", "client", "name"],
 )
 @at_the_same_time
 def test_what_bind_refuses_replaces_nothing_on_any_server(net: Net, settings: dict[str, Any], words: str) -> None:
@@ -340,6 +347,79 @@ def test_what_bind_refuses_replaces_nothing_on_any_server(net: Net, settings: di
     assert re.search(words, said), said
     assert net.files() == before
     assert net.events() == []
+
+
+def clients(net: Net, server: str) -> list[str]:
+    """The networks that a name server answers, from its own configuration."""
+    text = net.path(server, "etc/bind/named.conf.options").read_text()
+    (block,) = re.findall(r'^acl "clients" \{(.*?)^\};', text, re.M | re.S)
+    assert 'allow-query { "clients"; };' in " ".join(text.split())
+    return [client.strip() for client in block.split(";") if client.strip()]
+
+
+@at_the_same_time
+def test_the_clients_are_a_setting_of_both_servers(net: Net) -> None:
+    """The default is this host and its network. Another list reaches both, one after the other, without a restart, and
+    the zones keep their serial."""
+    for server in ("ns1", "ns2"):
+        assert clients(net, server) == ["127.0.0.0/8", "192.0.2.0/24"]
+    before, wanted = net.serials("ns1"), ["127.0.0.0/8", "192.0.2.0/24", "172.16.0.0/12", "localnets"]
+    net.run(bind9_acl_clients=wanted)
+    for server in ("ns1", "ns2"):
+        assert clients(net, server) == wanted
+        assert net.serials(server) == before
+    assert [event for event in net.events() if event.endswith(ACTS)] == ["ns1 reload", "ns2 reload"]
+    net.run(bind9_acl_clients=wanted)
+    assert all(counts["changed"] == 0 for counts in net.recap.values())
+
+
+HOUSE = "192.0.2.0/24"
+
+
+@pytest.mark.parametrize(
+    ("wanted", "one_server", "words"),
+    [
+        ([], False, "leaves out 127.0.0.1, 192.0.2.2, 192.0.2.3. "),
+        ([HOUSE, "172.16.0.0/12"], False, "leaves out 127.0.0.1. "),
+        (["127.0.0.0/8", "172.16.0.0/12"], False, "leaves out 192.0.2.2, 192.0.2.3. "),
+        (["127.0.0.0/8", "172.16.0.0/12"], True, "leaves out 192.0.2.2. "),
+        (["127.0.0.0/8", "192.0.2.2/32"], False, "leaves out 192.0.2.3. "),
+        (["127.0.0.0/8", "localnets"], False, "leaves out 192.0.2.2, 192.0.2.3. "),
+        (["127.0.0.0/8", HOUSE, "any"], False, "has any, so everybody who reaches this server could use it"),
+    ],
+    ids=["empty", "no-host", "no-house", "no-house-one-server", "no-secondary", "localnets", "any"],
+)
+@at_the_same_time
+def test_clients_that_would_close_or_open_the_house_are_refused_before_anything_is_written(
+    net: Net, wanted: list[str], one_server: bool, words: str
+) -> None:
+    """named would take each of these lists, and everybody would find out from the reload on."""
+    before = net.files()
+    alone = {"bind9_secondary_servers": []} if one_server else {}
+    limit = ("--limit", "ns1") if one_server else ()
+    said = net.run(*limit, bind9_acl_clients=wanted, bind9_zone_records=with_aliases("wiki"), fails=True, **alone)
+    assert f"bind9_acl_clients {words}" in said and "Nothing was changed." in said
+    assert net.files() == before
+    assert net.events() == []
+
+
+@at_the_same_time
+def test_a_name_server_given_by_name_is_refused_before_anything_is_written(net: Net) -> None:
+    before = net.files()
+    said = net.run(bind9_secondary_servers=["ns2.example.com"], bind9_zone_records=with_aliases("wiki"), fails=True)
+    assert "no names and no ports. This is none: ns2.example.com. Nothing was changed." in said
+    assert net.files() == before
+
+
+@at_the_same_time
+def test_a_name_server_that_is_refused_ends_the_run(net: Net) -> None:
+    """What the look saves the house from: without it the primary refuses the secondary, and only the last check says so."""
+    look = json.dumps({"__bind9_clients": {"no_address": [], "missing": [], "everybody": []}})
+    wanted = ["127.0.0.0/8", "192.0.2.2/32"]
+    said = net.run("-e", look, bind9_acl_clients=wanted, bind9_zone_records=with_aliases("wiki"), fails=True)
+    assert "Not every name server has the zones" in said
+    assert clients(net, "ns1") == wanted
+    assert "ns2 is refused example.com" in net.events()
 
 
 @at_the_same_time
