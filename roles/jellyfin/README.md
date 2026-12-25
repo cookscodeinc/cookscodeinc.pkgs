@@ -2,6 +2,16 @@
 
 [Jellyfin](https://jellyfin.org/) is a free, open-source media server that is natively built for Linux. The most popular and recommended installation methods for Linux are Docker (containerized) for easy updates, or a native APT install for Debian-based distributions like Ubuntu.
 
+## Removal
+
+| `jellyfin_state` | Removes |
+| :--- | :--- |
+| `absent` | the package and the group |
+| `teardown` | the same, and Jellyfin's package repository with its key |
+| `teardown` with `jellyfin_teardown_remove_data: true` (default `false`) | also `/etc/jellyfin`, `/etc/default/jellyfin`, `/var/cache/jellyfin`, `/var/log/jellyfin` and `/var/lib/jellyfin` |
+
+`/var/lib/jellyfin` holds the database, and with the role's default `jellyfin_libraries` also the films and series.
+
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of the core infrastructure and container management ecosystem.

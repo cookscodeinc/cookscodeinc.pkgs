@@ -16,6 +16,7 @@
     - jellyfin_repo_id | length > 0
     - ansible_os_family in ['Debian', 'RedHat']
 
+# The data folder holds the database, and with the role's default libraries the media too.
 - name: Clean up remaining persistent and transient Jellyfin runtime state directories
   ansible.builtin.file:
     path: "{{ directory }}"
@@ -26,13 +27,15 @@
     - "{{ jellyfin_directory.cache }}"
     - "{{ jellyfin_directory.data }}"
     - "{{ jellyfin_directory.log }}"
-    - "{{ jellyfin_directory.plugin }}"
+    - "{{ jellyfin_directory.plugins }}"
   loop_control:
     loop_var: directory
     label: "Removing directory: {{ directory }}"
+  when: jellyfin_teardown_remove_data | bool
 
 - name: Clean up remaining persistent Jellyfin default configuration file
   ansible.builtin.file:
     path: "{{ jellyfin_file.default }}"
     state: "absent"
   become: true
+  when: jellyfin_teardown_remove_data | bool
