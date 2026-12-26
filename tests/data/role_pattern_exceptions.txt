@@ -50,11 +50,9 @@ ctop: no tasks/preflight
 ctop: no tasks/state/teardown.yml
 desktop_base: no tasks/preflight
 dev_base: no tasks/preflight
-docker_ce: docker_ce_os_compose_pkg_names unused in vars/main.yml
 docker_ce: no tasks/preflight
 docker_ce: vars/archlinux.yml name without docker_ce_os_
 docker_ce: vars/debian.yml name without docker_ce_os_
-docker_ce: vars/redhat.yml name without docker_ce_os_
 dovecot: tasks/main.yml does not load vars/<os_family>.yml
 dovecot: vars/debian.yml name without dovecot_os_
 fail2ban: no tasks/preflight

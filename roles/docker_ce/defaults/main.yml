@@ -19,9 +19,14 @@ docker_ce_manage_group: true
 # -------------------------------------------------------------------------
 docker_ce_download_url: "https://download.docker.com"
 
-# Debian and Ubuntu: replace another Docker that is installed (docker.io, docker-compose, podman-docker, ...) with
-# Docker CE. The containers it runs stop and start once. false stops the run before anything is changed.
+# Debian, Ubuntu and Red Hat: replace another Docker that is installed (docker.io, docker-compose, podman-docker, ...)
+# with Docker CE. The containers it runs stop and start once. false stops the run before anything is changed.
 docker_ce_replace_other_docker: false
+
+# Go on where an engine holds containers, images or volumes in another folder or with another storage driver than
+# docker_ce_data_root and docker_ce_storage_driver: Docker does not show them any more, their data stays on the disk.
+# false stops the run before anything is changed.
+docker_ce_replace_other_storage: false
 
 # -------------------------------------------------------------------------
 # CLI Plugins & Companion Packages
@@ -38,7 +43,8 @@ docker_ce_manage_config: true
 # Target runtime directory where containers, volumes, and images persist
 docker_ce_data_root: "/var/lib/docker"
 
-# Storage driver (e.g., overlay2)
+# Storage driver: overlay2, or overlayfs for containerd's store, with which Docker 29 begins in an empty folder (then
+# with features: {containerd-snapshotter: true} in docker_ce_config_custom)
 docker_ce_storage_driver: "overlay2"
 docker_ce_storage_opts: []
 

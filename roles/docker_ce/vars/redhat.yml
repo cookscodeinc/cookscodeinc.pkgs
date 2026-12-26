@@ -7,6 +7,7 @@ docker_ce_os_user: "docker"
 docker_ce_os_service: "docker"
 
 docker_ce_os_unofficial_pkg_names:
+  - docker
   - docker-client
   - docker-client-latest
   - docker-common
@@ -14,7 +15,19 @@ docker_ce_os_unofficial_pkg_names:
   - docker-latest-logrotate
   - docker-logrotate
   - docker-engine
+  - docker-engine-selinux
+  - docker-selinux
+  - moby-engine
+  - podman-docker
+  - containerd
   - runc
+
+# Podman or something else can be using these two. containerd.io takes the place of both.
+docker_ce_os_runtime_pkg_names:
+  - containerd
+  - runc
+
+docker_ce_os_engine_pkg_names: "{{ docker_ce_os_unofficial_pkg_names | difference(docker_ce_os_runtime_pkg_names) }}"
 
 docker_ce_os_pkg_names:
   - containerd.io
@@ -34,4 +47,8 @@ docker_ce_os_directory:
 docker_ce_os_repo_id: "docker-ce"
 docker_ce_os_repo_name: "Docker Community Edition Official DNF Repository"
 
-docker_ce_redhat_baseurl: "{{ docker_ce_download_url }}/linux/{{ ansible_distribution | lower }}/$basearch"
+# Docker has a folder for each of rhel, centos, fedora, rocky, alma and oracle.
+docker_ce_os_redhat_url: >-
+  {{ docker_ce_download_url }}/linux/{{
+     {'RedHat': 'rhel', 'AlmaLinux': 'alma', 'OracleLinux': 'oracle'}[ansible_facts['distribution']]
+     | default(ansible_facts['distribution'] | lower) }}
