@@ -22,7 +22,10 @@
       when: kubernetes_manage_user_kubeconfig | bool
 
     - name: Manage Kubernetes plugins and CNI networking
-      ansible.builtin.include_tasks: plugins/main.yml
+      ansible.builtin.include_tasks:
+        file: plugins/main.yml
+        apply:
+          environment: "{{ kubernetes_proxy_environment }}"
       when: kubernetes_manage_plugins | bool
 
     - name: Manage single-node control-plane scheduling

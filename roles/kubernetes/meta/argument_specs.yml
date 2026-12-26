@@ -10,6 +10,18 @@ argument_specs:
     author:
     - Jared W. Cook
     options:
+      kubernetes_http_proxy:
+        type: "str"
+        default: ""
+        description: "Web proxy for http addresses; empty for none."
+      kubernetes_https_proxy:
+        type: "str"
+        default: ""
+        description: "Web proxy for https addresses; empty for none."
+      kubernetes_no_proxy:
+        type: "str"
+        default: ""
+        description: "Comma-separated hosts, domains and networks reached directly."
       kubernetes_state:
         type: str
         default: present
@@ -303,6 +315,21 @@ argument_specs:
         type: str
         default: ""
         description: "Trusted SHA-256 of the repository lock."
+      kubernetes_repo_key_url:
+        type: str
+        required: false
+        default: ""
+        description: "Where the online repository's signing key is read from; empty takes the repository's own file."
+      kubernetes_repo_key_fingerprint:
+        type: str
+        required: false
+        default: "DE15B14486CD377B9E876E1A234654DA9A296436"
+        description: "Fingerprint the served key must have; empty switches only this comparison off."
+      kubernetes_repo_key_warning_days:
+        type: int
+        required: false
+        default: 30
+        description: "Days before the key's expiry from which the run says so."
       kubernetes_offline_keyring:
         type: str
         default: ""

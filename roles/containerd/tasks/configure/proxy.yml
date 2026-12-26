@@ -1,0 +1,94 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# A drop-in of this role's own: written when a proxy is set, removed when none is. A running daemon reads it only
+# after a restart, which leaves running containers alone. A marker beside it is written before the change and removed
+# after the restart, so a run that stopped in between is finished by the next one.
+- name: Gather the runtime service state before a proxy change
+  ansible.builtin.service_facts:
+
+- name: Create the directory for the daemon's proxy
+  ansible.builtin.file:
+    path: "{{ containerd_file.proxy | dirname }}"
+    state: "directory"
+    owner: "root"
+    group: "root"
+    mode: "0755"
+  become: true
+  when: containerd_proxy_configured | bool
+
+- name: See whether the daemon's proxy would be written
+  ansible.builtin.copy:
+    dest: "{{ containerd_file.proxy }}"
+    owner: "root"
+    group: "root"
+    mode: "0600"
+    content: "{{ containerd_proxy_dropin }}"
+  become: true
+  check_mode: true
+  diff: false
+  no_log: true
+  register: containerd_proxy_write_planned
+  when: containerd_proxy_configured | bool
+
+- name: See whether the daemon's proxy would be removed
+  ansible.builtin.stat:
+    path: "{{ containerd_file.proxy }}"
+  become: true
+  register: containerd_proxy_present
+  when: not containerd_proxy_configured | bool
+
+- name: Note that the runtime has to read a changed proxy
+  ansible.builtin.copy:
+    dest: "{{ containerd_file.proxy }}.restart-pending"
+    content: ""
+    mode: "0644"
+  become: true
+  when: >-
+    containerd_proxy_write_planned is changed or
+    (not containerd_proxy_configured | bool and containerd_proxy_present.stat.exists)
+
+- name: Write the daemon's proxy
+  ansible.builtin.copy:
+    dest: "{{ containerd_file.proxy }}"
+    owner: "root"
+    group: "root"
+    mode: "0600"
+    content: "{{ containerd_proxy_dropin }}"
+  become: true
+  no_log: true
+  when: containerd_proxy_configured | bool
+
+- name: Remove the daemon's proxy when none is set
+  ansible.builtin.file:
+    path: "{{ containerd_file.proxy }}"
+    state: "absent"
+  become: true
+  when: not containerd_proxy_configured | bool
+
+- name: Look for a proxy change the runtime has not read
+  ansible.builtin.stat:
+    path: "{{ containerd_file.proxy }}.restart-pending"
+  become: true
+  register: containerd_proxy_pending
+
+- name: Make systemd and a running runtime read the changed proxy
+  when:
+    - containerd_proxy_pending.stat.exists
+    - not ansible_check_mode
+  become: true
+  block:
+    - name: Reload systemd after the proxy change
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Restart the running runtime with the changed proxy
+      ansible.builtin.systemd_service:
+        name: "containerd"
+        state: "restarted"
+      when: ansible_facts.services.get("containerd.service", {}).get("state") == "running"
+
+    - name: Forget the noted proxy change
+      ansible.builtin.file:
+        path: "{{ containerd_file.proxy }}.restart-pending"
+        state: "absent"

@@ -39,7 +39,11 @@ def test_no_online_install_in_preloaded_profile() -> None:
             conditions = [conditions]
         assert 'kubernetes_bootstrap_profile == "online"' in conditions
     includes = {
-        t["ansible.builtin.include_tasks"]: i
+        (
+            t["ansible.builtin.include_tasks"]["file"]
+            if isinstance(t["ansible.builtin.include_tasks"], dict)
+            else t["ansible.builtin.include_tasks"]
+        ): i
         for i, t in enumerate(tasks)
         if "ansible.builtin.include_tasks" in t
     }

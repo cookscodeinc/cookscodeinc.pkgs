@@ -20,10 +20,59 @@ kubernetes_file:
   kubeadm_join: "{{ kubernetes_directory.config }}/kubeadm-join-config.yaml"
   kubelet: "{{ kubernetes_directory.config }}/kubelet-config.yaml"
   crictl: "/etc/crictl.yaml"
-  sysctl: "/etc/sysctl.d/99-jcook3701-kubernetes.conf"
-  modules: "/etc/modules-load.d/jcook3701-kubernetes.conf"
+  sysctl: "/etc/sysctl.d/99-cookscodeinc-kubernetes.conf"
+  modules: "/etc/modules-load.d/cookscodeinc-kubernetes.conf"
   calico_values: "{{ kubernetes_directory.config }}/calico-values.yml"
   cilium_values: "{{ kubernetes_directory.config }}/cilium-values.yml"
+
+# The two kernel settings files, exactly as written: a file with the same content under another name is a second copy.
+kubernetes_kernel_modules_content: |
+  # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+  # SPDX-License-Identifier: AGPL-3.0-or-later
+  overlay
+  br_netfilter
+kubernetes_sysctl_content: |
+  # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+  # SPDX-License-Identifier: AGPL-3.0-or-later
+  net.ipv4.ip_forward = 1
+  net.bridge.bridge-nf-call-iptables = 1
+# Earlier versions of this role wrote the same files with a shorter copyright line.
+kubernetes_kernel_contents: >-
+  {{ [kubernetes_kernel_modules_content, kubernetes_sysctl_content]
+     + [kubernetes_kernel_modules_content | replace(' W. ', ' '),
+        kubernetes_sysctl_content | replace(' W. ', ' ')] }}
+kubernetes_old_kernel_files: >-
+  {{ kubernetes_kernel_files.files | default([])
+     | selectattr('checksum', 'in', kubernetes_kernel_contents | map('hash', 'sha256') | list)
+     | map(attribute='path')
+     | reject('in', [kubernetes_file.modules, kubernetes_file.sysctl]) | list }}
+
+# -------------------------------------------------------------------------
+# Repository signing key
+# -------------------------------------------------------------------------
+kubernetes_repo_key_url_effective: >-
+  {{ kubernetes_repo_key_url if kubernetes_repo_key_url | length > 0
+     else (kubernetes_redhat_gpgkey if ansible_facts['os_family'] == 'RedHat' else kubernetes_debian_signed_by) }}
+# The address as messages show it: without a user name or password.
+kubernetes_repo_key_url_shown: "{{ kubernetes_repo_key_url_effective | regex_replace('//[^/ ]*@', '//') }}"
+kubernetes_repo_key_fingerprint_found: >-
+  {{ (kubernetes_repo_key_listing.stdout_lines | select('match', '^fpr:') | first
+      | default('fpr:::::::::')).split(':')[9] }}
+kubernetes_repo_key_expires: >-
+  {{ (kubernetes_repo_key_listing.stdout_lines | select('match', '^pub:') | first | default('pub::::::')).split(':')[6]
+     | default(0, true) }}
+kubernetes_repo_key_ran_out: >-
+  {{ kubernetes_repo_key_expires | int > 0 and kubernetes_repo_key_expires | int <= now().timestamp() | int }}
+kubernetes_repo_key_rpm_names: >-
+  {{ kubernetes_repo_key_rpm_all.stdout_lines | default([]) | map('split')
+     | selectattr('1', 'defined')
+     | selectattr('1', 'in', [kubernetes_repo_key_fingerprint_found | lower,
+                              kubernetes_repo_key_fingerprint_found[-16:] | lower,
+                              kubernetes_repo_key_fingerprint_found[-8:] | lower])
+     | map('first') | list }}
+kubernetes_repo_key_rpm_expires: >-
+  {{ (kubernetes_repo_key_rpm_listing.stdout_lines | default([]) | select('match', '^pub:')
+      | first | default('pub::::::')).split(':')[6] | default(0, true) }}
 
 # -------------------------------------------------------------------------
 # Cluster & Container Runtime Effective Values
@@ -49,3 +98,17 @@ kubernetes_crictl_runtime_endpoint_effective: >-
 # -------------------------------------------------------------------------
 kubernetes_repo_id: "{{ kubernetes_os_repo_id | default('kubernetes') }}"
 kubernetes_repo_name: "{{ kubernetes_os_repo_name | default('Kubernetes (k8s)') }}"
+
+# Behind a proxy, the cluster's own addresses are always reached directly.
+kubernetes_no_proxy_effective: >-
+  {{ (kubernetes_no_proxy.split(',') + (['localhost', '127.0.0.1', '.svc', '.' ~ kubernetes_dns_domain,
+     kubernetes_service_subnet, kubernetes_pod_subnet_effective, kubernetes_api_advertise_address,
+     ansible_facts.get('default_ipv4', {}).get('address', ''),
+     kubernetes_control_plane_endpoint | regex_replace(':[0-9]+$', '')]
+     if (kubernetes_http_proxy ~ kubernetes_https_proxy) | length > 0 else []))
+     | map('trim') | select | unique | join(',') }}
+kubernetes_proxy_environment: >-
+  {{ dict(([('http_proxy', kubernetes_http_proxy), ('https_proxy', kubernetes_https_proxy),
+     ('no_proxy', kubernetes_no_proxy_effective)] | selectattr(1) | list)
+     + ([('HTTP_PROXY', kubernetes_http_proxy), ('HTTPS_PROXY', kubernetes_https_proxy),
+     ('NO_PROXY', kubernetes_no_proxy_effective)] | selectattr(1) | list)) }}

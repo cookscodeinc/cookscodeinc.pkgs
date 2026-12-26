@@ -1,0 +1,5 @@
+---
+bugfixes:
+  - >-
+    kubernetes - a repository signing key that has run out only warns where the wanted packages are installed; a
+    revoked key is refused; a password in ``kubernetes_repo_key_url`` is not printed.

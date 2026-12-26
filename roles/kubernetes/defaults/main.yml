@@ -132,3 +132,18 @@ kubernetes_offline_cilium_image_digests: {}
 kubernetes_offline_system_network_approved: false
 kubernetes_offline_system_manifests: {}
 kubernetes_offline_node_pod_cidr: ""
+
+# Signing key of the online package repository. It is looked at before the repository is written.
+# A web proxy for the key, the packages and the charts, as http://HOST:PORT. Empty (default): none.
+kubernetes_http_proxy: ""
+kubernetes_https_proxy: ""
+# Hosts, domains and networks reached directly, separated by commas.
+kubernetes_no_proxy: ""
+# The pull of images is containerd's own (containerd_http_proxy of the containerd role).
+
+# Where the key is read from; empty: the file of the repository itself (kubernetes_download_url and the version).
+kubernetes_repo_key_url: ""
+# Fingerprint of Kubernetes' own package signing key; empty switches this one comparison off, never the signature check.
+kubernetes_repo_key_fingerprint: "DE15B14486CD377B9E876E1A234654DA9A296436"
+# Say so this many days before the key runs out.
+kubernetes_repo_key_warning_days: 30

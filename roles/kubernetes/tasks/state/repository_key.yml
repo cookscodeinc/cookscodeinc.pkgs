@@ -1,0 +1,127 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The served signing key of the package source is looked at before the source is written: whose key it is and how long
+# it is valid. Signature checking is never switched off.
+- name: Check whether gpg can read the repository signing key
+  ansible.builtin.command:
+    argv:
+      - which
+      - gpg
+  register: kubernetes_repo_key_gpg
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install gpg to read the repository signing key
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: ["{{ 'gnupg2' if ansible_facts['os_family'] == 'RedHat' else 'gnupg' }}"]
+    pkg_manager_state: present
+    pkg_manager_update_cache: true
+  when: kubernetes_repo_key_gpg.rc != 0
+
+- name: Read the repository signing key the source serves
+  ansible.builtin.uri:
+    url: "{{ kubernetes_repo_key_url_effective }}"
+    return_content: true
+  register: kubernetes_repo_key_served
+  check_mode: false
+  failed_when: false
+  # The address may hold a password.
+  no_log: true
+
+- name: Require the repository signing key to be served
+  ansible.builtin.assert:
+    that: kubernetes_repo_key_served.status | default(0) == 200
+    quiet: true
+    fail_msg: >-
+      {{ kubernetes_repo_key_url_shown }} could not be read
+      ({{ kubernetes_repo_key_served.msg | default('no answer') | regex_replace('//[^/ ]*@', '//') }});
+      the package source was not touched.
+
+- name: Look at the repository signing key
+  ansible.builtin.command:
+    argv:
+      - gpg
+      - --batch
+      - --no-options
+      - --no-default-keyring
+      - --no-keyring
+      - --show-keys
+      - --with-colons
+    stdin: "{{ kubernetes_repo_key_served.content }}"
+  register: kubernetes_repo_key_listing
+  changed_when: false
+  check_mode: false
+
+- name: Require the expected repository signing key
+  ansible.builtin.assert:
+    that:
+      - kubernetes_repo_key_listing.stdout_lines | select('match', '^pub:') | length == 1
+      - kubernetes_repo_key_fingerprint_found == kubernetes_repo_key_fingerprint | replace(' ', '') | upper
+    quiet: true
+    fail_msg: >-
+      {{ kubernetes_repo_key_url_shown }} does not serve the one signing key with fingerprint
+      {{ kubernetes_repo_key_fingerprint }} (it serves {{ kubernetes_repo_key_fingerprint_found }}); the package source
+      was not touched.
+  when: kubernetes_repo_key_fingerprint | length > 0
+
+- name: Require a repository signing key that was not revoked
+  ansible.builtin.assert:
+    that: >-
+      (kubernetes_repo_key_listing.stdout_lines | select('match', '^pub:') | first | default('pub::')).split(':')[1]
+      not in ['r', 'd', 'i']
+    quiet: true
+    fail_msg: >-
+      The signing key served at {{ kubernetes_repo_key_url_shown }} is revoked, disabled or invalid; the package source
+      was not touched.
+
+# A key that has run out stops only a run that would have to fetch packages.
+- name: Look which wanted packages are installed
+  ansible.builtin.package_facts:
+    manager: auto
+  no_log: true
+  when: kubernetes_repo_key_ran_out | bool
+
+- name: Require a repository signing key that has not run out, where packages have to be fetched
+  ansible.builtin.assert:
+    that: kubernetes_pkg_names | difference(ansible_facts.packages.keys() | list) | length == 0
+    quiet: true
+    fail_msg: >-
+      The signing key served at {{ kubernetes_repo_key_url_shown }} ran out on
+      {{ '%Y-%m-%d' | strftime(kubernetes_repo_key_expires | int, utc=true) }}, so no package can be checked; the
+      package source was not touched (set kubernetes_repo_key_url to a renewed copy of the same key, or wait for one).
+  when: kubernetes_repo_key_ran_out | bool
+
+- name: Leave the package source and the installed packages alone while the key has run out
+  ansible.builtin.set_fact:
+    kubernetes_repo_fetch: "{{ not kubernetes_repo_key_ran_out | bool }}"
+
+- name: Warn that the repository signing key ran out
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: the signing key served at {{ kubernetes_repo_key_url_shown }} ran out on
+      {{ '%Y-%m-%d' | strftime(kubernetes_repo_key_expires | int, utc=true) }}. The wanted packages are installed, so
+      the run goes on and leaves them and their package source as they are.
+  when: kubernetes_repo_key_ran_out | bool
+
+- name: Warn that the repository signing key is about to run out
+  ansible.builtin.debug:
+    msg: >-
+      The signing key served at {{ kubernetes_repo_key_url_shown }} runs out on
+      {{ '%Y-%m-%d' | strftime(kubernetes_repo_key_expires | int, utc=true) }}; run this role again after it has been
+      renewed.
+  when:
+    - kubernetes_repo_key_expires | int > 0
+    - not kubernetes_repo_key_ran_out | bool
+    - >-
+      kubernetes_repo_key_expires | int - now().timestamp() | int <
+      kubernetes_repo_key_warning_days | int * 86400
+
+- name: Replace an older copy of the key in the rpm database
+  ansible.builtin.include_tasks: repository_key_rpm.yml
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - kubernetes_repo_fetch | bool

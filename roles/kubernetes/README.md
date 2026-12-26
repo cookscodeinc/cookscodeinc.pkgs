@@ -70,6 +70,9 @@ roles/kubernetes/
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
+| `kubernetes_http_proxy` | `""` | Web proxy for the key, packages and charts, `http` |
+| `kubernetes_https_proxy` | `""` | The same for `https` |
+| `kubernetes_no_proxy` | `""` | Direct destinations; the cluster's own are added |
 | `kubernetes_state` | `present` | `present`, `absent`, `teardown` |
 | `kubernetes_kubernetes_version` | `1.37.2` | Version used for target repo series and kubeadm config |
 | `kubernetes_manage_cluster` | `true` | Run kubeadm and cluster tasks |
@@ -406,3 +409,38 @@ node readiness; it never removes the control-plane taint or installs
 application workloads. A partial result requires operator review. Neither
 the offline manifest validator nor the live CNI is an outer isolation
 boundary. Verify live containment before and after this entry point.
+
+## Repository signing key
+
+Before the online package repository is written, the role reads the key it serves. The run stops, with the repository
+untouched, when the key is not exactly the one with `kubernetes_repo_key_fingerprint` or has run out; it says so
+`kubernetes_repo_key_warning_days` days before. Signature checking stays on. A later run takes a renewed key by itself.
+
+`kubernetes_repo_key_url` reads the key from somewhere else, for example from the repository of a newer release when
+that one already serves a renewed copy of the same key. The fingerprint is checked there too:
+
+```yaml
+kubernetes_repo_key_url: "https://packages.example.invalid/core:/stable:/v1.99/deb/Release.key"
+```
+
+The offline and preloaded profiles use their own staged keyring and are not covered.
+
+## Kernel settings files
+
+The role writes `/etc/sysctl.d/99-cookscodeinc-kubernetes.conf` and `/etc/modules-load.d/cookscodeinc-kubernetes.conf`.
+A `*kubernetes.conf` file in those folders with exactly the same content is a second copy and is removed; a file with
+anything else in it stays.
+
+## Behind a web proxy
+
+Set `kubernetes_http_proxy` and `kubernetes_https_proxy` for what this role fetches itself, and the `containerd_` pair
+of the containerd role for the images. `kubeadm` is run without them, so no proxy is written into the control plane. An
+address with a user name or password is refused, because Ansible would print it at `-vvv`.
+
+```yaml
+containerd_http_proxy: "http://proxy.example.invalid:3128"
+containerd_https_proxy: "http://proxy.example.invalid:3128"
+containerd_no_proxy: "localhost,127.0.0.1,.example.invalid,10.96.0.0/12"
+kubernetes_http_proxy: "{{ containerd_http_proxy }}"
+kubernetes_https_proxy: "{{ containerd_https_proxy }}"
+```

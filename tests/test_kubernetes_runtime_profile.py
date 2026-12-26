@@ -26,7 +26,12 @@ def test_opt_in_profile_documented() -> None:
 def test_standalone_preflight_precedes_cluster_configuration() -> None:
     tasks = load("tasks/state/install.yml")
     includes = {
-        task["ansible.builtin.include_tasks"]: index
+        # a plain file name, or {"file": ..., "apply": ...} where the included tasks get the proxy
+        (
+            task["ansible.builtin.include_tasks"]
+            if isinstance(task["ansible.builtin.include_tasks"], str)
+            else task["ansible.builtin.include_tasks"]["file"]
+        ): index
         for index, task in enumerate(tasks)
         if "ansible.builtin.include_tasks" in task
     }
