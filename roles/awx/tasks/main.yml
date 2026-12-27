@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Run the AWX preflight checks"
+  ansible.builtin.include_tasks:
+    file: "preflight/main.yml"
+    apply: {environment: "{{ awx_environment }}"}
+
+- name: "Install AWX"
+  ansible.builtin.include_tasks:
+    file: "state/install.yml"
+    apply: {environment: "{{ awx_environment }}"}
+  when: awx_state == "present" and not awx_look_only | bool
+
+- name: "Stop AWX and keep its data"
+  ansible.builtin.include_tasks:
+    file: "state/uninstall.yml"
+    apply: {environment: "{{ awx_environment }}"}
+  when: awx_state == "absent" and not awx_look_only | bool
+
+- name: "Remove AWX with its data"
+  ansible.builtin.include_tasks:
+    file: "state/teardown.yml"
+    apply: {environment: "{{ awx_environment }}"}
+  when: awx_state == "teardown" and not awx_look_only | bool
+
+- name: "Copies of the dumps on another machine"
+  ansible.builtin.include_tasks: "copy.yml"
+  when: awx_copy_host | length > 0 and not awx_look_only | bool
+
+- name: "The socket for a proxy on another machine"
+  ansible.builtin.include_tasks: "door.yml"
+  when: awx_door_host | length > 0 and not awx_look_only | bool

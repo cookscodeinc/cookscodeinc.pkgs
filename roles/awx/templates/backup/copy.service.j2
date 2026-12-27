@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Copy of the newest dump of AWX's database
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/awx-copy

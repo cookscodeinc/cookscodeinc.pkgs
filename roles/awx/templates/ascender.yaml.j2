@@ -1,0 +1,30 @@
+# {{ ansible_managed }}
+# The operator reads {{ awx_name }}-admin-password, -secret-key and -postgres-configuration, which the role made.
+apiVersion: ascender.ansible.com/v1beta1
+kind: Ascender
+metadata:
+  name: {{ awx_name }}
+  namespace: {{ awx_namespace }}
+spec:
+  service_type: NodePort
+  nodeport_port: {{ awx_node_port }}
+  admin_user: {{ awx_admin_user | to_json }}
+  image: ghcr.io/ctrliq/ascender
+  image_version: {{ awx_version | to_json }}
+  postgres_data_volume_init: true
+{% if awx_storage_class | length > 0 %}
+  postgres_storage_class: {{ awx_storage_class | to_json }}
+{% endif %}
+  postgres_storage_requirements:
+    requests:
+      storage: {{ awx_database_size | to_json }}
+{% if awx_url is match("https://") %}
+  csrf_cookie_secure: "true"
+  session_cookie_secure: "true"
+{% endif %}
+{% set ours = [
+  {"setting": "TOWER_URL_BASE", "value": "'" ~ awx_url ~ "'"},
+  {"setting": "CSRF_TRUSTED_ORIGINS", "value": [awx_url]},
+  {"setting": "REMOTE_HOST_HEADERS", "value": ["HTTP_X_FORWARDED_FOR", "REMOTE_ADDR", "REMOTE_HOST"]},
+] if awx_url | length > 0 else [] %}
+  extra_settings: {{ (ours + awx_extra_settings) | to_json }}

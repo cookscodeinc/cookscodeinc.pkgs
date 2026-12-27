@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The settings alone. No machine is asked and no value is shown, so this half also runs before the machine is made.
+- name: "Look at the settings"
+  ansible.builtin.set_fact:
+    # An empty list comes back as nothing at all.
+    __awx_problems: >-
+      {{ (lookup('ansible.builtin.template', 'problems_settings.j2') | default('', true)).splitlines()
+         | map('trim') | select | list }}
+
+- name: "Stop with the whole list of settings"
+  ansible.builtin.assert:
+    that: "__awx_problems | length == 0"
+    fail_msg: >-
+      {{ [(__awx_problems | length) ~ ' thing(s) to settle before AWX; nothing was changed:'] + __awx_problems }}
+    success_msg: "The settings of AWX are complete."
+  when: awx_look_only | bool

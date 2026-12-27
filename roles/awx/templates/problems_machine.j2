@@ -1,0 +1,40 @@
+{% for one in __awx_kept.results if one.stdout | default("") | length > 0 and one.stdout | b64decode != lookup("ansible.builtin.vars", one.item.setting) %}
+{{ one.item.setting }} is not the one this AWX was made with. Put the old value back: with another one AWX cannot read its own data.
+{% endfor %}
+{% if ansible_facts["architecture"] != "x86_64" %}
+The machine is {{ ansible_facts["architecture"] }}; this role was made for x86_64 only.
+{% endif %}
+{% if ansible_facts["memtotal_mb"] | int < awx_memory_min_mib | int %}
+The machine has {{ ansible_facts["memtotal_mb"] }} MiB of memory, awx_memory_min_mib is {{ awx_memory_min_mib }}.
+{% endif %}
+{% set nodes = __awx_node_list | default([]) %}
+{% set ready = namespace(names=[], free=[]) %}
+{% for node in nodes if node.status.conditions | default([]) | selectattr("type", "equalto", "Ready") | selectattr("status", "equalto", "True") | list | length > 0 %}
+{% set ready.names = ready.names + [node.metadata.name] %}
+{% if node.spec.taints | default([]) | selectattr("effect", "in", ["NoSchedule", "NoExecute"]) | list | length == 0 %}
+{% set ready.free = ready.free + [node.metadata.name] %}
+{% endif %}
+{% endfor %}
+{% if ready.names | length == 0 %}
+Kubernetes does not answer or has no node that is ready ({{ awx_cluster | join(" ") }} get nodes): {{ (__awx_nodes.stderr | default("", true) or __awx_nodes.msg | default("", true) or "no word").splitlines() | last }} - Install it first with the role cookscodeinc.pkgs.{{ awx_kubernetes }}; awx_kubernetes says which kind AWX runs on.
+{% else %}
+{% if (nodes[0].status.nodeInfo.kubeletVersion | default("") is search("[+]k3s")) != (awx_kubernetes == "k3s") %}
+The cluster runs {{ nodes[0].status.nodeInfo.kubeletVersion | default("an unknown version") }}, awx_kubernetes says {{ awx_kubernetes }}.
+{% endif %}
+{% if ready.free | length == 0 %}
+No node takes work, each one has a taint ({{ ready.names | join(", ") }}). For the role cookscodeinc.pkgs.kubernetes: kubernetes_allow_control_plane_workloads.
+{% endif %}
+{% if awx_storage_class | length > 0 and awx_storage_class not in __awx_classes.stdout_lines | default([]) | map("split") | map("first") %}
+The cluster has no storage class {{ awx_storage_class }}.
+{% elif awx_storage_class | length == 0 and "(default)" not in __awx_classes.stdout | default("") %}
+The cluster has no default storage class. {{ "Take local-storage out of k3s_config.disable" if awx_kubernetes == "k3s" else 'Set kubernetes_storage_provider: "local-path" for the role cookscodeinc.pkgs.kubernetes' }}, or name a class in awx_storage_class.
+{% endif %}
+{% if __awx_there.stdout | default("") | length == 0 and __awx_disk.rc | default(1) != 0 %}
+The folder of the images, {{ awx_images_folder }} (awx_images_folder), is not there.
+{% elif __awx_there.stdout | default("") | length == 0 and __awx_disk.stdout_lines[-1] | trim | int < awx_disk_min_gib | int %}
+{{ __awx_disk.stdout_lines[-1] | trim }} GiB are free in {{ awx_images_folder }}, awx_disk_min_gib is {{ awx_disk_min_gib }}.
+{% endif %}
+{% endif %}
+{% for one in __awx_reached.results | default([]) if one is not skipped and one.status | default(-1) | int not in [200, 301, 302, 401, 403, 405] %}
+{{ one.item }} does not answer: {{ (one.msg | default("", true) or "no word").splitlines() | first }}
+{% endfor %}

@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Switch the nightly dump off, the dumps stay"
+  ansible.builtin.include_tasks: "backup_off.yml"
+
+# The operator first, or it would start the others again. The database's volume and the secrets stay.
+- name: "Stop AWX"
+  ansible.builtin.include_tasks: "stop.yml"
+  vars:
+    awx_stop_database: true
+  when: __awx_there.stdout | default("") | length > 0
