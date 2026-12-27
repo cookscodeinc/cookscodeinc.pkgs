@@ -283,7 +283,13 @@ def test_a_password_in_a_proxy_address_is_refused_unshown(
     tmp_path: Path, role: str, tasks_file: str
 ) -> None:
     """Ansible prints a task's environment at -vvv even with no_log, so such an address must not get that far."""
-    checks = load(f"{role}/{tasks_file}")[0]["ansible.builtin.assert"]["that"]
+    # Only the reading of the facts, which gets no environment, may stand before the check.
+    tasks = [
+        task
+        for task in load(f"{role}/{tasks_file}")
+        if "ansible.builtin.setup" not in task
+    ]
+    checks = tasks[0]["ansible.builtin.assert"]["that"]
     wanted = [
         check
         for check in checks
