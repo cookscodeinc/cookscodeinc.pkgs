@@ -21,8 +21,8 @@
   ansible.builtin.setup:
     gather_subset: ["min"]
   when: >-
-    k3s_version | length > 0 and (ansible_facts["architecture"] is not defined or ansible_facts["service_mgr"] is not
-    defined)
+    ansible_facts["os_family"] is not defined or ansible_facts["architecture"] is not defined
+    or ansible_facts["service_mgr"] is not defined
 
 - name: Validate the machine for the released program
   ansible.builtin.assert:

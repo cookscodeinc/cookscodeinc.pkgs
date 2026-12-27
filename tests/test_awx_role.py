@@ -693,11 +693,17 @@ def test_k3s_is_installed_in_one_way_and_pinned(
     done = play(
         machine,
         [
+            # pkg_manager needs the facts, and a play may leave them out.
+            {"ansible.builtin.meta": "clear_facts"},
             {**step("k3s", "preflight/01_state.yml")},
             step("k3s", "preflight/02_inputs.yml"),
+            {"ansible.builtin.assert": {"that": "ansible_facts.os_family is defined"}},
         ],
         settings,
     )
+    # The released program also asks for systemd, which the machine of the tests may lack.
+    from_packages = good and "k3s_pkg_names" in settings
+    assert not from_packages or done.returncode == 0, done.stdout[-2000:]
     refused = "Set either k3s_pkg_names" in done.stdout
     assert refused is not good, done.stdout[-2000:]
 
