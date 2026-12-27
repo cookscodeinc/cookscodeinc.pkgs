@@ -3,7 +3,7 @@
 ---
 argument_specs:
   main:
-    short_description: "Manage K3s from configured OS packages."
+    short_description: "Manage K3s from OS packages or from its released program."
     options:
       k3s_state:
         type: "str"
@@ -19,6 +19,26 @@ argument_specs:
         description: "Explicit packages from a trusted configured repository."
         default: []
         elements: "str"
+      k3s_version:
+        type: "str"
+        description: "Release of K3s to install as a program, such as v1.37.4+k3s1. Not together with k3s_pkg_names."
+        default: ""
+      k3s_sha256:
+        type: "str"
+        description: "sha256 of that release's file k3s, from its sha256sum-amd64.txt."
+        default: ""
+      k3s_download_url:
+        type: "str"
+        description: "Where the releases are; a mirror needs the same folders."
+        default: "https://github.com/k3s-io/k3s/releases/download"
+      k3s_wait_seconds:
+        type: "int"
+        description: "How long a released K3s gets until its node is ready."
+        default: 300
+      k3s_delete_data_on_teardown:
+        type: "bool"
+        description: "teardown of the released program also deletes all data of the cluster."
+        default: false
       k3s_service:
         type: "str"
         description: "Package-provided systemd unit name."

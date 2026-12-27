@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The program as K3s releases it, and our own unit for it. Upstream's install script is not run.
+- name: Fetch the K3s program
+  ansible.builtin.get_url:
+    url: "{{ k3s_download_url }}/{{ k3s_version | replace('+', '%2B') }}/k3s"
+    dest: "{{ k3s_file.program }}"
+    checksum: "sha256:{{ k3s_sha256 }}"
+    owner: "root"
+    group: "root"
+    mode: "0755"
+  become: true
+  notify: Restart K3s
+
+- name: Write the K3s unit
+  ansible.builtin.template:
+    src: "k3s.service.j2"
+    dest: "{{ k3s_file.unit }}"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  become: true
+  register: __k3s_unit
+  notify: Restart K3s

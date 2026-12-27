@@ -17,3 +17,35 @@
     name: "{{ k3s_pkg_names }}"
     state: "absent"
   become: true
+  when: k3s_pkg_names | length > 0
+
+- name: Look for the released K3s program
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: ["{{ k3s_file.unit }}", "{{ k3s_file.program }}"]
+  register: __k3s_found
+  become: true
+
+# Only where it is: the containers of a regular Kubernetes look the same to the program that ends them.
+- name: Remove the released K3s program
+  when: k3s_version | length > 0 and __k3s_found.results | selectattr("stat.exists") | list | length > 0
+  become: true
+  block:
+    # A stop of the service leaves the containers running, so that an update does not stop them.
+    - name: End the containers K3s left running
+      ansible.builtin.script:
+        cmd: "end_containers.sh"
+      register: __k3s_ended
+      changed_when: "'ended' in __k3s_ended.stdout"
+
+    - name: Remove the program and its unit
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: "absent"
+      loop: ["{{ k3s_file.unit }}", "{{ k3s_file.program }}"]
+      register: __k3s_removed
+
+    - name: Reload systemd after the removal  # noqa: no-handler
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+      when: __k3s_removed is changed
