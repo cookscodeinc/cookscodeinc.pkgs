@@ -51,6 +51,8 @@ def play(
         **os.environ,
         "ANSIBLE_LOCAL_TEMP": str(tmp_path / "local"),
         "ANSIBLE_REMOTE_TEMP": str(tmp_path / "r"),
+        # As root of a new machine: gpg has no folder of its own yet.
+        "HOME": str(tmp_path),
         "ANSIBLE_VERBOSITY": str(extra.get("verbosity", 0)),
     }
     return subprocess.run(
@@ -402,3 +404,13 @@ def test_key_is_looked_at_before_the_source_is_written_and_helm_comes_after() ->
     assert repository < names.index(
         "Install Helm for online Debian control-plane plugin management"
     )
+
+
+def test_helm_is_asked_in_words_that_helm_4_knows() -> None:
+    (look,) = [
+        task["ansible.builtin.command"]["argv"]
+        for task in load("tasks/plugins/main.yml")
+        if "ansible.builtin.command" in task
+    ]
+    assert look[:2] == ["helm", "list"] and "--all" not in look
+    assert {"--deployed", "--failed", "--pending", "--uninstalled"} <= set(look)

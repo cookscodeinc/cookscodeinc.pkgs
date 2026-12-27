@@ -8,6 +8,8 @@ nodeRegistration:
   criSocket: {{ kubernetes_cri_socket_effective | to_json }}
 {% if kubernetes_bootstrap_profile | default("online") == "preloaded" %}
   imagePullPolicy: Never
+{% endif %}
+{% if kubernetes_api_advertise_address | length > 0 %}
   kubeletExtraArgs:
     - name: node-ip
       value: {{ kubernetes_api_advertise_address | to_json }}
@@ -54,6 +56,6 @@ clusterDNS:
   - {{ address | to_json }}
 {% endfor %}
 {% endif %}
-{% if kubernetes_kubelet_resolv_conf | length > 0 %}
-resolvConf: {{ kubernetes_kubelet_resolv_conf | to_json }}
+{% if kubernetes_kubelet_resolv_conf_effective | length > 0 %}
+resolvConf: {{ kubernetes_kubelet_resolv_conf_effective | to_json }}
 {% endif %}

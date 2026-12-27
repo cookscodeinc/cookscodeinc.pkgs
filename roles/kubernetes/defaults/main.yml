@@ -45,6 +45,15 @@ kubernetes_calico_chart_version: "v3.33.0"
 kubernetes_cilium_chart_version: "1.20.5"
 kubernetes_calico_custom_values: {}
 kubernetes_cilium_custom_values: {}
+# kubeadm brings no storage class. local-path keeps volumes in a folder of the machine, for a cluster of one machine.
+kubernetes_storage_provider: "none"  # none or local-path
+kubernetes_local_path_version: "v0.0.39"
+kubernetes_local_path_digest: "sha256:1032cd465cdc5be1a30ac0516d19faa853effcb8affba6b5a3d9c71779dc54a7"
+kubernetes_local_path_helper_image: >-
+  docker.io/library/busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+kubernetes_local_path_folder: "/opt/local-path-provisioner"
+kubernetes_local_path_class: "local-path"
+kubernetes_local_path_default_class: true
 kubernetes_allow_control_plane_workloads: true
 kubernetes_manage_swap: true
 kubernetes_manage_kernel_settings: true

@@ -24,6 +24,8 @@ kubernetes_file:
   modules: "/etc/modules-load.d/cookscodeinc-kubernetes.conf"
   calico_values: "{{ kubernetes_directory.config }}/calico-values.yml"
   cilium_values: "{{ kubernetes_directory.config }}/cilium-values.yml"
+  local_path: "{{ kubernetes_directory.config }}/local-path-storage.yml"
+  resolv_conf: "{{ kubernetes_directory.config }}/resolv.conf"
 
 # The two kernel settings files, exactly as written: a file with the same content under another name is a second copy.
 kubernetes_kernel_modules_content: |
@@ -53,6 +55,16 @@ kubernetes_old_kernel_files: >-
 kubernetes_repo_key_url_effective: >-
   {{ kubernetes_repo_key_url if kubernetes_repo_key_url | length > 0
      else (kubernetes_redhat_gpgkey if ansible_facts['os_family'] == 'RedHat' else kubernetes_debian_signed_by) }}
+kubernetes_repo_key_gpg_argv:
+  - gpg
+  - --homedir
+  - "{{ kubernetes_repo_key_folder.path }}"
+  - --batch
+  - --no-options
+  - --no-default-keyring
+  - --no-keyring
+  - --show-keys
+  - --with-colons
 # The address as messages show it: without a user name or password.
 kubernetes_repo_key_url_shown: "{{ kubernetes_repo_key_url_effective | regex_replace('//[^/ ]*@', '//') }}"
 kubernetes_repo_key_fingerprint_found: >-
@@ -82,6 +94,14 @@ kubernetes_node_name_effective: >-
 kubernetes_pod_subnet_effective: >-
   {{ kubernetes_pod_subnet if kubernetes_pod_subnet | length > 0 else ('10.244.0.0/16' if kubernetes_cni_provider in
   ['calico', 'cilium'] else '') }}
+# Behind a proxy a machine often knows no name server. CoreDNS does not start without one, so it gets the machine's own
+# address: names of the cluster are answered, every other one is refused at once.
+kubernetes_no_name_server: >-
+  {{ kubernetes_kubelet_resolv_conf | length == 0 and kubernetes_name_servers.stdout_lines is defined
+     and kubernetes_name_servers.stdout_lines | reject('match', '^nameserver +127[.]') | list
+         | length == 0 }}
+kubernetes_kubelet_resolv_conf_effective: >-
+  {{ kubernetes_file.resolv_conf if kubernetes_no_name_server | bool else kubernetes_kubelet_resolv_conf }}
 kubernetes_cri_socket_effective: >-
   {{ kubernetes_cri_socket if kubernetes_cri_socket | length > 0 else {
     'containerd': 'unix:///run/containerd/containerd.sock',

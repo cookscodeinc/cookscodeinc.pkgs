@@ -24,14 +24,32 @@
   check_mode: false
   when: kubernetes_repo_key_rpm_names | length > 0
 
-- name: Read how long the rpm database's copy is valid
-  ansible.builtin.command:
-    argv: [gpg, --batch, --no-options, --no-default-keyring, --no-keyring, --show-keys, --with-colons]
-    stdin: "{{ kubernetes_repo_key_rpm.stdout }}"
-  register: kubernetes_repo_key_rpm_listing
+- name: Create a private scratch folder for gpg again
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: .kubernetes_key
+  register: kubernetes_repo_key_folder
   changed_when: false
   check_mode: false
   when: kubernetes_repo_key_rpm_names | length > 0
+
+- name: Read the rpm database's copy, and take the scratch folder away
+  when: kubernetes_repo_key_rpm_names | length > 0
+  block:
+    - name: Read how long the rpm database's copy is valid
+      ansible.builtin.command:
+        argv: "{{ kubernetes_repo_key_gpg_argv }}"
+        stdin: "{{ kubernetes_repo_key_rpm.stdout }}"
+      register: kubernetes_repo_key_rpm_listing
+      changed_when: false
+      check_mode: false
+  always:
+    - name: Remove the scratch folder of gpg again
+      ansible.builtin.file:
+        path: "{{ kubernetes_repo_key_folder.path }}"
+        state: absent
+      changed_when: false
+      check_mode: false
 
 - name: Replace the older copy
   when:

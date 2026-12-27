@@ -307,3 +307,44 @@ def test_a_password_in_a_proxy_address_is_refused_unshown(
     assert shown(output) is True and "not-to-be-shown" not in output
     plain = run(tmp_path, role, [task, said], **{f"{role}_https_proxy": PROXY})
     assert '"msg": false' in plain
+
+
+@pytest.mark.parametrize(
+    ("known", "address", "written"),
+    [
+        (["nameserver 127.0.0.53"], "192.0.2.2", True),  # only the machine's own cache
+        ([], "192.0.2.2", True),
+        (["nameserver 127.0.0.53", "nameserver 192.0.2.53"], "192.0.2.2", False),
+        (None, "", False),  # no proxy: nobody looked
+    ],
+)
+def test_what_kubeadm_is_told_in_a_closed_network(
+    tmp_path: Path, known: list[str] | None, address: str, written: bool
+) -> None:
+    """The node's address where it was given, and a file with a name server where the machine knows none."""
+    found = tmp_path / "kubeadm.yaml"
+    looked = {"skipped": True} if known is None else {"stdout_lines": known}
+    template = str(ROLES / "kubernetes/templates/kubeadm-init-config.yaml.j2")
+    run(
+        tmp_path,
+        "kubernetes",
+        [{"ansible.builtin.template": {"src": template, "dest": str(found)}}],
+        ansible_facts={"hostname": "one"},
+        kubernetes_name_servers=looked,
+        kubernetes_api_advertise_address=address,
+    )
+    first, _, kubelet = list(yaml.safe_load_all(found.read_text(encoding="utf-8")))
+    arguments = first["nodeRegistration"].get("kubeletExtraArgs", [])
+    assert arguments == ([{"name": "node-ip", "value": address}] if address else [])
+    file = "/etc/kubernetes/resolv.conf" if written else None
+    assert kubelet.get("resolvConf") == file
+
+
+def test_every_call_to_the_cluster_gets_the_way_past_the_proxy() -> None:
+    includes = [
+        task["ansible.builtin.include_tasks"]
+        for task in load("kubernetes/tasks/state/install.yml")
+        if "cluster/main.yml" in str(task)
+    ]
+    environment = {"environment": "{{ kubernetes_proxy_environment }}"}
+    assert includes == [{"file": "cluster/main.yml", "apply": environment}]

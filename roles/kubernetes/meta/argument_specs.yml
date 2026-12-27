@@ -157,6 +157,38 @@ argument_specs:
         type: dict
         default: {}
         description: Chart values merged with the managed Cilium defaults.
+      kubernetes_storage_provider:
+        type: str
+        default: "none"
+        description: "Storage class for volumes on the machine's own disk: `none` or `local-path`."
+        choices:
+        - none
+        - local-path
+      kubernetes_local_path_version:
+        type: str
+        default: "v0.0.39"
+        description: "Release of local-path-provisioner."
+      kubernetes_local_path_digest:
+        type: str
+        default: "sha256:1032cd465cdc5be1a30ac0516d19faa853effcb8affba6b5a3d9c71779dc54a7"
+        description: "Digest of that release's image. A new version comes with its own."
+      kubernetes_local_path_helper_image:
+        type: str
+        default: >-
+          docker.io/library/busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+        description: "Image that makes and removes the volumes' folders, with its digest."
+      kubernetes_local_path_folder:
+        type: path
+        default: "/opt/local-path-provisioner"
+        description: "Where the volumes are. The role never removes this folder."
+      kubernetes_local_path_class:
+        type: str
+        default: "local-path"
+        description: "Name of the storage class."
+      kubernetes_local_path_default_class:
+        type: bool
+        default: true
+        description: "Volumes that name no class get this one."
       kubernetes_allow_control_plane_workloads:
         type: bool
         default: true

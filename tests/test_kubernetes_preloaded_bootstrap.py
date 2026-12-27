@@ -72,20 +72,21 @@ def test_kubeadm_image_pull_policy(profile: str) -> None:
         kubernetes_cri_socket_effective="unix:///run/containerd/containerd.sock",
         kubernetes_pod_subnet_effective="10.244.0.0/16",
         kubernetes_api_advertise_address="192.168.100.18",
+        kubernetes_kubelet_resolv_conf_effective="",
     )
     rendered = env.from_string(
         (ROLE / "templates/kubeadm-init-config.yaml.j2").read_text()
     ).render(**values)
     init, cluster, _ = list(yaml.safe_load_all(rendered))
+    # In both profiles: the node is known by the address that was given.
+    assert init["nodeRegistration"]["kubeletExtraArgs"] == [
+        {"name": "node-ip", "value": "192.168.100.18"}
+    ]
     if profile == "online":
         assert "imagePullPolicy" not in init["nodeRegistration"]
-        assert "kubeletExtraArgs" not in init["nodeRegistration"]
         assert "apiServer" not in cluster
     else:
         assert init["nodeRegistration"]["imagePullPolicy"] == "Never"
-        assert init["nodeRegistration"]["kubeletExtraArgs"] == [
-            {"name": "node-ip", "value": "192.168.100.18"}
-        ]
         assert cluster["apiServer"]["extraArgs"] == [
             {"name": "enable-bootstrap-token-auth", "value": "false"}
         ]

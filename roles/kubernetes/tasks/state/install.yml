@@ -15,12 +15,18 @@
         (kubernetes_manage_engine | bool and kubernetes_install_crictl | bool and
         kubernetes_cri_socket_effective == 'unix:///run/containerd/containerd.sock')
       - kubernetes_cni_provider in ['calico', 'cilium', 'external']
+      - kubernetes_storage_provider in ['none', 'local-path']
+      # A pod of the add-on has to run: images from the internet, and a node that takes work.
+      - >-
+        kubernetes_storage_provider == 'none' or
+        (kubernetes_bootstrap_profile == 'online' and kubernetes_allow_control_plane_workloads | bool)
       - kubernetes_kubelet_cgroup_driver == 'systemd'
       - kubernetes_cri_socket_effective | length > 0
       - kubernetes_kubernetes_version is match('^[0-9]+\\.[0-9]+\\.[0-9]+$')
     fail_msg: >-
       This automated kubeadm deployment uses containerd with systemd cgroups,
-      and supports Calico, Cilium, or a deliberately external CNI.
+      and supports Calico, Cilium, or a deliberately external CNI. kubernetes_storage_provider is none or local-path;
+      local-path needs the online profile and kubernetes_allow_control_plane_workloads.
 
 - name: Require the bounded preloaded control-plane profile
   ansible.builtin.assert:
@@ -128,5 +134,9 @@
   when: kubernetes_bootstrap_profile == "preloaded"
 
 - name: Initialize or reconcile the Kubernetes cluster
-  ansible.builtin.include_tasks: cluster/main.yml
+  ansible.builtin.include_tasks:
+    file: cluster/main.yml
+    # kubeadm, kubectl and helm: the proxy, and the cluster's own addresses past it.
+    apply:
+      environment: "{{ kubernetes_proxy_environment }}"
   when: kubernetes_manage_cluster | bool
