@@ -219,7 +219,9 @@ def test_regular_kubernetes_is_the_default_and_no_kubernetes_is_pulled_in() -> N
     defaults = yaml.safe_load((AWX / "defaults/main.yml").read_text(encoding="utf-8"))
     assert defaults["awx_kubernetes"] == "kubernetes"
     for file in (AWX / "tasks").rglob("*.yml"):
-        assert "include_role" not in file.read_text(encoding="utf-8"), file
+        for task in yaml.safe_load(file.read_text(encoding="utf-8")) or []:
+            role = task.get("ansible.builtin.include_role", {}).get("name")
+            assert role in (None, "cookscodeinc.utils.pkg_manager"), file
 
 
 def test_nothing_in_the_way(machine: Path) -> None:

@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# git fetches the operator's manifests. It has this name on every distribution.
+awx_pkg_names: ["git"]
 # The operator's own namespace: it watches the one it runs in.
 awx_namespace: "ascender"
 # Every call goes through these two, on either Kubernetes.

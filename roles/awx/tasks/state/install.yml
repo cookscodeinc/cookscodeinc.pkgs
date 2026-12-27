@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 - name: "Install git, which fetches the operator's manifests"
-  ansible.builtin.package:
-    name: "git"
-    state: "present"
-  become: true
+  ansible.builtin.include_role:
+    name: "cookscodeinc.utils.pkg_manager"
+  vars:
+    pkg_manager_pkgs: "{{ awx_pkg_names }}"
+    pkg_manager_state: "present"
 
 - name: "Make the folders for the manifests"
   ansible.builtin.file:
