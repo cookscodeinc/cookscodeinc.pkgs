@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Switch the nightly dump off, the dumps stay"
+  ansible.builtin.include_tasks: "backup_off.yml"
+
+- name: "Look for the manifests"
+  ansible.builtin.stat:
+    path: "{{ awx_folder }}/install/kustomization.yaml"
+  register: __awx_manifests
+
+- name: "Delete AWX"
+  ansible.builtin.command:
+    argv: >-
+      {{ awx_kube + ['delete', 'ascenders.ascender.ansible.com', awx_name, '--ignore-not-found', '--timeout=300s']
+      }}
+  become: true
+  changed_when: true
+  when: __awx_there.stdout | default("") | length > 0
+
+# The namespace goes with them, and with it the database's volume and the secrets.
+- name: "Delete the operator and its namespace"
+  ansible.builtin.command:
+    argv: "{{ awx_cluster + ['delete', '-k', awx_folder ~ '/install', '--ignore-not-found', '--timeout=300s'] }}"
+  become: true
+  register: __awx_deleted
+  changed_when: __awx_deleted.stdout | length > 0
+  when: __awx_manifests.stat.exists
+
+- name: "Remove the manifests"
+  ansible.builtin.file:
+    path: "{{ awx_folder }}"
+    state: "absent"
+  become: true

@@ -1,0 +1,89 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Install git, which fetches the operator's manifests"
+  ansible.builtin.include_role:
+    name: "cookscodeinc.utils.pkg_manager"
+  vars:
+    pkg_manager_pkgs: "{{ awx_pkg_names }}"
+    pkg_manager_state: "present"
+
+- name: "Make the folders for the manifests"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: "directory"
+    owner: "root"
+    group: "root"
+    mode: "0755"
+  loop: ["{{ awx_folder }}", "{{ awx_folder }}/install"]
+  become: true
+
+- name: "Fetch the operator's manifests at the pinned commit"
+  ansible.builtin.git:
+    repo: "{{ awx_operator_repository }}"
+    dest: "{{ awx_folder }}/operator"
+    version: "{{ awx_operator_commit }}"
+  become: true
+
+- name: "Write which release is installed, and AWX itself"
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ awx_folder }}/install/{{ item }}"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  loop: ["kustomization.yaml", "ascender.yaml"]
+  become: true
+
+- name: "Hand everything to Kubernetes"
+  when: not ansible_check_mode
+  become: true
+  block:
+    # "apply" calls two of the operator's objects "configured" in every run, also when nothing differs. 0: nothing does.
+    - name: "See whether the operator is as it should be"
+      ansible.builtin.command:
+        argv: "{{ awx_cluster + ['diff', '-k', awx_folder ~ '/install'] }}"
+      register: __awx_operator
+      changed_when: false
+      failed_when: false
+
+    - name: "Apply the operator"
+      ansible.builtin.command:
+        argv: "{{ awx_cluster + ['apply', '-k', awx_folder ~ '/install'] }}"
+      changed_when: true
+      when: __awx_operator.rc != 0
+
+    - name: "Wait until Kubernetes knows what an Ascender is"
+      ansible.builtin.command:
+        argv: >-
+          {{ awx_cluster + ['wait', '--for=condition=Established', 'crd/ascenders.ascender.ansible.com',
+          '--timeout=60s'] }}
+      changed_when: false
+
+    - name: "Apply the secrets"
+      ansible.builtin.command:
+        argv: "{{ awx_kube + ['apply', '-f', '-'] }}"
+        stdin: >-
+          {{ {'apiVersion': 'v1', 'kind': 'Secret', 'metadata': {'name': item.name}, 'data': item.data} | to_json }}
+      loop: "{{ awx_secrets }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: __awx_secret
+      changed_when: "' unchanged' not in __awx_secret.stdout"
+      no_log: true
+
+    - name: "Apply AWX"
+      ansible.builtin.command:
+        argv: "{{ awx_kube + ['apply', '-f', awx_folder ~ '/install/ascender.yaml'] }}"
+      register: __awx_object
+      changed_when: "' unchanged' not in __awx_object.stdout"
+
+    - name: "Wait for the sign-in"
+      ansible.builtin.include_tasks: "accept.yml"
+
+- name: "Go back to a dump"
+  ansible.builtin.include_tasks: "restore.yml"
+  when: awx_restore_file | length > 0 and not ansible_check_mode
+
+- name: "Set up the nightly dump of the database"
+  ansible.builtin.include_tasks: "backup.yml"

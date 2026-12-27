@@ -2,4 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 k3s_file:
+  program: "/usr/local/bin/k3s"
+  unit: "/etc/systemd/system/k3s.service"
   config: "{{ k3s_config_dir | default('/etc/rancher/k3s') }}/config.yaml"
+# Set again when the unit is written; without that nothing changed.
+__k3s_unit: {changed: false}

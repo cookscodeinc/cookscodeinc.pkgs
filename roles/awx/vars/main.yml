@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# git fetches the operator's manifests. It has this name on every distribution.
+awx_pkg_names: ["git"]
+# The operator's own namespace: it watches the one it runs in.
+awx_namespace: "ascender"
+# Every call goes through these two, on either Kubernetes.
+awx_cluster: "{{ awx_kubectl + (['--kubeconfig=' ~ awx_kubeconfig] if awx_kubeconfig | length > 0 else []) }}"
+awx_kube: "{{ awx_cluster + ['-n', awx_namespace] }}"
+# The operator names what it makes after the Ascender object. 18 is the Postgres of the 25.7 releases.
+awx_database: "{{ awx_name }}-postgres-18"
+# A shell inside the database's container, as the start of a shell line.
+awx_in_database: >-
+  {{ (awx_kube + ['exec', '-i', 'statefulset/' ~ awx_database, '--', 'bash', '-c']) | map('quote') | join(' ') }}
+awx_front: "http://{{ awx_node_address }}:{{ awx_node_port }}"
+# A machine behind a proxy has it in its environment (/etc/environment). Kubernetes and AWX are on the machine itself.
+awx_direct: "localhost,127.0.0.1,::1,{{ awx_node_address }}"
+awx_environment: {no_proxy: "{{ awx_direct }}", NO_PROXY: "{{ awx_direct }}"}
+# The accounts of the two other machines here: one reaches AWX's port, one fetches the newest dump.
+awx_door_account: "awx-door"
+awx_copy_account: "awx-copy"
+# The key of the machine with the proxy (tasks/door.yml).
+awx_door_etc: "/etc/{{ awx_door_unit }}"
+awx_secrets:
+  - {name: "{{ awx_name }}-admin-password", data: {password: "{{ awx_admin_password | b64encode }}"}}
+  - {name: "{{ awx_name }}-secret-key", data: {secret_key: "{{ awx_secret_key | b64encode }}"}}
+  - name: "{{ awx_name }}-postgres-configuration"
+    data:
+      host: "{{ awx_database | b64encode }}"
+      port: "{{ '5432' | b64encode }}"
+      database: "{{ 'ascender' | b64encode }}"
+      username: "{{ 'ascender' | b64encode }}"
+      password: "{{ awx_database_password | b64encode }}"
+      sslmode: "{{ 'prefer' | b64encode }}"
+      type: "{{ 'managed' | b64encode }}"

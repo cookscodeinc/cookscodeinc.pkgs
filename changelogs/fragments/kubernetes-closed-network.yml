@@ -1,0 +1,10 @@
+---
+minor_changes:
+  - >-
+    kubernetes - works on a machine whose only way out is a proxy: the kubelet gets ``kubernetes_api_advertise_address`` as its address,
+    every call of kubeadm, kubectl and helm gets the proxy settings with the cluster's own addresses past it, and where the machine knows
+    no name server the pods get the machine's own address, so CoreDNS starts.
+bugfixes:
+  - kubernetes - the look at the installed Helm releases works with Helm 4, which no longer knows ``helm list --all``.
+  - >-
+    kubernetes - the look at the package repository's signing key works for a user without a ``~/.gnupg``, as root of a new machine is.

@@ -1,0 +1,5 @@
+---
+minor_changes:
+  - >-
+    kubernetes - ``kubernetes_storage_provider: local-path`` gives a cluster of one machine a storage class
+    (local-path-provisioner v0.0.39, pinned by version and digest). Off by default.

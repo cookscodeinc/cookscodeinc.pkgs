@@ -37,9 +37,12 @@
   become: true
   register: containerd_original_data
 
-- name: Determine whether this is an empty node
+# Three starts that may be configured: an empty node; a node where this role removed the package before (its own
+# configuration is still there); and a run that stopped between the package and the configuration (no configuration,
+# no runtime data).
+- name: Determine what this node is
   ansible.builtin.set_fact:
-    containerd_fresh_node: >-
+    containerd_empty_node: >-
       {{ "containerd" not in ansible_facts.packages
         and not containerd_original_directory.stat.exists
         and not containerd_original_config.stat.exists
@@ -47,14 +50,41 @@
         and "kubelet" not in ansible_facts.packages
         and ansible_facts.services.get("containerd.service", {}).get("state") != "running"
         and ansible_facts.services.get("kubelet.service", {}).get("state") != "running" }}
+    containerd_removed_node: >-
+      {{ "containerd" not in ansible_facts.packages
+        and containerd_original_config.stat.checksum | default("") in
+          ["1", "2"] | map("extract", {
+            "1": lookup("ansible.builtin.template", "config.toml.j2",
+                        template_vars={"containerd_config_major": "1"}) | hash("sha256"),
+            "2": lookup("ansible.builtin.template", "config.toml.j2",
+                        template_vars={"containerd_config_major": "2"}) | hash("sha256")})
+        and "kubelet" not in ansible_facts.packages
+        and ansible_facts.services.get("containerd.service", {}).get("state") != "running"
+        and ansible_facts.services.get("kubelet.service", {}).get("state") != "running" }}
+    containerd_unfinished_node: >-
+      {{ "containerd" in ansible_facts.packages
+        and containerd_manage_kubernetes_config | bool
+        and not containerd_original_config.stat.exists
+        and not containerd_original_data.stat.exists
+        and "kubelet" not in ansible_facts.packages
+        and ansible_facts.services.get("containerd.service", {}).get("state") != "running"
+        and ansible_facts.services.get("kubelet.service", {}).get("state") != "running" }}
+  no_log: true
 
 - name: Require explicit approval before initial package installation
   ansible.builtin.assert:
     that:
       - >-
         "containerd" in ansible_facts.packages or
-        (containerd_fresh_node | bool and containerd_fresh_install_approved | bool)
+        ((containerd_empty_node | bool or containerd_removed_node | bool)
+        and containerd_fresh_install_approved | bool)
     fail_msg: "Initial installation requires an explicitly approved empty node."
+
+- name: Select the nodes this run installs and configures from the start
+  ansible.builtin.set_fact:
+    containerd_fresh_node: >-
+      {{ containerd_fresh_install_approved | bool and (containerd_empty_node | bool
+        or containerd_removed_node | bool or containerd_unfinished_node | bool) }}
 
 - name: Require installed package parity with the optional version pin
   ansible.builtin.assert:
@@ -78,6 +108,7 @@
     cache_valid_time: 3600
     fail_on_autoremove: true
     policy_rc_d: 101
+  environment: "{{ containerd_proxy_environment }}"
   become: true
   when: containerd_fresh_node | bool
 
@@ -116,6 +147,9 @@
   when:
     - containerd_manage_kubernetes_config | bool
     - not (ansible_check_mode and containerd_fresh_node | bool)
+
+- name: Keep the proxy of the runtime daemon
+  ansible.builtin.include_tasks: "configure/proxy.yml"
 
 - name: Enable and start the standalone runtime after configuration
   ansible.builtin.systemd_service:

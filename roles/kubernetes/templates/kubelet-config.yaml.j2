@@ -11,6 +11,6 @@ clusterDNS:
   - {{ address | to_json }}
 {% endfor %}
 {% endif %}
-{% if kubernetes_kubelet_resolv_conf | length > 0 %}
-resolvConf: {{ kubernetes_kubelet_resolv_conf | to_json }}
+{% if kubernetes_kubelet_resolv_conf_effective | length > 0 %}
+resolvConf: {{ kubernetes_kubelet_resolv_conf_effective | to_json }}
 {% endif %}

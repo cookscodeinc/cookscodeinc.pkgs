@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Look for the nightly dump"
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/awx-backup.timer"
+  register: __awx_timer
+
+- name: "Switch the nightly dump off"
+  ansible.builtin.systemd_service:
+    name: "awx-backup.timer"
+    enabled: false
+    state: "stopped"
+  become: true
+  when: __awx_timer.stat.exists
+
+# The dumps stay.
+- name: "Remove the nightly dump's programs and units"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: "absent"
+  loop:
+    - "/etc/systemd/system/awx-backup.timer"
+    - "/etc/systemd/system/awx-backup.service"
+    - "/usr/local/sbin/awx-backup"
+    - "/usr/local/sbin/awx-backup-send"
+  become: true
+
+- name: "Take away the account that may fetch the newest dump"
+  ansible.builtin.include_tasks: "account_gone.yml"
+  vars:
+    awx_account: "{{ awx_copy_account }}"

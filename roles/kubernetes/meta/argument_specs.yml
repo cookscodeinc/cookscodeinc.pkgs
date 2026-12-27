@@ -10,6 +10,18 @@ argument_specs:
     author:
     - Jared W. Cook
     options:
+      kubernetes_http_proxy:
+        type: "str"
+        default: ""
+        description: "Web proxy for http addresses; empty for none."
+      kubernetes_https_proxy:
+        type: "str"
+        default: ""
+        description: "Web proxy for https addresses; empty for none."
+      kubernetes_no_proxy:
+        type: "str"
+        default: ""
+        description: "Comma-separated hosts, domains and networks reached directly."
       kubernetes_state:
         type: str
         default: present
@@ -145,6 +157,38 @@ argument_specs:
         type: dict
         default: {}
         description: Chart values merged with the managed Cilium defaults.
+      kubernetes_storage_provider:
+        type: str
+        default: "none"
+        description: "Storage class for volumes on the machine's own disk: `none` or `local-path`."
+        choices:
+        - none
+        - local-path
+      kubernetes_local_path_version:
+        type: str
+        default: "v0.0.39"
+        description: "Release of local-path-provisioner."
+      kubernetes_local_path_digest:
+        type: str
+        default: "sha256:1032cd465cdc5be1a30ac0516d19faa853effcb8affba6b5a3d9c71779dc54a7"
+        description: "Digest of that release's image. A new version comes with its own."
+      kubernetes_local_path_helper_image:
+        type: str
+        default: >-
+          docker.io/library/busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+        description: "Image that makes and removes the volumes' folders, with its digest."
+      kubernetes_local_path_folder:
+        type: path
+        default: "/opt/local-path-provisioner"
+        description: "Where the volumes are. The role never removes this folder."
+      kubernetes_local_path_class:
+        type: str
+        default: "local-path"
+        description: "Name of the storage class."
+      kubernetes_local_path_default_class:
+        type: bool
+        default: true
+        description: "Volumes that name no class get this one."
       kubernetes_allow_control_plane_workloads:
         type: bool
         default: true
@@ -303,6 +347,21 @@ argument_specs:
         type: str
         default: ""
         description: "Trusted SHA-256 of the repository lock."
+      kubernetes_repo_key_url:
+        type: str
+        required: false
+        default: ""
+        description: "Where the online repository's signing key is read from; empty takes the repository's own file."
+      kubernetes_repo_key_fingerprint:
+        type: str
+        required: false
+        default: "DE15B14486CD377B9E876E1A234654DA9A296436"
+        description: "Fingerprint the served key must have; empty switches only this comparison off."
+      kubernetes_repo_key_warning_days:
+        type: int
+        required: false
+        default: 30
+        description: "Days before the key's expiry from which the run says so."
       kubernetes_offline_keyring:
         type: str
         default: ""

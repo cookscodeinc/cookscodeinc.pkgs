@@ -28,6 +28,11 @@
     - name: Manage single-node control-plane scheduling
       ansible.builtin.include_tasks: scheduling.yml
 
+    # After the scheduling: its pod needs a node that takes work.
+    - name: Give the cluster a storage class on this machine
+      ansible.builtin.include_tasks: "plugins/{{ kubernetes_storage_provider }}.yml"
+      when: kubernetes_storage_provider != 'none'
+
     - name: Verify Kubernetes cluster health
       ansible.builtin.include_tasks: verify.yml
       when: kubernetes_verify_cluster | bool

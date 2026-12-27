@@ -29,7 +29,12 @@
       - helm
       - list
       - --all-namespaces
-      - --all
+      # Every state of the newest revision, in words that Helm 3 and 4 both know; --all is gone in 4.
+      - --deployed
+      - --failed
+      - --pending
+      - --uninstalling
+      - --uninstalled
       - --output
       - json
   environment:

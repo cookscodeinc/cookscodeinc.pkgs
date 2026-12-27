@@ -11,6 +11,9 @@ package-triggered service startup until the approved configuration is ready.
 
 | Variable | Type | Default | Meaning |
 | --- | --- | --- | --- |
+| `containerd_http_proxy` | str | `""` | Web proxy for http addresses |
+| `containerd_https_proxy` | str | `""` | Web proxy for https addresses |
+| `containerd_no_proxy` | str | `""` | Hosts, domains and networks reached directly |
 | `containerd_state` | str | `present` | Package lifecycle: present, absent, teardown |
 | `containerd_package_version` | str | `""` | Optional exact distribution package version |
 | `containerd_fresh_install_approved` | bool | `false` | Explicit initial installation approval on an empty node |
@@ -73,3 +76,16 @@ the offline package closure and network containment before invoking the role.
 This profile does not install packages, import images, or authorize workloads.
 Check mode cannot prove live runtime configuration. The Kubernetes role still
 validates live CRI readiness before control-plane initialization.
+
+## Proxy, and starting again
+
+With `containerd_http_proxy` or `containerd_https_proxy` set, the package install uses them and the daemon gets them
+from `/etc/systemd/system/containerd.service.d/cookscodeinc-proxy.conf`; a changed file restarts a running daemon,
+running containers stay. With both empty that file is removed, and so it is by `absent` and `teardown`. A run
+that stops before the restart leaves a marker beside the file, and the next run restarts. A user name or password in a proxy address is
+refused: Ansible prints a task's environment at `-vvv`, and `systemctl show` gives it to every local user. The preloaded profile takes no proxy.
+
+With the fresh-install approval the role also installs again after its own `absent` (its configuration is still
+there, `containerd_manage_kubernetes_config` was on), and finishes a run that stopped before the configuration was
+written (no configuration file and no runtime data). A package that brings its own configuration file is not covered
+by the second.

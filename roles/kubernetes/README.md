@@ -47,6 +47,36 @@ The role refuses to install a conflicting CNI Helm release or overwrite an exist
 unmanaged Kubernetes CNI configuration. **Changing a live CNI is a migration**, not a
 simple switch of a variable. It intentionally never uninstalls the other provider.
 
+## A machine whose only way out is a proxy
+
+A closed network often has no default route and no name server. Give the role the proxy and what it would otherwise find out by
+the default route; the images come through the proxy of the containerd role (`containerd_https_proxy`):
+
+```yaml
+kubernetes_http_proxy: "http://192.0.2.1:3128"
+kubernetes_https_proxy: "http://192.0.2.1:3128"
+kubernetes_api_advertise_address: "192.0.2.2"  # the machine's own address; its kubelet gets the same one
+kubernetes_cni_provider: "cilium"
+kubernetes_cilium_custom_values: {k8sServiceHost: "192.0.2.2", k8sServicePort: 6443}
+```
+
+When the machine knows no name server, the pods get its own address as one: names inside the cluster work, others are refused.
+The proxy has to let through `pkgs.k8s.io`, `registry.k8s.io`, `quay.io`, `packages.buildkite.com` (Helm), Docker's registry for
+`local-path`, and the servers these send on to.
+
+## Storage on one machine
+
+kubeadm brings no storage class, so an application that asks for a volume waits for ever. For a cluster of one machine:
+
+```yaml
+kubernetes_storage_provider: "local-path"
+```
+
+This runs [local-path-provisioner](https://github.com/rancher/local-path-provisioner), the one K3s has in it, pinned by version and digest,
+and makes its class the default. Each volume is a folder under `kubernetes_local_path_folder` on that machine: nothing is
+copied to another one, the size that was asked for is not a limit, and deleting the claim deletes the data. Keep backups. Setting
+it back to `none` removes nothing. The folder also stays after a `teardown` that resets the cluster.
+
 ## Configuration and task organization
 
 ```text
@@ -59,17 +89,20 @@ roles/kubernetes/
 │   ├── state/{install.yml,uninstall.yml,teardown.yml}
 │   ├── configure/{main.yml,01_seed.yml}
 │   ├── cluster/{main.yml,preflight.yml,kubeadm.yml,join.yml,kubeconfig.yml,scheduling.yml,verify.yml}
-│   └── plugins/{main.yml,calico.yml,cilium.yml}
+│   └── plugins/{main.yml,calico.yml,cilium.yml,local-path.yml}
 ├── vars/{main.yml,debian.yml,ubuntu.yml,redhat.yml}
-│   └── plugins/{calico.yml,cilium.yml}
+│   └── plugins/{calico.yml,cilium.yml,local-path.yml}
 └── templates/{kubeadm-init-config.yaml.j2,kubeadm-join-config.yaml.j2,kubelet-config.yaml.j2,crictl.yaml.j2}
-    └── plugins/{calico-values.yml.j2,cilium-values.yml.j2}
+    └── plugins/{calico-values.yml.j2,cilium-values.yml.j2,local-path.yml.j2}
 ```
 
 ## Important public variables
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
+| `kubernetes_http_proxy` | `""` | Web proxy for the key, packages and charts, `http` |
+| `kubernetes_https_proxy` | `""` | The same for `https` |
+| `kubernetes_no_proxy` | `""` | Direct destinations; the cluster's own are added |
 | `kubernetes_state` | `present` | `present`, `absent`, `teardown` |
 | `kubernetes_kubernetes_version` | `1.37.2` | Version used for target repo series and kubeadm config |
 | `kubernetes_manage_cluster` | `true` | Run kubeadm and cluster tasks |
@@ -117,15 +150,52 @@ roles/kubernetes/
 | `kubernetes_cilium_chart_version` | `1.20.5` | Pin Cilium OCI chart |
 | `kubernetes_calico_custom_values` | `{}` | Merge optional Calico Helm values |
 | `kubernetes_cilium_custom_values` | `{}` | Merge optional Cilium Helm values |
+| `kubernetes_storage_provider` | `none` | Storage class for volumes on the machine's own disk: `none` or `local-path`. |
+| `kubernetes_local_path_version` | `v0.0.39` | Release of local-path-provisioner. |
+| `kubernetes_local_path_digest` | `sha256:1032cd465cdc5be1a30ac0516d19faa853effcb8affba6b5a3d9c71779dc54a7` | Digest of that release's image. A new version comes with its own. |
+| `kubernetes_local_path_helper_image` | `docker.io/library/busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5` | Image that makes and removes the volumes' folders, with its digest. |
+| `kubernetes_local_path_folder` | `/opt/local-path-provisioner` | Where the volumes are. The role never removes this folder. |
+| `kubernetes_local_path_class` | `local-path` | Name of the storage class. |
+| `kubernetes_local_path_default_class` | `true` | Volumes that name no class get this one. |
 | `kubernetes_pod_subnet` | `""` | Empty selects `10.244.0.0/16` for managed CNIs |
 | `kubernetes_manage_user_kubeconfig` | `true` | Install regular user's `~/.kube/config` |
 | `kubernetes_kubeconfig_user` | `{{ ansible_user ... }}` | Regular Linux user for kubeconfig |
 | `kubernetes_allow_control_plane_workloads` | `true` | Allow Pods on a single-node control plane |
 | `kubernetes_manage_join` | `false` | Run `kubeadm join` instead of init |
 | `kubernetes_reset_cluster_on_teardown` | `false` | Protect existing cluster state |
-
-Other existing kubeadm, joining, CRI, and service-related variables remain in
-`defaults/main.yml`, with their Ansible argument definitions in `meta/argument_specs.yml`.
+| `kubernetes_debug` | `true` | Show the result of the last checks |
+| `kubernetes_download_url` | `https://pkgs.k8s.io/core` | Where the package repositories are |
+| `kubernetes_install_crictl` | `true` | Install `cri-tools`, which the checks of containerd need |
+| `kubernetes_kubeadm_api_version` | `kubeadm.k8s.io/v1beta4` | Version of kubeadm's configuration file |
+| `kubernetes_kubelet_api_version` | `kubelet.config.k8s.io/v1beta1` | Version of the kubelet's configuration file |
+| `kubernetes_cluster_name` | `kubernetes` | Name of the cluster |
+| `kubernetes_control_plane_endpoint` | `""` | Shared address of several control planes, `HOST:PORT` |
+| `kubernetes_api_advertise_address` | `""` | The node's own address; needed without a default route |
+| `kubernetes_api_bind_port` | `6443` | Port of the API server |
+| `kubernetes_service_subnet` | `10.96.0.0/12` | Network of the services |
+| `kubernetes_dns_domain` | `cluster.local` | Domain inside the cluster |
+| `kubernetes_manage_swap` | `true` | Switch swap off, now and in `/etc/fstab` |
+| `kubernetes_manage_kernel_settings` | `true` | Load the kernel modules and set the sysctls |
+| `kubernetes_verify_cluster` | `true` | Wait at the end until node and CoreDNS are ready |
+| `kubernetes_wait_timeout` | `600` | Seconds for each wait |
+| `kubernetes_node_name` | `""` | Name of the node; empty: the host name |
+| `kubernetes_cri_socket` | `""` | Socket of the runtime; empty: containerd's own |
+| `kubernetes_kubelet_cgroup_driver` | `systemd` | Only `systemd` is supported |
+| `kubernetes_kubelet_rotate_certificates` | `true` | The kubelet renews its own certificate |
+| `kubernetes_kubelet_cluster_dns` | `[]` | Name servers for pods; empty: CoreDNS |
+| `kubernetes_kubelet_resolv_conf` | `""` | File with the name servers for CoreDNS; empty: the machine's |
+| `kubernetes_join_api_server_endpoint` | `""` | For a join: the API server, `HOST:PORT` |
+| `kubernetes_join_token` | `""` | For a join: the bootstrap token |
+| `kubernetes_join_ca_cert_hashes` | `[]` | For a join: the hashes of the cluster's CA |
+| `kubernetes_join_control_plane` | `false` | Join as another control plane |
+| `kubernetes_join_certificate_key` | `""` | For that: the key of the uploaded certificates |
+| `kubernetes_join_advertise_address` | `""` | For that: this node's own address |
+| `kubernetes_user_kubeconfig_path` | `""` | Where the user's kubeconfig goes; empty: `~/.kube/config` |
+| `kubernetes_manage_crictl_config` | `true` | Write `/etc/crictl.yaml` |
+| `kubernetes_crictl_runtime_endpoint` | `""` | Runtime socket in it; empty: `kubernetes_cri_socket` |
+| `kubernetes_crictl_image_endpoint` | `""` | Image socket in it; empty: the same |
+| `kubernetes_crictl_timeout` | `5` | Seconds `crictl` waits |
+| `kubernetes_crictl_debug` | `false` | Debug output of `crictl` |
 
 ## Example use
 
@@ -406,3 +476,38 @@ node readiness; it never removes the control-plane taint or installs
 application workloads. A partial result requires operator review. Neither
 the offline manifest validator nor the live CNI is an outer isolation
 boundary. Verify live containment before and after this entry point.
+
+## Repository signing key
+
+Before the online package repository is written, the role reads the key it serves. The run stops, with the repository
+untouched, when the key is not exactly the one with `kubernetes_repo_key_fingerprint` or has run out; it says so
+`kubernetes_repo_key_warning_days` days before. Signature checking stays on. A later run takes a renewed key by itself.
+
+`kubernetes_repo_key_url` reads the key from somewhere else, for example from the repository of a newer release when
+that one already serves a renewed copy of the same key. The fingerprint is checked there too:
+
+```yaml
+kubernetes_repo_key_url: "https://packages.example.invalid/core:/stable:/v1.99/deb/Release.key"
+```
+
+The offline and preloaded profiles use their own staged keyring and are not covered.
+
+## Kernel settings files
+
+The role writes `/etc/sysctl.d/99-cookscodeinc-kubernetes.conf` and `/etc/modules-load.d/cookscodeinc-kubernetes.conf`.
+A `*kubernetes.conf` file in those folders with exactly the same content is a second copy and is removed; a file with
+anything else in it stays.
+
+## Behind a web proxy
+
+Set `kubernetes_http_proxy` and `kubernetes_https_proxy` for what this role fetches itself, and the `containerd_` pair
+of the containerd role for the images. `kubeadm` is run without them, so no proxy is written into the control plane. An
+address with a user name or password is refused, because Ansible would print it at `-vvv`.
+
+```yaml
+containerd_http_proxy: "http://proxy.example.invalid:3128"
+containerd_https_proxy: "http://proxy.example.invalid:3128"
+containerd_no_proxy: "localhost,127.0.0.1,.example.invalid,10.96.0.0/12"
+kubernetes_http_proxy: "{{ containerd_http_proxy }}"
+kubernetes_https_proxy: "{{ containerd_https_proxy }}"
+```

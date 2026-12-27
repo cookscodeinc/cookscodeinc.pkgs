@@ -84,11 +84,13 @@ def test_policy_gates() -> None:
         return yaml.safe_load((ROLE / name).read_bytes())
 
     install = load("tasks/state/install.yml")
-    includes = [
+    # A plain file name, or {"file": ..., "apply": ...} where the included tasks get the proxy.
+    included = [
         t["ansible.builtin.include_tasks"]
         for t in install
         if "ansible.builtin.include_tasks" in t
     ]
+    includes = [one if isinstance(one, str) else one["file"] for one in included]
     assert (
         includes.index("cluster/preloaded_images.yml")
         < includes.index("cluster/preloaded_static_patches.yml")

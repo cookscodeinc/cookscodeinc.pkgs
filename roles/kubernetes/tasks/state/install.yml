@@ -4,6 +4,9 @@
 - name: Validate supported Kubernetes runtime and networking choices
   ansible.builtin.assert:
     that:
+      - kubernetes_http_proxy is match('^$|^https?://[^ "@]+$')
+      - kubernetes_https_proxy is match('^$|^https?://[^ "@]+$')
+      - kubernetes_no_proxy is match('^[^ "]*$')
       - kubernetes_engine == 'containerd'
       - kubernetes_bootstrap_profile in ['online', 'preloaded']
       - kubernetes_runtime_profile in ['existing', 'standalone']
@@ -12,12 +15,18 @@
         (kubernetes_manage_engine | bool and kubernetes_install_crictl | bool and
         kubernetes_cri_socket_effective == 'unix:///run/containerd/containerd.sock')
       - kubernetes_cni_provider in ['calico', 'cilium', 'external']
+      - kubernetes_storage_provider in ['none', 'local-path']
+      # A pod of the add-on has to run: images from the internet, and a node that takes work.
+      - >-
+        kubernetes_storage_provider == 'none' or
+        (kubernetes_bootstrap_profile == 'online' and kubernetes_allow_control_plane_workloads | bool)
       - kubernetes_kubelet_cgroup_driver == 'systemd'
       - kubernetes_cri_socket_effective | length > 0
       - kubernetes_kubernetes_version is match('^[0-9]+\\.[0-9]+\\.[0-9]+$')
     fail_msg: >-
       This automated kubeadm deployment uses containerd with systemd cgroups,
-      and supports Calico, Cilium, or a deliberately external CNI.
+      and supports Calico, Cilium, or a deliberately external CNI. kubernetes_storage_provider is none or local-path;
+      local-path needs the online profile and kubernetes_allow_control_plane_workloads.
 
 - name: Require the bounded preloaded control-plane profile
   ansible.builtin.assert:
@@ -47,9 +56,44 @@
   ansible.builtin.include_tasks: cluster/preloaded_lifecycle.yml
   when: kubernetes_bootstrap_profile == "preloaded"
 
+- name: Verify externally staged packages
+  ansible.builtin.include_tasks: cluster/preloaded_packages.yml
+  when: kubernetes_bootstrap_profile == "preloaded"
+
+- name: Check the package repository's signing key
+  ansible.builtin.include_tasks:
+    file: repository_key.yml
+    apply:
+      environment: "{{ kubernetes_proxy_environment }}"
+  when: kubernetes_bootstrap_profile == "online"
+
+- name: Configure the Kubernetes package repository
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.repo_add
+    apply:
+      environment: "{{ kubernetes_proxy_environment }}"
+  vars:
+    repo_add_id: "{{ kubernetes_repo_id }}"
+    repo_add_name: "{{ kubernetes_repo_name }}"
+    repo_add_state: present
+    repo_add_enabled: true
+    repo_add_debian_uris: "{{ kubernetes_debian_uris | default(omit) }}"
+    repo_add_debian_suites: "{{ kubernetes_debian_suites | default(omit) }}"
+    repo_add_debian_components: "{{ kubernetes_debian_component | default(omit) }}"
+    repo_add_debian_signed_by: >-
+      {{ kubernetes_repo_key_url_effective if ansible_facts['os_family'] != 'RedHat' else omit }}
+    repo_add_redhat_baseurl: "{{ kubernetes_redhat_baseurl | default(omit) }}"
+    repo_add_redhat_gpgkey: >-
+      {{ kubernetes_repo_key_url_effective if ansible_facts['os_family'] == 'RedHat' else omit }}
+  when:
+    - kubernetes_bootstrap_profile == "online"
+    - kubernetes_repo_fetch | default(true) | bool
+
 - name: Install Helm for online Debian control-plane plugin management
   ansible.builtin.include_role:
     name: "cookscodeinc.pkgs.helm"
+    apply:
+      environment: "{{ kubernetes_proxy_environment }}"
   vars:
     helm_state: "present"
   when:
@@ -59,34 +103,18 @@
     - not kubernetes_manage_join | bool
     - ansible_facts["os_family"] == "Debian"
 
-- name: Verify externally staged packages
-  ansible.builtin.include_tasks: cluster/preloaded_packages.yml
-  when: kubernetes_bootstrap_profile == "preloaded"
-
-- name: Configure the Kubernetes package repository
-  ansible.builtin.include_role:
-    name: cookscodeinc.utils.repo_add
-  vars:
-    repo_add_id: "{{ kubernetes_repo_id }}"
-    repo_add_name: "{{ kubernetes_repo_name }}"
-    repo_add_state: present
-    repo_add_enabled: true
-    repo_add_debian_uris: "{{ kubernetes_debian_uris | default(omit) }}"
-    repo_add_debian_suites: "{{ kubernetes_debian_suites | default(omit) }}"
-    repo_add_debian_components: "{{ kubernetes_debian_component | default(omit) }}"
-    repo_add_debian_signed_by: "{{ kubernetes_debian_signed_by | default(omit) }}"
-    repo_add_redhat_baseurl: "{{ kubernetes_redhat_baseurl | default(omit) }}"
-    repo_add_redhat_gpgkey: "{{ kubernetes_redhat_gpgkey | default(omit) }}"
-  when: kubernetes_bootstrap_profile == "online"
-
 - name: Install Kubernetes packages through the shared package manager
   ansible.builtin.include_role:
     name: cookscodeinc.utils.pkg_manager
+    apply:
+      environment: "{{ kubernetes_proxy_environment }}"
   vars:
     pkg_manager_pkgs: "{{ kubernetes_pkg_names }}"
     pkg_manager_state: present
     pkg_manager_update_cache: true
-  when: kubernetes_bootstrap_profile == "online"
+  when:
+    - kubernetes_bootstrap_profile == "online"
+    - kubernetes_repo_fetch | default(true) | bool
 
 - name: Verify standalone containerd before rendering cluster configuration
   ansible.builtin.include_tasks: cluster/standalone.yml
@@ -106,5 +134,9 @@
   when: kubernetes_bootstrap_profile == "preloaded"
 
 - name: Initialize or reconcile the Kubernetes cluster
-  ansible.builtin.include_tasks: cluster/main.yml
+  ansible.builtin.include_tasks:
+    file: cluster/main.yml
+    # kubeadm, kubectl and helm: the proxy, and the cluster's own addresses past it.
+    apply:
+      environment: "{{ kubernetes_proxy_environment }}"
   when: kubernetes_manage_cluster | bool

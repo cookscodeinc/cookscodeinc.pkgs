@@ -1,0 +1,27 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# One dump of AWX's database. It counts only after it was read back. The oldest above {{ awx_backup_keep }} go.
+# To go back to one: awx_restore_file of the role, on either kind of Kubernetes. The secrets AWX was made with are needed as well; they are not here.
+set -euo pipefail
+folder={{ awx_backup_folder | quote }}
+{% if awx_copy_host | length > 0 %}
+# The account that fetches the copies may read the dumps, and nobody else.
+umask 027
+install -d -o root -g {{ awx_copy_account }} -m 2750 "$folder"
+{% else %}
+umask 077
+mkdir -p "$folder"
+{% endif %}
+in_database=({{ awx_in_database }})
+new="$folder/awx-$(date -u +%Y%m%dT%H%M%SZ).dump"
+trap 'rm -f -- "$new.part" "$new.list"' EXIT
+# shellcheck disable=SC2016
+"${in_database[@]}" 'PGPASSWORD="$POSTGRESQL_PASSWORD" pg_dump -h 127.0.0.1 -U "$POSTGRESQL_USER" -d "$POSTGRESQL_DATABASE" -Fc' > "$new.part"
+"${in_database[@]}" 'pg_restore --list' < "$new.part" > "$new.list"
+grep -q 'TABLE DATA public main_job ' "$new.list" || {
+    echo "The dump holds no jobs, so it does not count." >&2
+    exit 1
+}
+mv -- "$new.part" "$new"
+find "$folder" -maxdepth 1 -name 'awx-*.dump' | sort -r | tail -n +{{ awx_backup_keep | int + 1 }} | while read -r old; do rm -f -- "$old"; done
+echo "$new"

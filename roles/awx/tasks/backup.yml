@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Make the account that may read the dumps"
+  ansible.builtin.include_tasks: "account.yml"
+  vars:
+    awx_account: "{{ awx_copy_account }}"
+  when: awx_backup_enabled | bool and awx_copy_host | length > 0
+
+- name: "Write the nightly dump and its units"
+  ansible.builtin.template:
+    src: "backup/{{ item.src }}.j2"
+    dest: "{{ item.dest }}"
+    owner: "root"
+    group: "root"
+    mode: "{{ item.mode }}"
+  loop:
+    - {src: "dump.sh", dest: "/usr/local/sbin/awx-backup", mode: "0700"}
+    - {src: "dump.service", dest: "/etc/systemd/system/awx-backup.service", mode: "0644"}
+    - {src: "dump.timer", dest: "/etc/systemd/system/awx-backup.timer", mode: "0644"}
+  loop_control:
+    label: "{{ item.dest }}"
+  become: true
+  register: __awx_backup_units
+  when: awx_backup_enabled | bool
+
+- name: "Switch the nightly dump on"
+  ansible.builtin.systemd_service:
+    name: "awx-backup.timer"
+    enabled: true
+    state: "{{ 'restarted' if __awx_backup_units is changed else 'started' }}"
+    daemon_reload: "{{ __awx_backup_units is changed }}"
+  become: true
+  when: awx_backup_enabled | bool and not ansible_check_mode
+
+- name: "Take the nightly dump away"
+  ansible.builtin.include_tasks: "backup_off.yml"
+  when: not awx_backup_enabled | bool

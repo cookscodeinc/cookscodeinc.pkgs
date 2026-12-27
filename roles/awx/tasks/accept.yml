@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# AWX is up when it answers with the version that was asked for and lets its administrator in.
+- name: "Wait until AWX answers, and sign in"
+  block:
+    - name: "Wait until AWX answers with version {{ awx_version }}"
+      ansible.builtin.uri:
+        url: "{{ awx_front }}/api/v2/ping/"
+        timeout: 10
+      register: __awx_ping
+      until: __awx_ping.status | default(0) == 200 and __awx_ping.json.version | default("") == awx_version
+      retries: "{{ (awx_wait_seconds | int / 15) | round(0, 'ceil') | int }}"
+      delay: 15
+
+    # The operator writes the administrator into AWX a little after it answers.
+    - name: "Sign in as the administrator"
+      ansible.builtin.uri:
+        url: "{{ awx_front }}/api/v2/me/"
+        url_username: "{{ awx_admin_user }}"
+        url_password: "{{ awx_admin_password }}"
+        force_basic_auth: true
+        timeout: 10
+      register: __awx_me
+      until: __awx_me.status | default(0) == 200 and __awx_me.json.results[0].is_superuser | default(false)
+      retries: 40
+      delay: 15
+      no_log: true
+  rescue:
+    - name: "Look what Kubernetes says"
+      ansible.builtin.command:
+        argv: "{{ awx_kube + item }}"
+      become: true
+      loop:
+        - ["get", "pods", "-o", "wide"]
+        - ["get", "events", "--field-selector=type=Warning", "--sort-by=.lastTimestamp"]
+        - ["logs", "deployment/ascender-operator-controller-manager", "--tail=30"]
+      register: __awx_said
+      changed_when: false
+      failed_when: false
+
+    - name: "Stop with what Kubernetes says"
+      ansible.builtin.fail:
+        msg: >-
+          {{ ['AWX did not come up, or did not let its administrator in. Another run goes on from here.']
+             + (__awx_said.results | map(attribute='stdout_lines', default=[]) | flatten) }}

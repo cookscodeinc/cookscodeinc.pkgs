@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Dump of AWX's database
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/awx-backup

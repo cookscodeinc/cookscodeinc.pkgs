@@ -80,9 +80,11 @@ def test_retirement_preserves_storage() -> None:
     )
     assert "containerd.service" in str(uninstall[0])
     assert "--simulate" in uninstall[1]["ansible.builtin.command"]["argv"]
-    assert uninstall[-1]["ansible.builtin.apt"]["purge"] is False
-    assert uninstall[-1]["ansible.builtin.apt"]["autoremove"] is False
-    assert not any("ansible.builtin.file" in task for task in uninstall)
+    [apt] = [t["ansible.builtin.apt"] for t in uninstall if "ansible.builtin.apt" in t]
+    assert apt["purge"] is False and apt["autoremove"] is False
+    # The only files taken away are the role's own proxy drop-in and its marker.
+    [files] = [t for t in uninstall if "ansible.builtin.file" in t]
+    assert all(item.startswith("{{ containerd_file.proxy }}") for item in files["loop"])
     assert (
         tasks("tasks/state/teardown.yml")[0]["ansible.builtin.include_tasks"]
         == "uninstall.yml"

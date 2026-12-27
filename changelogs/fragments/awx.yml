@@ -1,0 +1,9 @@
+---
+minor_changes:
+  - >-
+    awx - the role installs AWX: Ascender 25.7.3, the maintained build, with its operator at one pinned commit, on a Kubernetes that is
+    there: regular Kubernetes, or K3s with ``awx_kubernetes: k3s``. It names everything in the way in one list (``awx_look_only`` for the
+    settings alone), ends when the administrator is signed in, dumps the database every night, and can be stopped (``absent``) or removed
+    with its data (``teardown``, confirmed by name). It can go back to a dump (``awx_restore_file``), also on the other kind of
+    Kubernetes, have the dumps copied to another machine (``awx_copy_host``) and keep a socket for a proxy on another machine
+    (``awx_door_host``).

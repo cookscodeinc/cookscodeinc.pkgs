@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# -------------------------------------------------------------------------
+# Local path storage
+# -------------------------------------------------------------------------
+kubernetes_local_path_namespace: "local-path-storage"
+kubernetes_local_path_image: >-
+  docker.io/rancher/local-path-provisioner:{{ kubernetes_local_path_version }}@{{ kubernetes_local_path_digest }}
