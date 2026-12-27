@@ -1,9 +1,22 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# AWX is up when it answers with the version that was asked for and lets its administrator in.
+# AWX is up when its operator has finished, with success and after awx_since (empty: whenever), and when it answers with the version
+# that was asked for and lets its administrator in. While the operator works it may still start AWX anew.
 - name: "Wait until AWX answers, and sign in"
   block:
+    - name: "Wait until the operator has finished"
+      ansible.builtin.command:
+        argv: >-
+          {{ awx_kube + ['get', 'ascender/' ~ awx_name, '-o',
+          'jsonpath={range .status.conditions[?(@.type=="Successful")]}{.status} {.lastTransitionTime}{end}'] }}
+      become: true
+      register: __awx_operated
+      changed_when: false
+      until: __awx_operated.stdout is match('True ') and __awx_operated.stdout | split(' ') | last >= awx_since | default('')
+      retries: "{{ (awx_wait_seconds | int / 15) | round(0, 'ceil') | int }}"
+      delay: 15
+
     - name: "Wait until AWX answers with version {{ awx_version }}"
       ansible.builtin.uri:
         url: "{{ awx_front }}/api/v2/ping/"

@@ -17,7 +17,8 @@ new="$folder/awx-$(date -u +%Y%m%dT%H%M%SZ).dump"
 trap 'rm -f -- "$new.part" "$new.list"' EXIT
 # shellcheck disable=SC2016
 "${in_database[@]}" 'PGPASSWORD="$POSTGRESQL_PASSWORD" pg_dump -h 127.0.0.1 -U "$POSTGRESQL_USER" -d "$POSTGRESQL_DATABASE" -Fc' > "$new.part"
-"${in_database[@]}" 'pg_restore --list' < "$new.part" > "$new.list"
+# shellcheck disable=SC2016
+"${in_database[@]}" '{{ awx_list_dump }}' < "$new.part" > "$new.list"
 grep -q 'TABLE DATA public main_job ' "$new.list" || {
     echo "The dump holds no jobs, so it does not count." >&2
     exit 1

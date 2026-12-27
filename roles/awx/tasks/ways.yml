@@ -1,0 +1,148 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# AWX in a VM that lets in SSH only and has no way out: awx_jobs_host, the machine around it, signs in by SSH as the socket of
+# door.yml does, and opens two ways back. One leads to the server with the code and the image (awx_jobs_git_way), one to the
+# SSH port of the machines in awx_machines. ssh over there holds that list, so nobody in AWX's VM can make it longer.
+- name: "Ways: keep them"
+  when: awx_jobs_on | bool
+  become: true
+  block:
+    - name: "Ways: the folder for the key"
+      ansible.builtin.file:
+        path: "{{ awx_ways_etc }}"
+        state: "directory"
+        owner: "root"
+        group: "root"
+        mode: "0700"
+      delegate_to: "{{ awx_jobs_host }}"
+
+    - name: "Ways: make the key once"
+      ansible.builtin.command:
+        argv: ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "awx-jobs", "-f", "{{ awx_ways_etc }}/key"]
+        creates: "{{ awx_ways_etc }}/key"
+      delegate_to: "{{ awx_jobs_host }}"
+
+    - name: "Ways: read its public half"
+      ansible.builtin.slurp:
+        src: "{{ awx_ways_etc }}/key.pub"
+      register: __awx_ways_key
+      delegate_to: "{{ awx_jobs_host }}"
+      when: not ansible_check_mode
+
+    - name: "Ways: read how this machine proves itself"
+      ansible.builtin.slurp:
+        src: "/etc/ssh/ssh_host_ed25519_key.pub"
+      register: __awx_ways_proof
+
+    - name: "Ways: the account the key signs in as"
+      ansible.builtin.include_tasks: "account.yml"
+      vars:
+        awx_account: "{{ awx_ways_account }}"
+        awx_account_line: >-
+          restrict,port-forwarding,command="/bin/false"
+          {{ __awx_ways_key.content | b64decode | trim if __awx_ways_key.content is defined else '' }}
+
+    - name: "Ways: what that account may do, for sshd"
+      ansible.builtin.template:
+        src: "ways/sshd.conf.j2"
+        dest: "{{ awx_ways_sshd }}"
+        owner: "root"
+        group: "root"
+        mode: "0600"
+        validate: "sshd -t -f %s"
+      register: __awx_ways_sshd
+
+    - name: "Ways: sshd reads it"  # noqa: no-handler
+      ansible.builtin.systemd_service:
+        name: "{{ 'ssh' if ansible_facts['os_family'] | default('Debian') == 'Debian' else 'sshd' }}"
+        state: "reloaded"
+      when: __awx_ways_sshd is changed
+
+    - name: "Ways: ask sshd what holds for that account"
+      ansible.builtin.command:
+        argv: ["sshd", "-T", "-C", "user={{ awx_ways_account }},host=localhost,addr=127.0.0.1"]
+      register: __awx_ways_holds
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: "Ways: stop when sshd does not read that file"
+      ansible.builtin.assert:
+        that: "'gatewayports clientspecified' in __awx_ways_holds.stdout"
+        fail_msg: "/etc/ssh/sshd_config of this machine has to read /etc/ssh/sshd_config.d/*.conf (Include)."
+        quiet: true
+      when: not ansible_check_mode
+
+    - name: "Ways: the unit"
+      ansible.builtin.template:
+        src: "ways/{{ item.src }}.j2"
+        dest: "{{ item.dest }}"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+      loop:
+        - {src: "known_hosts", dest: "{{ awx_ways_etc }}/known_hosts"}
+        - {src: "service", dest: "/etc/systemd/system/{{ awx_jobs_unit }}.service"}
+      loop_control:
+        label: "{{ item.dest }}"
+      register: __awx_ways
+      delegate_to: "{{ awx_jobs_host }}"
+
+    - name: "Ways: open now and at every start"
+      ansible.builtin.systemd_service:
+        name: "{{ awx_jobs_unit }}.service"
+        daemon_reload: "{{ __awx_ways is changed }}"
+        enabled: true
+        state: "{{ 'restarted' if __awx_ways is changed or __awx_ways_sshd is changed else 'started' }}"
+      when: not ansible_check_mode
+      delegate_to: "{{ awx_jobs_host }}"
+
+    - name: "Ways: they are open on this machine"
+      ansible.builtin.wait_for:
+        host: "{{ awx_node_address }}"
+        port: "{{ awx_jobs_socks_port }}"
+        timeout: 60
+      when: not ansible_check_mode
+
+- name: "Ways: close them"
+  when: not awx_jobs_on | bool
+  become: true
+  delegate_to: "{{ awx_jobs_host }}"
+  block:
+    - name: "Ways: look for the unit"
+      ansible.builtin.stat:
+        path: "/etc/systemd/system/{{ awx_jobs_unit }}.service"
+      register: __awx_ways_there
+
+    - name: "Ways: stop the unit"
+      ansible.builtin.systemd_service:
+        name: "{{ awx_jobs_unit }}.service"
+        state: "stopped"
+        enabled: false
+      when: __awx_ways_there.stat.exists
+
+    - name: "Ways: remove the unit and the key"
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: "absent"
+      loop: ["/etc/systemd/system/{{ awx_jobs_unit }}.service", "{{ awx_ways_etc }}"]
+      register: __awx_ways_removed
+
+    - name: "Ways: reload systemd after the removal"  # noqa: no-handler
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+      when: __awx_ways_removed is changed
+
+- name: "Ways: take the account and its rules away on this machine"
+  when: not awx_jobs_on | bool
+  block:
+    - name: "Ways: the account"
+      ansible.builtin.include_tasks: "account_gone.yml"
+      vars:
+        awx_account: "{{ awx_ways_account }}"
+
+    - name: "Ways: its rules for sshd"
+      ansible.builtin.file:
+        path: "{{ awx_ways_sshd }}"
+        state: "absent"
+      become: true

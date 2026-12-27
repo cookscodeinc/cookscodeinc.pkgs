@@ -1,0 +1,92 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The key AWX signs in with on the machines it may change (awx_machines): made once on AWX's machine, its public half put on
+# each of them for awx_machines_user, good only from the address AWX's jobs come from. Each machine's own key is kept, so a job
+# signs in to that machine and to no other one with its address. A machine that is off, or where sudo is refused, stops nothing: it is
+# named at the end and gets the key in the next run.
+- name: "Machines: the folder for the key"
+  ansible.builtin.file:
+    path: "{{ awx_jobs_etc }}"
+    state: "directory"
+    owner: "root"
+    group: "root"
+    mode: "0700"
+  become: true
+  when: awx_jobs_on | bool
+
+- name: "Machines: make the key once"
+  ansible.builtin.command:
+    argv: ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "awx", "-f", "{{ awx_jobs_etc }}/key"]
+    creates: "{{ awx_jobs_etc }}/key"
+  become: true
+  when: awx_jobs_on | bool
+
+- name: "Machines: look for its public half"
+  ansible.builtin.stat:
+    path: "{{ awx_jobs_etc }}/key.pub"
+  become: true
+  register: __awx_key_there
+
+- name: "Machines: read its public half"
+  ansible.builtin.slurp:
+    src: "{{ awx_jobs_etc }}/key.pub"
+  become: true
+  register: __awx_key
+  when: __awx_key_there.stat.exists
+
+- name: "Machines: put it on each one, or take it away"
+  ansible.posix.authorized_key:
+    user: "{{ awx_machines_user }}"
+    key: "{{ __awx_key.content | b64decode | trim }}"
+    key_options: "{{ awx_key_options if awx_key_options | length > 0 else omit }}"
+    state: "{{ 'present' if awx_jobs_on | bool else 'absent' }}"
+  become: true
+  loop: "{{ awx_machines }}"
+  delegate_to: "{{ item }}"
+  ignore_unreachable: true
+  register: __awx_machines_key
+  failed_when: false
+  when: __awx_key_there.stat.exists
+
+- name: "Machines: read how each one proves itself"
+  ansible.builtin.slurp:
+    src: "/etc/ssh/ssh_host_ed25519_key.pub"
+  become: false
+  loop: "{{ awx_machines }}"
+  delegate_to: "{{ item }}"
+  ignore_unreachable: true
+  register: __awx_machines_proof
+  failed_when: false
+  when: awx_jobs_on | bool
+
+- name: "Machines: keep it"
+  ansible.builtin.lineinfile:
+    path: "{{ awx_jobs_etc }}/known_hosts"
+    regexp: "^{{ awx_address | regex_escape }} "
+    line: "{{ awx_address }} {{ (item.content | b64decode).split()[:2] | join(' ') }}"
+    create: true
+    owner: "root"
+    group: "root"
+    mode: "0600"
+  vars:
+    awx_address: "{{ hostvars[item.item].ansible_host | default(item.item) }}"
+  become: true
+  loop: "{{ __awx_machines_proof.results | default([]) | selectattr('content', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: awx_jobs_on | bool
+
+- name: "Machines: name those that did not answer"
+  ansible.builtin.debug:
+    msg: >-
+      Off, not reachable, or sudo refused there, so AWX's key was not {{ 'put there' if awx_jobs_on | bool else 'taken away' }}:
+      {{ awx_silent | join(', ') }}. Run this again when they are on.
+  when: awx_silent | length > 0
+
+- name: "Machines: remove the key when every machine has let go of it"
+  ansible.builtin.file:
+    path: "{{ awx_jobs_etc }}"
+    state: "absent"
+  become: true
+  when: not awx_jobs_on | bool and awx_silent | length == 0

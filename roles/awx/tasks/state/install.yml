@@ -64,7 +64,8 @@
       ansible.builtin.command:
         argv: "{{ awx_kube + ['apply', '-f', '-'] }}"
         stdin: >-
-          {{ {'apiVersion': 'v1', 'kind': 'Secret', 'metadata': {'name': item.name}, 'data': item.data} | to_json }}
+          {{ {'apiVersion': 'v1', 'kind': 'Secret', 'metadata': {'name': item.name}, 'type': item.type | default('Opaque'),
+          'data': item.data} | to_json }}
       loop: "{{ awx_secrets }}"
       loop_control:
         label: "{{ item.name }}"
@@ -72,14 +73,33 @@
       changed_when: "' unchanged' not in __awx_secret.stdout"
       no_log: true
 
+    - name: "Note the time, by the clock of the machine"
+      ansible.builtin.command:
+        argv: ["date", "-u", "+%Y-%m-%dT%H:%M:%SZ"]
+      register: __awx_clock
+      changed_when: false
+
     - name: "Apply AWX"
       ansible.builtin.command:
         argv: "{{ awx_kube + ['apply', '-f', awx_folder ~ '/install/ascender.yaml'] }}"
       register: __awx_object
       changed_when: "' unchanged' not in __awx_object.stdout"
 
+    # The operator renews the job that prepared the database, with every new setting. Kubernetes changes no job that has run, and
+    # the operator would fail there from then on. Gone, it is made anew; it finds the database prepared and does nothing.
+    - name: "Clear the finished job of the database when AWX has other settings"
+      ansible.builtin.command:
+        argv: "{{ awx_kube + ['delete', 'job', awx_name ~ '-migration-' ~ awx_version, '--ignore-not-found'] }}"
+      register: __awx_prepared
+      changed_when: __awx_prepared.stdout | length > 0
+      when: __awx_object is changed
+
+    # The operator works after a change of AWX, and after each start of its own: when its Deployment is new, other, or was stopped.
     - name: "Wait for the sign-in"
       ansible.builtin.include_tasks: "accept.yml"
+      vars:
+        awx_since: >-
+          {{ __awx_clock.stdout if __awx_object is changed or '.Deployment.' in __awx_operator.stdout | default('') else '' }}
 
 - name: "Go back to a dump"
   ansible.builtin.include_tasks: "restore.yml"
