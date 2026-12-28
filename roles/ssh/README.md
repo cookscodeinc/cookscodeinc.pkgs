@@ -21,4 +21,6 @@ ssh_deny_users:
 Keep the list in host or group configuration so subsequent SSH role
 runs preserve the policy. The generated daemon configuration is checked
 with the installed OpenSSH server before replacing the active file.
+Afterwards the role restarts the service when needed, asks the server
+(`sshd -T`) about each name and stops when one is not refused.
 An empty list preserves the existing template behavior.

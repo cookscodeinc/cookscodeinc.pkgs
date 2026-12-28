@@ -3,3 +3,9 @@
 ---
 - name: Execute SSH seeding tasks
   ansible.builtin.include_tasks: "01_seed.yml"
+
+- name: Prove that the server refuses every denied account
+  ansible.builtin.include_tasks: "02_verify.yml"
+  when:
+    - ssh_deny_users | length > 0
+    - not ansible_check_mode
