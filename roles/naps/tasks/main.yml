@@ -27,5 +27,5 @@
     - naps_pkg_names[0] in ansible_facts.packages
 
 - name: Teardown NAPS packages
-  ansible.builtin.include_tasks: state/uninstall.yml
+  ansible.builtin.include_tasks: state/teardown.yml
   when: naps_state | default('present') == 'teardown'

@@ -3,6 +3,10 @@
 ---
 jellyfin_state: present
 
+# teardown also deletes Jellyfin's settings, cache, logs and its data folder (/var/lib/jellyfin): the database, and
+# every media file that lies in it, as the default jellyfin_libraries do.
+jellyfin_teardown_remove_data: false
+
 # Accounts granted rootless or direct access to the docker daemon socket
 jellyfin_users:
   - name: "{{ ansible_user | default(ansible_user_id) }}"

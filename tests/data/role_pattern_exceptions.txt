@@ -83,7 +83,6 @@ i3: no tasks/state/uninstall.yml
 i3: vars/debian.yml name without i3_os_
 i3: vars/redhat.yml name without i3_os_
 jellyfin: no tasks/preflight
-jellyfin: no tasks/state/teardown.yml
 jellyfin: vars/archlinux.yml name without jellyfin_os_
 jellyfin: vars/debian.yml name without jellyfin_os_
 jellyfin: vars/redhat.yml name without jellyfin_os_
@@ -141,7 +140,6 @@ nano: no tasks/state/install.yml
 nano: no tasks/state/teardown.yml
 nano: no tasks/state/uninstall.yml
 naps: no tasks/preflight
-naps: no tasks/state/teardown.yml
 naps: vars/debian.yml name without naps_os_
 nfs_utils: no tasks/preflight
 nfs_utils: vars/archlinux.yml name without nfs_utils_os_

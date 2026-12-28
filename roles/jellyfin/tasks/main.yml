@@ -18,5 +18,5 @@
   when: jellyfin_state | default('present') == 'absent'
 
 - name: Teardown Jellyfin Media Server services, packages, and configuration files
-  ansible.builtin.include_tasks: state/uninstall.yml
+  ansible.builtin.include_tasks: state/teardown.yml
   when: jellyfin_state | default('present') == 'teardown'
