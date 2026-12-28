@@ -1,0 +1,5 @@
+---
+bugfixes:
+  - >-
+    vagrant - adds HashiCorp's repository on Enterprise Linux, where the package is not found without it;
+    teardown removes it. On Debian and Ubuntu it installs gpg before it reads HashiCorp's key.

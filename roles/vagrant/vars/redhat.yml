@@ -1,6 +1,5 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# RedHat-family hosts need HashiCorp's rpm repository set up outside this role (TODO in the README).
 vagrant_os_pkg_names:
   - vagrant

@@ -25,6 +25,17 @@
   become: true
   when: ansible_facts['os_family'] == 'Debian'
 
+- name: Remove the HashiCorp repository on Enterprise Linux
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.repo_add
+  vars:
+    repo_add_id: "hashicorp"
+    repo_add_name: "HashiCorp Stable"
+    repo_add_state: "absent"
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - ansible_facts['distribution'] != 'Fedora'
+
 - name: Remove the plugins and downloaded boxes (~/.vagrant.d)
   ansible.builtin.file:
     path: "{{ sudo_user_home }}/.vagrant.d"

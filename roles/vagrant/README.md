@@ -4,6 +4,13 @@
 
 The role installs Vagrant and its plugins. It makes no virtual machines.
 
+## Where the package comes from
+
+| System | Source |
+| :--- | :--- |
+| Debian, Ubuntu | HashiCorp's apt repository, added by the role |
+| Enterprise Linux 8 and 9 | HashiCorp's rpm repository, added with `cookscodeinc.utils.repo_add` |
+
 ## Role Variables
 
 | Variable | Type | Description / Choices | Default |

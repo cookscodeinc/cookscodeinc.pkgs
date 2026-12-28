@@ -7,6 +7,8 @@ vagrant_repo_url: "https://apt.releases.hashicorp.com"
 vagrant_repo_key_url: "https://apt.releases.hashicorp.com/gpg"
 vagrant_repo_key_download: /tmp/hashicorp.asc
 vagrant_repo_keyring: /usr/share/keyrings/hashicorp-archive-keyring.gpg
+vagrant_rpm_repo_url: "https://rpm.releases.hashicorp.com/RHEL/$releasever/$basearch/stable"
+vagrant_rpm_repo_key_url: "https://rpm.releases.hashicorp.com/gpg"
 
 vagrant_plugins:
   - "vagrant-vbguest"

@@ -8,6 +8,19 @@
   ansible.builtin.include_tasks: ../configure/01_repository.yml
   when: ansible_facts['os_family'] == 'Debian'
 
+# Fedora ships Vagrant itself; Enterprise Linux does not.
+- name: Add the HashiCorp repository on Enterprise Linux
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.repo_add
+  vars:
+    repo_add_id: "hashicorp"
+    repo_add_name: "HashiCorp Stable"
+    repo_add_redhat_baseurl: "{{ vagrant_rpm_repo_url }}"
+    repo_add_redhat_gpgkey: "{{ vagrant_rpm_repo_key_url }}"
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - ansible_facts['distribution'] != 'Fedora'
+
 - name: Install Vagrant
   ansible.builtin.package:
     name: "{{ vagrant_pkg_names }}"

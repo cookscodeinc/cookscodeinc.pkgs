@@ -16,12 +16,7 @@ def load(relative: str) -> Any:
 
 def test_preflight_runs_before_every_state() -> None:
     main = load("tasks/main.yml")
-    names = [
-        t.get("ansible.builtin.import_tasks")
-        or t.get("ansible.builtin.include_tasks")
-        or ""
-        for t in main
-    ]
+    names = [t.get("ansible.builtin.import_tasks") or t.get("ansible.builtin.include_tasks") or "" for t in main]
     for state in ("install", "uninstall", "teardown"):
         assert names.index("preflight/main.yml") < names.index(f"state/{state}.yml")
     spec = load("meta/argument_specs.yml")["argument_specs"]["main"]["options"]
@@ -39,7 +34,23 @@ def test_teardown_never_destroys_vms() -> None:
 def test_plugin_diagnostics_only_with_debug() -> None:
     """The diagnostic dump ran on every install and failed as root (no plugin list registered)."""
     plugins = load("tasks/configure/02_plugins.yml")
-    show = next(
-        t for t in plugins if t["name"] == "Show the installed and requested plugins"
-    )
+    show = next(t for t in plugins if t["name"] == "Show the installed and requested plugins")
     assert show["when"] == ["vagrant_debug | bool", 'sudo_user != "root"']
+
+
+def test_enterprise_linux_gets_hashicorps_repository_and_teardown_takes_it_away() -> None:
+    """The package is not in the distribution there, so without the repository the role cannot install."""
+    on_el = ["ansible_facts['os_family'] == 'RedHat'", "ansible_facts['distribution'] != 'Fedora'"]
+    found = {}
+    for state in ("install", "teardown"):
+        task = next(t for t in load(f"tasks/state/{state}.yml") if "ansible.builtin.include_role" in t)
+        assert task["ansible.builtin.include_role"]["name"] == "cookscodeinc.utils.repo_add"
+        assert task["when"] == on_el
+        found[state] = task["vars"]
+    assert found["install"]["repo_add_id"] == found["teardown"]["repo_add_id"] == "hashicorp"
+    assert found["teardown"]["repo_add_state"] == "absent"
+    names = load("vars/main.yml")
+    assert found["install"]["repo_add_redhat_baseurl"] == "{{ vagrant_rpm_repo_url }}"
+    assert names["vagrant_rpm_repo_url"].startswith("https://rpm.releases.hashicorp.com/RHEL/$releasever/")
+    assert found["install"]["repo_add_redhat_gpgkey"] == "{{ vagrant_rpm_repo_key_url }}"
+    assert names["vagrant_rpm_repo_key_url"] == "https://rpm.releases.hashicorp.com/gpg"

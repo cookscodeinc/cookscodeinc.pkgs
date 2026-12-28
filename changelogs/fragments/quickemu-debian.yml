@@ -1,0 +1,6 @@
+---
+bugfixes:
+  - >-
+    quickemu - installs on Debian 13 and later from Debian's own package; before, the role stopped on every
+    system but Ubuntu for lack of settings. Debian 12, earlier releases and Enterprise Linux have no package:
+    they are taken out of the role's platforms and its preflight says so.
