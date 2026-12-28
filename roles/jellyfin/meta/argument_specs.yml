@@ -9,7 +9,12 @@ argument_specs:
         type: "str"
         choices: ["present", "absent", "teardown"]
         default: "present"
-        description: "Package lifecycle."
+        description: "Package lifecycle. absent removes the package, teardown the vendor's repository too."
+      jellyfin_teardown_remove_data:
+        type: "bool"
+        default: false
+        description: "With teardown, also delete Jellyfin's settings, cache, logs and data folder, with the database
+          and every media file that lies in that folder."
       jellyfin_manage_bootstrap:
         type: "bool"
         default: true

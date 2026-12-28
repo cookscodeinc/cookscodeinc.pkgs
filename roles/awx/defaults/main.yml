@@ -43,6 +43,9 @@ awx_secret_key: ""
 awx_storage_class: ""
 # Size of the database's volume.
 awx_database_size: "8Gi"
+# The image that sets the rights of the folder of the jobs' project before AWX starts; it needs a shell, chmod and chgrp. This one
+# AWX runs anyway.
+awx_projects_image: "ghcr.io/valkey-io/valkey:9-alpine"
 # More of AWX's own settings, each with setting and value; the value is Python. LDAP goes here.
 awx_extra_settings: []
 # How long AWX gets until it answers. The first time it fetches some GB of images.
@@ -91,3 +94,41 @@ awx_door_folder: "/run/awx"
 awx_door_group: "awx-door"
 # Name of the systemd unit there, and of its key in /etc.
 awx_door_unit: "awx-door"
+
+# AWX runs your Ansible (README, "Jobs"). Its own switch, off until you want it: then AWX holds a key to awx_machines.
+awx_jobs_state: "absent"
+# The machines jobs may change: hosts of your inventory, and the account AWX signs in as there. Nothing else is reached.
+awx_machines: []
+awx_machines_user: ""
+# The address jobs come from, as the machines see it; the key is good from there only. Empty: from anywhere.
+awx_machines_from: ""
+# The Git repository with the playbooks and the inventory, and a read-only sign-in for it and for the image.
+awx_project_name: "Ansible"
+awx_project_url: ""
+awx_project_branch: "main"
+awx_project_user: ""
+awx_project_password: ""
+awx_project_password_file: ""
+awx_playbook: "site.yml"
+awx_inventory_sources:
+  - {name: "inventory", path: "inventory.yml"}
+# The folder of the project whose group_vars and host_vars a job reads, as beside an inventory. Empty: the project's own folder.
+awx_vars_folder: ""
+awx_organization: "Ansible"
+# The image jobs run in, with ncat in it when awx_jobs_host is set. Empty: Ascender's own.
+awx_job_image: ""
+awx_job_extra_vars: {}
+# The file with your Vault password, on the machine you run Ansible on. AWX keeps the password, encrypted with awx_secret_key.
+awx_vault_password_file: ""
+# The web proxy through which a project update reaches Ansible Galaxy. Empty: directly.
+awx_galaxy_proxy: ""
+# One job template each: name, tags, and optionally description, playbook, limit (a list), check, extra_vars.
+awx_buttons: []
+# For AWX in a VM that lets in SSH only: the machine around it, which opens the ways for the jobs. Empty: AWX's machine gets there
+# by itself.
+awx_jobs_host: ""
+awx_jobs_unit: "awx-jobs"
+# The Git server as that machine reaches it, ADDRESS:PORT. Empty: no way to one is needed.
+awx_jobs_git_way: ""
+awx_jobs_git_port: 13300
+awx_jobs_socks_port: 1080

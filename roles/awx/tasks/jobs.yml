@@ -1,0 +1,241 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# What AWX needs to run your Ansible, written into AWX with the collection awx.awx: the project, the inventory, the sign-ins, the
+# image and one job template for each entry of awx_buttons. Nothing starts by itself: no schedule, no webhook, no update of the
+# project at the start of a job. The sudo password is asked for at every start and is in no credential.
+- name: "Jobs: read AWX's key for the machines and what it knows of them"
+  ansible.builtin.slurp:
+    src: "{{ awx_jobs_etc }}/{{ item }}"
+  become: true
+  loop: ["key", "known_hosts"]
+  register: __awx_held
+  no_log: true
+
+- name: "Jobs: see whether a sign-in is another one than last time"
+  ansible.builtin.copy:
+    dest: "{{ awx_jobs_etc }}/given"
+    # Mixed with AWX's own key, so nothing can be guessed from it.
+    content: "{{ (awx_secret_key ~ (awx_credentials | to_json)) | hash('sha256') }}"
+    owner: "root"
+    group: "root"
+    mode: "0600"
+  become: true
+  register: __awx_given
+  no_log: true
+
+# The operator restarts AWX a little after it was given other settings. Both halves of it have to know them.
+- name: "Jobs: wait until AWX's page knows its settings for them"
+  ansible.builtin.uri:
+    url: "{{ awx_front }}/api/v2/settings/jobs/"
+    url_username: "{{ awx_admin_user }}"
+    url_password: "{{ awx_admin_password }}"
+    force_basic_auth: true
+    timeout: 10
+  register: __awx_knows
+  until: __awx_knows.status | default(0) == 200 and __awx_knows.json.GALAXY_TASK_ENV | default({}) == awx_galaxy_env
+  retries: "{{ (awx_wait_seconds | int / 10) | round(0, 'ceil') | int }}"
+  delay: 10
+  no_log: true
+
+- name: "Jobs: wait until both halves have restarted"
+  ansible.builtin.command:
+    argv: "{{ awx_kube + ['rollout', 'status', 'deployment/' ~ awx_name ~ item, '--timeout=600s'] }}"
+  loop: ["-web", "-task"]
+  become: true
+  changed_when: false
+
+- name: "Jobs: write it into AWX"
+  module_defaults:
+    group/awx.awx.controller: "{{ awx_api }}"
+  block:
+    - name: "Jobs: the organization"
+      awx.awx.organization:
+        name: "{{ awx_organization }}"
+        # AWX fetches collections only for an organization that has one.
+        galaxy_credentials: ["Ansible Galaxy"]
+
+    - name: "Jobs: a kind of sign-in for the way to the machines"
+      awx.awx.credential_type:
+        name: "Way to the machines"
+        description: "Each machine's own key, and the way AWX's jobs take to it"
+        kind: "cloud"
+        inputs:
+          fields:
+            - {id: "known_hosts", label: "The machines' keys (known_hosts)", type: "string", multiline: true}
+            - {id: "way", label: "More options for ssh", type: "string"}
+        injectors:
+          file:
+            template: !unsafe "{{ known_hosts }}"
+          extra_vars:
+            ansible_ssh_common_args: !unsafe >-
+              -o UserKnownHostsFile={{ tower.filename }} -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519
+              {{ way | default('') }}
+
+    - name: "Jobs: the sign-ins"
+      awx.awx.credential:
+        name: "{{ item.name }}"
+        organization: "{{ awx_organization }}"
+        credential_type: "{{ item.type }}"
+        inputs: "{{ item.inputs }}"
+        update_secrets: "{{ __awx_given is changed }}"
+      loop: "{{ awx_credentials }}"
+      loop_control:
+        label: "{{ item.name }}"
+      no_log: true
+
+    - name: "Jobs: the image they run in"
+      awx.awx.execution_environment:
+        name: "{{ awx_image_name }}"
+        organization: "{{ awx_organization }}"
+        image: "{{ awx_job_image }}"
+        credential: "{{ 'Images' if awx_project_user | length > 0 else omit }}"
+        pull: "missing"
+      when: awx_job_image | length > 0
+
+    - name: "Jobs: the project"
+      awx.awx.project:
+        name: "{{ awx_project_name }}"
+        organization: "{{ awx_organization }}"
+        scm_type: "git"
+        scm_url: "{{ awx_project_address }}"
+        scm_branch: "{{ awx_project_branch }}"
+        credential: "{{ 'Code' if awx_project_user | length > 0 else omit }}"
+        scm_clean: true
+        scm_update_on_launch: false
+        allow_override: false
+        wait: false
+        timeout: 900
+
+    - name: "Jobs: until AWX has the project"
+      ansible.builtin.include_tasks: "fetched.yml"
+      vars:
+        awx_fetch:
+          what: "projects"
+          name: "{{ awx_project_name }}"
+          query: "name={{ awx_project_name | urlencode }}&organization__name={{ awx_organization | urlencode }}"
+          new: false
+
+    # Two sources in one inventory undo each other from their second import on, where they share a group. So each has an inventory of
+    # its own, and a constructed one puts them together as Ansible does with several -i. AWX does that anew at the start of each job,
+    # from what it has read before; it fetches no code for it.
+    - name: "Jobs: an inventory for each file or folder of yours"
+      awx.awx.inventory:
+        name: "{{ awx_project_name }}: {{ item.name }}"
+        organization: "{{ awx_organization }}"
+      loop: "{{ awx_inventory_sources }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: "Jobs: where each comes from"
+      awx.awx.inventory_source:
+        name: "{{ item.name }}"
+        inventory: "{{ awx_project_name }}: {{ item.name }}"
+        organization: "{{ awx_organization }}"
+        source: "scm"
+        source_project: "{{ awx_project_name }}"
+        source_path: "{{ item.path }}"
+        source_vars: "{{ item.vars | default({}) }}"
+        execution_environment: "{{ awx_image_name if awx_job_image | length > 0 else omit }}"
+        overwrite: true
+        overwrite_vars: true
+        update_on_launch: false
+      loop: "{{ awx_inventory_sources }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: __awx_sources
+
+    - name: "Jobs: until AWX has each"
+      ansible.builtin.include_tasks: "fetched.yml"
+      loop: "{{ __awx_sources.results }}"
+      loop_control:
+        loop_var: "awx_source"
+        label: "{{ awx_source.item.name }}"
+      vars:
+        awx_fetch:
+          what: "inventory_sources"
+          name: "{{ awx_source.item.name }}"
+          query: "name={{ awx_source.item.name | urlencode }}&inventory__name={{ (awx_project_name ~ ': ' ~ awx_source.item.name) | urlencode }}"
+          new: "{{ awx_source is changed }}"
+
+    - name: "Jobs: the inventory, all of them together"
+      awx.awx.inventory:
+        name: "{{ awx_project_name }}"
+        organization: "{{ awx_organization }}"
+        kind: "constructed"
+        input_inventories: "{{ awx_inventory_sources | map(attribute='name') | map('regex_replace', '^', awx_project_name ~ ': ') | list }}"
+      register: __awx_together
+
+    - name: "Jobs: until AWX has it"
+      ansible.builtin.include_tasks: "fetched.yml"
+      vars:
+        awx_fetch:
+          what: "inventory_sources"
+          name: "{{ awx_project_name }}"
+          query: "name={{ awx_together_name | urlencode }}&inventory__name={{ awx_project_name | urlencode }}"
+          new: "{{ __awx_together is changed or __awx_sources is changed }}"
+
+    - name: "Jobs: one button that fetches the newest code and then the inventory"
+      awx.awx.workflow_job_template:
+        name: "{{ awx_update_name }}"
+        organization: "{{ awx_organization }}"
+        description: "Until this has run, every job uses the code of the last time. If it fails, no job starts until it has succeeded"
+
+    # From the last to the first, because each step names the one after it.
+    - name: "Jobs: its later steps, the files of the inventory in their order and then all together"
+      awx.awx.workflow_job_template_node:
+        identifier: "{{ item }}"
+        workflow_job_template: "{{ awx_update_name }}"
+        organization: "{{ awx_organization }}"
+        unified_job_template: "{{ item }}"
+        success_nodes: "{{ ([] if awx_step == 0 else [awx_steps[awx_step - 1]]) }}"
+      loop: "{{ awx_steps }}"
+      loop_control:
+        index_var: awx_step
+      vars:
+        awx_steps: "{{ [awx_together_name] + (awx_inventory_sources | map(attribute='name') | reverse | list) }}"
+
+    - name: "Jobs: its first step, the code"
+      awx.awx.workflow_job_template_node:
+        identifier: "code"
+        workflow_job_template: "{{ awx_update_name }}"
+        organization: "{{ awx_organization }}"
+        unified_job_template: "{{ awx_project_name }}"
+        lookup_organization: "{{ awx_organization }}"
+        success_nodes: ["{{ awx_inventory_sources[0].name }}"]
+
+    - name: "Jobs: where they run, with the project's group_vars and host_vars beside the inventory"
+      awx.awx.instance_group:
+        name: "{{ awx_project_name }}"
+        is_container_group: true
+        pod_spec_override: "{{ awx_job_pod | to_json }}"
+
+    - name: "Jobs: the buttons"
+      awx.awx.job_template:
+        name: "{{ item.name }}"
+        description: "{{ item.description | default('') }}"
+        organization: "{{ awx_organization }}"
+        project: "{{ awx_project_name }}"
+        inventory: "{{ awx_project_name }}"
+        playbook: "{{ item.playbook | default(awx_playbook) }}"
+        job_tags: "{{ item.tags | join(',') }}"
+        # Sorted: a list made with difference() has another order in each run, and AWX would count that as a change.
+        limit: "{{ item.limit | default(awx_machines) | sort | join(':') }}"
+        job_type: "{{ 'check' if item.check | default(false) else 'run' }}"
+        diff_mode: "{{ item.check | default(false) }}"
+        extra_vars: "{{ awx_job_extra_vars | combine(item.extra_vars | default({})) }}"
+        credentials: "{{ awx_job_credentials }}"
+        execution_environment: "{{ awx_image_name if awx_job_image | length > 0 else omit }}"
+        instance_groups: ["{{ awx_project_name }}"]
+        use_fact_cache: true
+        ask_limit_on_launch: true
+        # Trying a button first is one choice at its start.
+        ask_job_type_on_launch: "{{ not item.check | default(false) }}"
+        ask_tags_on_launch: false
+        ask_variables_on_launch: false
+        ask_credential_on_launch: false
+        ask_scm_branch_on_launch: false
+        allow_simultaneous: false
+      loop: "{{ awx_buttons }}"
+      loop_control:
+        label: "{{ item.name }}"

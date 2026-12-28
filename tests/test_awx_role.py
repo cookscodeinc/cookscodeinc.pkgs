@@ -10,6 +10,7 @@ kubectl, pg_dump, pg_restore and ssh are small stand-ins that note how they were
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 AWX, K3S = ROOT / "roles/awx", ROOT / "roles/k3s"
+# A word of Ansible in task files: this text is not a template.
+yaml.SafeLoader.add_constructor("!unsafe", yaml.SafeLoader.construct_scalar)
 GOOD = {
     "awx_admin_password": "an-admin-password",
     "awx_database_password": "Database0Password",
@@ -42,7 +45,10 @@ with open(here + "/direct", "a") as file:
 with open(here + "/calls", "a") as file:
     file.write(json.dumps(args) + "\\n")
 if "exec" in args:
-    sys.exit(subprocess.run(["bash", "-c", args[-1]]).returncode)
+    code = subprocess.run(["bash", "-c", args[-1]]).returncode
+    if "-i" in args and os.path.isfile("/dev/stdin") and os.read(0, 1):
+        sys.exit("kubectl would wait here for ever: nobody took the rest of its input")
+    sys.exit(code)
 with open(here + "/answers.json") as file:
     answers = json.load(file)
 for words, answer in answers.items():
@@ -85,8 +91,15 @@ def machine(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[Path]:
     programs = {
         "kubectl": KUBECTL,
         "k3s": KUBECTL,
-        "pg_dump": '#!/bin/bash\necho PGDMP\ncat "$STAND_IN/tables"\n',
-        "pg_restore": '#!/bin/bash\necho "pg_restore $*" >> "$STAND_IN/restored"\ncat\n',
+        "pg_dump": '#!/bin/bash\necho PGDMP\ncat "$STAND_IN/tables"\necho data\n',
+        # As the real one: --list stops reading after the list, which stands at the beginning.
+        "pg_restore": '#!/bin/bash\necho "pg_restore $*" >> "$STAND_IN/restored"\n'
+        'if [ "$1" != --list ]; then [ -e "$STAND_IN/cut" ] || exec cat; echo cut short >&2; exit 1; fi\n'
+        'read -r first; read -r list; echo "$list"\n',
+        # Holds what it is told, and stops at the first line that is no SQL, or at once when it is told to.
+        "psql": '#!/bin/bash\necho "psql $*" >> "$STAND_IN/restored"\n'
+        'if [ -e "$STAND_IN/refused" ]; then cat "$STAND_IN/refused" >&2; exit 3; fi\n'
+        'cat > "$STAND_IN/told"; ! grep "could not be read" "$STAND_IN/told" >&2 || exit 3\n',
     }
     for name, text in programs.items():
         (tmp_path / "bin" / name).write_text(text, encoding="utf-8")
@@ -107,6 +120,7 @@ def all_well(machine: Path) -> dict[str, str]:
     return {
         "get nodes": nodes(KINDS[kind_of(machine)][1]),
         "get storageclass": CLASS,
+        "get ascender/awx": "True 2999-01-01T00:00:00Z",
     }
 
 
@@ -536,6 +550,22 @@ def test_a_dump_goes_back_only_when_confirmed(machine: Path) -> None:
     ]
 
 
+def test_the_order_of_a_buttons_machines_is_no_change(machine: Path) -> None:
+    (block,) = [task["block"] for task in jobs_tasks("jobs.yml") if "block" in task]
+    (button,) = [task for task in block if "awx.awx.job_template" in task]
+    limit = button["awx.awx.job_template"]["limit"]
+    out = machine / "limit"
+    say = {"content": limit, "dest": str(out), "mode": "0600"}
+    said = set()
+    for machines in (["two", "one", "three"], ["three", "two", "one"]):
+        done = play(
+            machine, [{"ansible.builtin.copy": say}], {"item": {"limit": machines}}
+        )
+        assert done.returncode == 0, done.stdout[-2000:]
+        said.add(out.read_text(encoding="utf-8"))
+    assert said == {"one:three:two"}
+
+
 class Awx(BaseHTTPRequestHandler):
     """Answers as AWX does once it is up."""
 
@@ -581,11 +611,498 @@ def test_a_dump_of_one_kind_goes_back_on_the_other(machine: Path) -> None:
     server.shutdown()
     assert done.returncode == 0, done.stdout[-3000:]
     asked = (machine / "restored").read_text(encoding="utf-8").splitlines()
-    assert "--clean" in asked[-1] and "--single-transaction" in asked[-1]
+    (psql,) = [line for line in asked if line.startswith("psql ")]
+    assert "--single-transaction" in psql and "ON_ERROR_STOP=1" in psql
+    # Everything goes first: PostgreSQL refuses pg_restore --clean once there are events of jobs.
+    told = (machine / "told").read_text(encoding="utf-8")
+    assert not [line for line in asked if "--clean" in line]
+    assert "DROP SCHEMA public CASCADE" in told.splitlines()[0]
+    assert told.endswith(dump.read_text(encoding="utf-8"))
     # The database is not stopped, and the operator starts the rest again.
     scaled = [call for call in calls(machine) if " scale " in call]
     assert not [call for call in scaled if "postgres" in call]
     assert "--replicas=1 deployment/ascender-operator" in scaled[-1]
+
+
+@pytest.mark.parametrize(
+    ("fault", "words"), [("refused", "ERROR: the reason"), ("cut", "could not be read")]
+)
+def test_a_dump_that_does_not_go_back_says_why(
+    machine: Path, fault: str, words: str
+) -> None:
+    dump = machine / "one.dump"
+    dump.write_text(
+        "PGDMP\nTABLE DATA public main_job ascender\n" + "data\n" * 99, encoding="utf-8"
+    )
+    (machine / fault).write_text("ERROR: the reason\n", encoding="utf-8")
+    settings = {"awx_restore_file": str(dump), "awx_restore_confirm": "awx"}
+    failed = play(machine, [step("awx", "restore.yml")], GOOD | settings)
+    said = " ".join(failed.stdout.split())
+    assert failed.returncode != 0 and words in said and "it held before" in said
+    assert "for ever" not in said
+    # AWX starts again all the same.
+    scaled = [call for call in calls(machine) if " scale " in call]
+    assert "--replicas=1 deployment/ascender-operator" in scaled[-1]
+
+
+@pytest.mark.parametrize(
+    ("said", "since", "code"),
+    [
+        ("True 2026-01-02T00:00:00Z", "", 0),
+        ("True 2026-01-02T00:00:00Z", "2026-01-01T00:00:00Z", 0),
+    ]
+    + [
+        ("True 2026-01-02T00:00:00Z", "2026-01-03T00:00:00Z", 2),
+        ("False 2026-01-02T00:00:00Z", "", 2),
+    ],
+)
+def test_awx_is_up_only_when_its_operator_has_finished(
+    machine: Path, said: str, since: str, code: int
+) -> None:
+    """The operator may start AWX anew while it works, so an answer of AWX alone says nothing."""
+    answers(machine, all_well(machine) | {"get ascender/awx": said})
+    server = HTTPServer(("127.0.0.1", 0), Awx)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    settings = GOOD | {
+        "awx_since": since,
+        "awx_wait_seconds": 1,
+        "awx_node_address": "127.0.0.1",
+        "awx_node_port": server.server_port,
+    }
+    done = play(machine, [step("awx", "accept.yml")], settings)
+    server.shutdown()
+    assert done.returncode == code, done.stdout[-2000:]
+
+
+@pytest.mark.parametrize(
+    ("other", "differs", "waits"),
+    [
+        (False, "", False),
+        (True, "", True),
+        (False, "diff -u -N /tmp/LIVE-1/v1.ConfigMap.ns.one /tmp/MERGED-2/x", False),
+        (False, "diff -u -N /tmp/LIVE-1/apps.v1.Deployment.ns.one /tmp/M/x", True),
+    ],
+)
+def test_the_role_waits_for_an_operator_that_works_again(
+    machine: Path, other: bool, differs: str, waits: bool
+) -> None:
+    """A run that was broken off leaves the operator stopped. Started again it works on AWX, which answers meanwhile."""
+    text = (AWX / "tasks/state/install.yml").read_text(encoding="utf-8")
+    (block,) = [task["block"] for task in yaml.safe_load(text) if "block" in task]
+    since = block[-1]["vars"]["awx_since"]
+    out = machine / "since"
+    settings = {
+        "__awx_object": {"changed": other},
+        "__awx_operator": {"stdout": differs},
+        "__awx_clock": {"stdout": "2026-01-01T00:00:00Z"},
+    }
+    say = {"content": since, "dest": str(out), "mode": "0600"}
+    done = play(machine, [{"ansible.builtin.copy": say}], settings)
+    assert done.returncode == 0, done.stdout[-2000:]
+    said = out.read_text(encoding="utf-8")
+    assert said == ("2026-01-01T00:00:00Z" if waits else "")
+
+
+def test_new_settings_clear_the_finished_job_of_the_database() -> None:
+    """Kubernetes changes no job that has run: the operator would fail at it in every run after."""
+    text = (AWX / "tasks/state/install.yml").read_text(encoding="utf-8")
+    (block,) = [task["block"] for task in yaml.safe_load(text) if "block" in task]
+    names = [task["name"] for task in block]
+    clear = next(task for task in block if "-migration-" in str(task))
+    assert clear["when"] == "__awx_object is changed"
+    assert names.index("Apply AWX") < names.index(clear["name"]) < len(names) - 1
+
+
+JOBS = GOOD | {
+    "awx_jobs_state": "present",
+    "awx_machines": ["one", "two"],
+    "awx_machines_user": "admin",
+    "awx_project_url": "http://127.0.0.1:3000/example/config.git",
+    "awx_project_user": "reader",
+    "awx_project_password": "a-project-password",
+    "awx_node_address": "192.0.2.11",
+    "awx_jobs_host": "localhost",
+    "awx_jobs_git_way": "127.0.0.1:3000",
+    "awx_buttons": [{"name": "Look only", "tags": ["base"], "check": True}],
+}
+MACHINES = {
+    "ansible.builtin.add_host": {
+        "name": "{{ item.name }}",
+        "ansible_host": "{{ item.address }}",
+        "ansible_port": "{{ item.port }}",
+    },
+    "loop": [
+        {"name": "one", "address": "192.0.2.21", "port": 22},
+        {"name": "two", "address": "192.0.2.22", "port": 2222},
+    ],
+}
+
+
+def rendered(machine: Path, template: str, settings: dict) -> str:
+    """A template of the role awx for an inventory with the machines one and two."""
+    files = [str(AWX / "defaults/main.yml"), str(AWX / "vars/main.yml")]
+    out = machine / "rendered"
+    write_it = {"src": str(AWX / "templates" / template), "dest": str(out)}
+    done = play(
+        machine,
+        [MACHINES]
+        + [{"ansible.builtin.include_vars": file} for file in files]
+        + [{"ansible.builtin.template": write_it | {"mode": "0600"}}],
+        settings,
+    )
+    assert done.returncode == 0, done.stdout[-3000:]
+    return out.read_text(encoding="utf-8")
+
+
+def test_without_jobs_awx_is_given_nothing_of_them(machine: Path) -> None:
+    text = rendered(machine, "ascender.yaml.j2", GOOD)
+    settings = yaml.safe_load(text)["spec"]["extra_settings"]
+    assert [one["setting"] for one in settings] == [
+        "TOWER_URL_BASE",
+        "CSRF_TRUSTED_ORIGINS",
+        "REMOTE_HOST_HEADERS",
+    ]
+
+
+def test_what_awx_is_told_for_its_jobs(machine: Path) -> None:
+    proxy = {"awx_galaxy_proxy": "http://192.0.2.1:3128"}
+    mirror = {"awx_projects_image": "mirror.example.com/small:1"}
+    text = rendered(machine, "ascender.yaml.j2", JOBS | proxy | mirror)
+    said = {
+        one["setting"]: one["value"]
+        for one in yaml.safe_load(text)["spec"]["extra_settings"]
+    }
+    assert said["ANSIBLE_HOST_KEY_CHECKING"] is True
+    assert said["GALAXY_TASK_ENV"]["HTTPS_PROXY"] == proxy["awx_galaxy_proxy"]
+    # Without a lasting folder a job after a restart of AWX would fetch newer collections by itself.
+    lasting = yaml.safe_load(text)["spec"]
+    assert lasting["projects_persistence"] is True
+    assert lasting["init_projects_container_image"] == mirror["awx_projects_image"]
+    assert "projects_" not in rendered(machine, "ascender.yaml.j2", GOOD)
+    # Without an image of its own a project update asks Galaxy; with one it finds that image's collections.
+    assert "PYTHONPATH" not in said["GALAXY_TASK_ENV"] and "job-image" not in text
+    own = JOBS | {"awx_job_image": "registry.example.com/example/ee:1"}
+    spec = yaml.safe_load(rendered(machine, "ascender.yaml.j2", own))["spec"]
+    env = next(
+        one["value"]
+        for one in spec["extra_settings"]
+        if one["setting"] == "GALAXY_TASK_ENV"
+    )
+    (volume,) = yaml.safe_load(spec["extra_volumes"])
+    (mount,) = yaml.safe_load(spec["ee_extra_volume_mounts"])
+    assert volume["image"]["reference"] == own["awx_job_image"]
+    assert (mount["name"], mount["mountPath"], mount["readOnly"]) == (
+        volume["name"],
+        env["PYTHONPATH"],
+        True,
+    )
+    assert spec["image_pull_secrets"] == ["awx-job-image"]
+    # The Git server is reached past that proxy, by git's own setting; git itself says what it makes of it.
+    env = {**os.environ, **said["ASCENDER_TASK_ENV"]}
+    done = subprocess.run(
+        [
+            "git",
+            "ls-remote",
+            "--get-url",
+            "http://127.0.0.1:3000/example/collection.git",
+        ],
+        env=env,
+        cwd=machine,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert done.stdout.strip() == "http://192.0.2.11:13300/example/collection.git"
+    assert "a-project-password" not in text
+
+
+def test_the_ways_lead_to_the_listed_machines_only(machine: Path) -> None:
+    unit = rendered(machine, "ways/service.j2", JOBS)
+    (line,) = [one for one in unit.splitlines() if one.startswith("ExecStart=")]
+    options = shlex.split(line.removeprefix("ExecStart=/usr/bin/ssh "))
+    # ssh itself says how it reads them; it connects to nothing.
+    done = subprocess.run(
+        ["ssh", "-G", *options], capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
+    known = done.stdout.splitlines()
+    # The first one twice: OpenSSH 8.7 to 9.1 drops the first entry, and a list of one then opens everything.
+    assert "permitremoteopen 192.0.2.21:22 192.0.2.21:22 192.0.2.22:2222" in known
+    alone = rendered(machine, "ways/service.j2", JOBS | {"awx_machines": ["one"]})
+    assert '"PermitRemoteOpen=192.0.2.21:22 192.0.2.21:22"' in alone
+    assert (
+        sorted(one for one in known if one.startswith("remoteforward"))
+        == [
+            "remoteforward [127.0.0.1]:3000 [127.0.0.1]:3000",
+            "remoteforward [192.0.2.11]:1080 [socks]:0",
+            "remoteforward [192.0.2.11]:13300 [127.0.0.1]:3000",
+        ]
+        or "socks" not in done.stdout
+    )
+    assert "IPAddressDeny=any" in unit
+    assert "IPAddressAllow=192.0.2.11 127.0.0.1 192.0.2.21 192.0.2.22\n" in unit
+    bare = rendered(
+        machine, "ways/service.j2", JOBS | {"awx_machines": [], "awx_jobs_git_way": ""}
+    )
+    assert '"PermitRemoteOpen=none"' in bare and " -R 127.0.0.1" not in bare
+
+
+def test_the_account_of_the_ways_opens_its_ports_and_nothing_else(
+    machine: Path,
+) -> None:
+    text = rendered(machine, "ways/sshd.conf.j2", JOBS)
+    assert "Match User awx-jobs\n" in text
+    for line in (
+        "AllowTcpForwarding remote",
+        "GatewayPorts clientspecified",
+        "PermitListen 192.0.2.11:1080 192.0.2.11:13300 127.0.0.1:3000",
+        "ClientAliveInterval 15",
+        "ClientAliveCountMax 3",
+        "PermitOpen none",
+        "ForceCommand /bin/false",
+    ):
+        assert f"    {line}\n" in text
+
+
+def test_what_the_jobs_lack_is_named(machine: Path) -> None:
+    lacking = GOOD | {
+        "awx_jobs_state": "present",
+        "awx_look_only": True,
+        "awx_machines": ["nowhere"],
+        "awx_project_url": "https://me:secret-word@git.example.com/a/b.git",
+        "awx_project_user": "reader",
+        "awx_jobs_git_way": "git.example.com",
+        "awx_buttons": [{"name": "Everything", "tags": []}],
+    }
+    done = play(machine, [{"ansible.builtin.include_role": {"name": "awx"}}], lacking)
+    assert done.returncode != 0 and calls(machine) == []
+    for word in (
+        "not in the inventory. nowhere",
+        "awx_machines_user is missing",
+        "has a sign-in in it",
+        "is missing for reader",
+        "awx_vault_password_file is missing",
+        "awx_jobs_git_way is not",
+        "at least one tag",
+    ):
+        assert word in done.stdout, word
+    assert "secret-word" not in done.stdout
+
+
+@pytest.mark.parametrize(
+    ("address", "options"), [("192.0.2.10", 'from="192.0.2.10"'), ("", "")]
+)
+def test_the_key_is_good_from_one_address(
+    machine: Path, address: str, options: str
+) -> None:
+    files = [str(AWX / "defaults/main.yml"), str(AWX / "vars/main.yml")]
+    out = machine / "options"
+    say = {"content": "{{ awx_key_options }}", "dest": str(out), "mode": "0600"}
+    known = [{"ansible.builtin.include_vars": file} for file in files]
+    done = play(
+        machine,
+        [*known, {"ansible.builtin.copy": say}],
+        JOBS | {"awx_machines_from": address},
+    )
+    assert done.returncode == 0, done.stdout[-2000:]
+    assert out.read_text(encoding="utf-8") == options
+
+
+def jobs_tasks(name: str) -> list:
+    text = (AWX / "tasks" / name).read_text(encoding="utf-8")
+    return yaml.safe_load(text)
+
+
+def test_the_sudo_password_is_asked_for_and_the_vaults_is_read_from_its_file(
+    machine: Path,
+) -> None:
+    vault = machine / "vault-pass"
+    vault.write_text("made-up-vault-password\n", encoding="utf-8")
+    held = [{"content": "a2V5"}, {"content": "aG9zdHM="}]
+    out = machine / "credentials.json"
+    steps = [
+        {"ansible.builtin.set_fact": {"__awx_held": {"results": held}}},
+        {
+            "ansible.builtin.copy": {
+                "content": "{{ awx_credentials | to_json }}",
+                "dest": str(out),
+                "mode": "0600",
+            }
+        },
+    ]
+    files = [str(AWX / "defaults/main.yml"), str(AWX / "vars/main.yml")]
+    known = [{"ansible.builtin.include_vars": file} for file in files]
+    settings = JOBS | {
+        "awx_vault_password_file": str(vault),
+        "awx_job_image": "registry.example.com/example/ee:1",
+    }
+    done = play(machine, known + steps, settings)
+    assert done.returncode == 0, done.stdout[-2000:]
+    given = {
+        one["name"]: one["inputs"]
+        for one in json.loads(out.read_text(encoding="utf-8"))
+    }
+    assert given["Machines"]["become_password"] == "ASK"
+    assert given["Vault"]["vault_password"] == "made-up-vault-password"
+    assert given["Images"]["host"] == "registry.example.com"
+    assert (
+        given["Images"]["verify_ssl"] is False
+    )  # by the way of awx_jobs_host, inside SSH
+    assert "ncat --proxy 192.0.2.11:1080" in given["Way to the machines"]["way"]
+    # No setting of the role could hold a sudo password.
+    defaults = (AWX / "defaults/main.yml").read_text(encoding="utf-8")
+    assert "become_password" not in defaults
+
+
+def button_inventory(block: list) -> str:
+    (button,) = [task for task in block if "awx.awx.job_template" in task]
+    return button["awx.awx.job_template"]["inventory"]
+
+
+def test_nothing_starts_a_job_by_itself() -> None:
+    (block,) = [task["block"] for task in jobs_tasks("jobs.yml") if "block" in task]
+    steps = {key: task for task in block for key in task if "awx.awx" in key}
+    assert not [name for name in steps if "schedule" in name or "launch" in name]
+    project = steps["awx.awx.project"]["awx.awx.project"]
+    assert project["scm_update_on_launch"] is False
+    source = steps["awx.awx.inventory_source"]["awx.awx.inventory_source"]
+    assert source["update_on_launch"] is False
+    # One source for an inventory: two in one undo each other's groups from the second import on.
+    assert "item.name" in source["inventory"]
+    together = steps["awx.awx.inventory"]["awx.awx.inventory"]
+    assert (
+        together["kind"] == "constructed"
+        and button_inventory(block) == together["name"]
+    )
+    button = steps["awx.awx.job_template"]["awx.awx.job_template"]
+    pods = steps["awx.awx.instance_group"]["awx.awx.instance_group"]
+    assert button["instance_groups"] == [pods["name"]]
+    for name in ("tags", "variables", "credential", "scm_branch"):
+        assert button[f"ask_{name}_on_launch"] is False
+    assert not [name for name in button if "webhook" in name]
+    text = (AWX / "tasks/jobs.yml").read_text(encoding="utf-8")
+    assert "webhook_" not in text and "token" not in text
+
+
+class Fetching(BaseHTTPRequestHandler):
+    """As much of AWX as fetching a project needs: each start takes the next end of ENDS."""
+
+    ends: list[str] = []
+    status = "failed"
+    starts = 0
+
+    def say(self, code: int, text: str) -> None:
+        self.send_response(code)
+        self.send_header(
+            "Content-Type", "application/json" if text[0] == "{" else "text/plain"
+        )
+        self.send_header("Content-Length", str(len(text)))
+        self.end_headers()
+        self.wfile.write(text.encode())
+
+    def do_GET(self) -> None:  # noqa: N802
+        if "stdout" in self.path:
+            return self.say(
+                200, 'fatal: => {"stderr": "Cloning\\nERROR! 503 of Galaxy"}'
+            )
+        one = {
+            "status": Fetching.status,
+            "related": {"update": "/api/v2/projects/6/update/"},
+        }
+        many = self.path.startswith("/api/v2/projects/")
+        return self.say(200, json.dumps({"results": [one]} if many else one))
+
+    def do_POST(self) -> None:  # noqa: N802
+        Fetching.starts, Fetching.status = Fetching.starts + 1, Fetching.ends.pop(0)
+        self.say(202, json.dumps({"url": "/api/v2/project_updates/9/"}))
+
+    def log_message(self, *_: object) -> None:
+        """Nothing on the screen."""
+
+
+@pytest.mark.parametrize(
+    ("status", "ends", "starts", "code"),
+    [("successful", [], 0, 0), ("failed", ["successful"], 1, 0)]
+    + [("failed", ["failed"], 1, 2)],
+)
+def test_what_failed_is_fetched_again_and_awx_says_why(
+    machine: Path, status: str, ends: list[str], starts: int, code: int
+) -> None:
+    Fetching.status, Fetching.ends, Fetching.starts = status, list(ends), 0
+    server = HTTPServer(("127.0.0.1", 0), Fetching)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    files = [str(AWX / "defaults/main.yml"), str(AWX / "vars/main.yml")]
+    known = [{"ansible.builtin.include_vars": file} for file in files]
+    fetch = {"what": "projects", "name": "config", "query": "name=config", "new": False}
+    step = {
+        "ansible.builtin.include_tasks": str(AWX / "tasks/fetched.yml"),
+        "vars": {"awx_fetch": fetch},
+    }
+    front = {"awx_front": f"http://127.0.0.1:{server.server_port}"}
+    done = play(machine, [*known, step], JOBS | front)
+    server.shutdown()
+    assert (done.returncode, Fetching.starts) == (code, starts), done.stdout[-2000:]
+    assert ("ERROR! 503 of Galaxy" in done.stdout) is (code != 0)
+
+
+def test_a_job_gets_the_projects_variables_beside_its_inventory(machine: Path) -> None:
+    files = [str(AWX / "defaults/main.yml"), str(AWX / "vars/main.yml")]
+    out = machine / "pod.json"
+    say = {"content": "{{ awx_job_pod | to_json }}", "dest": str(out), "mode": "0600"}
+    known = [{"ansible.builtin.include_vars": file} for file in files]
+    done = play(
+        machine,
+        [*known, {"ansible.builtin.copy": say}],
+        JOBS | {"awx_vars_folder": "site"},
+    )
+    assert done.returncode == 0, done.stdout[-2000:]
+    (worker,) = json.loads(out.read_text(encoding="utf-8"))["spec"]["containers"]
+    command = worker["lifecycle"]["postStart"]["exec"]["command"]
+    # As in the job's container: the project beside the inventory, and site.yml that imports a play from another folder.
+    runner = machine / "runner"
+    for name, text in {
+        "inventory/hosts": "[all]\none ansible_connection=local\n",
+        "project/site/group_vars/all.yml": "said: from the project\n",
+        "project/site.yml": "- import_playbook: plays/one/play.yml\n",
+        "project/plays/one/play.yml": yaml.safe_dump(
+            [
+                {
+                    "hosts": "all",
+                    "gather_facts": False,
+                    "tasks": [
+                        {
+                            "ansible.builtin.debug": {
+                                "msg": "HERE {{ said | default('none') }}"
+                            }
+                        }
+                    ],
+                }
+            ]
+        ),
+    }.items():
+        (runner / name).parent.mkdir(parents=True, exist_ok=True)
+        (runner / name).write_text(text, encoding="utf-8")
+    book = [str(Path(sys.executable).with_name("ansible-playbook")), "-i"]
+    book += [str(runner / "inventory/hosts"), str(runner / "project/site.yml")]
+    without = subprocess.run(book, capture_output=True, text=True, check=True).stdout
+    assert "HERE none" in without
+    links = [
+        word.replace("/runner/inventory", f"{runner}/inventory") for word in command
+    ]
+    subprocess.run(links, check=True)
+    said = subprocess.run(book, capture_output=True, text=True, check=True).stdout
+    assert "HERE from the project" in said
+
+
+def test_what_holds_a_secret_is_not_shown() -> None:
+    tasks = jobs_tasks("jobs.yml")
+    tasks += next(task["block"] for task in tasks if "block" in task)
+    for task in tasks:
+        words = str({key: value for key, value in task.items() if key != "block"})
+        if "credentials }}" in words and "awx_job_credentials" not in words:
+            assert task["no_log"] is True, task["name"]
+        if "awx_credentials" in words or "awx_project_password_file" in words:
+            assert task["no_log"] is True, task["name"]
 
 
 def test_the_socket_leads_to_one_port_by_ssh(machine: Path) -> None:

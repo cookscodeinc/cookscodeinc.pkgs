@@ -1,0 +1,9 @@
+---
+bugfixes:
+  - >-
+    naps, jellyfin - the state ``teardown`` did the same as ``absent`` and left the vendor's package repository and its
+    key on the machine. It takes them away now.
+minor_changes:
+  - >-
+    jellyfin - ``jellyfin_teardown_remove_data`` (new, default false) lets ``teardown`` delete Jellyfin's settings,
+    cache, logs and data folder too. Without it they stay, as before.
