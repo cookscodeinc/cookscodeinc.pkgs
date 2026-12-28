@@ -22,7 +22,7 @@
 
 - name: "Read the dump before anything stops"
   ansible.builtin.shell:
-    cmd: "{{ awx_in_database }} 'pg_restore --list' < {{ awx_restore_file | quote }}"
+    cmd: "{{ awx_in_database }} '{{ awx_list_dump }}' < {{ awx_restore_file | quote }}"
   become: true
   register: __awx_list
   changed_when: false
@@ -35,19 +35,34 @@
 
     - name: "Put the dump into the database, whole or not at all"
       ansible.builtin.shell:
-        cmd: >-
-          {{ awx_in_database }} 'PGPASSWORD="$POSTGRESQL_PASSWORD" pg_restore --clean --if-exists --no-owner --no-acl
-          --single-transaction -h 127.0.0.1 -U "$POSTGRESQL_USER" -d "$POSTGRESQL_DATABASE"'
-          < {{ awx_restore_file | quote }}
+        cmd: "timeout 2h {{ awx_in_database }} '{{ awx_put_dump }}' < {{ awx_restore_file | quote }}"
       become: true
-      changed_when: true
+      register: __awx_put
+      changed_when: __awx_put.rc == 0
+      failed_when: false
   always:
     # The operator starts the other parts again.
+    - name: "Note the time, by the clock of the machine"
+      ansible.builtin.command:
+        argv: ["date", "-u", "+%Y-%m-%dT%H:%M:%SZ"]
+      register: __awx_clock
+      changed_when: false
+
     - name: "Start the operator"
       ansible.builtin.command:
         argv: "{{ awx_kube + ['scale', '--replicas=1', 'deployment/ascender-operator-controller-manager'] }}"
       become: true
       changed_when: true
 
+- name: "Require that the dump is in"
+  ansible.builtin.assert:
+    that: "__awx_put.rc == 0"
+    fail_msg: >-
+      The dump did not go back. AWX starts again with everything it held before. {{ 'It took more than two hours.' if
+      __awx_put.rc == 124 else 'The words of the database: ' ~ __awx_put.stderr }}
+    quiet: true
+
 - name: "Wait for the sign-in"
   ansible.builtin.include_tasks: "accept.yml"
+  vars:
+    awx_since: "{{ __awx_clock.stdout }}"

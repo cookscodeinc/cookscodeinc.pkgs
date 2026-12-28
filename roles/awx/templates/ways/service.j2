@@ -1,0 +1,31 @@
+# {{ ansible_managed }}
+[Unit]
+Description=AWX's ways to {{ awx_jobs_git_way | default("no Git server", true) }} and to {{ awx_machines | length }} machine(s), by SSH
+Wants=network-online.target
+After=network-online.target
+# AWX's machine may be off for as long as it likes.
+StartLimitIntervalSec=0
+
+[Service]
+# The first machine stands twice in PermitRemoteOpen: OpenSSH 8.7 to 9.1 drops the first entry, and a list of one then opens everything.
+ExecStart=/usr/bin/ssh -N -F /dev/null -i {{ awx_ways_etc }}/key -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile={{ awx_ways_etc }}/known_hosts -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519 -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ConnectTimeout=10 -o "PermitRemoteOpen={{ (awx_ways_targets[:1] + awx_ways_targets) | default(["none"], true) | join(" ") }}" -R {{ awx_node_address }}:{{ awx_jobs_socks_port }}{% if awx_jobs_git_way | length > 0 %} -R {{ awx_node_address }}:{{ awx_jobs_git_port }}:{{ awx_jobs_git_way }} -R 127.0.0.1:{{ awx_jobs_git_way | split(":") | last }}:{{ awx_jobs_git_way }}{% endif %} {{ awx_ways_account }}@{{ awx_node_address }}
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+CapabilityBoundingSet=
+IPAddressDeny=any
+IPAddressAllow={{ ([awx_node_address] + ([awx_jobs_git_way | split(":") | first] if awx_jobs_git_way | length > 0 else []) + (awx_ways_targets | map("split", ":") | map("first") | list)) | unique | join(" ") }}
+RestrictSUIDSGID=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+TasksMax=16
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

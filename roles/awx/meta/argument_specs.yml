@@ -96,12 +96,18 @@ argument_specs:
         no_log: true
       awx_storage_class:
         type: "str"
-        description: "Storage class of the database. Empty: the cluster's default."
+        description: "Storage class of the database and of the jobs' project. Empty: the cluster's default."
         default: ""
       awx_database_size:
         type: "str"
         description: "Size of the database's volume."
         default: "8Gi"
+      awx_projects_image:
+        type: "str"
+        description: >-
+          The image that sets the rights of the folder of the jobs' project before AWX starts; it needs a shell, `chmod` and `chgrp`.
+          This one AWX runs anyway.
+        default: "ghcr.io/valkey-io/valkey:9-alpine"
       awx_extra_settings:
         type: "list"
         description: "More of AWX's own settings, each with `setting` and `value`; the value is Python. LDAP goes here."
@@ -205,3 +211,138 @@ argument_specs:
         type: "str"
         description: "Name of the systemd unit there, and of its key in `/etc`."
         default: "awx-door"
+      awx_jobs_state:
+        type: "str"
+        choices: ["present", "absent"]
+        description: >-
+          `present`: AWX runs your Ansible (below, "Jobs"). `absent`: it holds no key and no password. Only while
+          `awx_state` is `present`.
+        default: "absent"
+      awx_machines:
+        type: "list"
+        elements: "str"
+        description: >-
+          The machines jobs may change: hosts of your inventory. The key is put on these and, with `awx_jobs_host`,
+          no other can be reached.
+        default: []
+      awx_machines_user:
+        type: "str"
+        description: >-
+          The account AWX signs in as on them.
+        default: ""
+      awx_machines_from:
+        type: "str"
+        description: >-
+          The address jobs come from, as the machines see it. The key is good from there only; empty: from
+          anywhere.
+        default: ""
+      awx_project_name:
+        type: "str"
+        description: >-
+          Name of the project and of the inventory in AWX.
+        default: "Ansible"
+      awx_project_url:
+        type: "str"
+        description: >-
+          The Git repository with your playbooks and your inventory, without a sign-in in it.
+        default: ""
+      awx_project_branch:
+        type: "str"
+        description: >-
+          The branch it is fetched from.
+        default: "main"
+      awx_project_user:
+        type: "str"
+        description: >-
+          A read-only account for that repository, the private collections of the same server, and the image.
+          Empty: none is needed.
+        default: ""
+      awx_project_password:
+        type: "str"
+        description: >-
+          Its password. From your Vault.
+        default: ""
+      awx_project_password_file:
+        type: "path"
+        description: >-
+          Or a file with it, readable by root on `awx_jobs_host` (without that host: on AWX's machine).
+        default: ""
+      awx_playbook:
+        type: "str"
+        description: >-
+          The playbook of every button that names no other.
+        default: "site.yml"
+      awx_inventory_sources:
+        type: "list"
+        elements: "dict"
+        description: >-
+          The files or folders of the inventory in that repository, in their order: `name`, `path` and optionally
+          `vars`, the environment they are read with.
+        default:
+          - {name: "inventory", path: "inventory.yml"}
+      awx_vars_folder:
+        type: "str"
+        description: >-
+          The folder of the project whose `group_vars` and `host_vars` a job reads. On the command line Ansible
+          finds them beside the inventory; a job gets them there too. Empty: the project's own folder.
+        default: ""
+      awx_organization:
+        type: "str"
+        description: >-
+          The organization in AWX that all of this belongs to.
+        default: "Ansible"
+      awx_job_image:
+        type: "str"
+        description: >-
+          The image jobs run in, with ansible-runner and your collections' needs, and with ncat when
+          `awx_jobs_host` is set. Empty: Ascender's own, with ansible-core 2.16.
+        default: ""
+      awx_job_extra_vars:
+        type: "dict"
+        description: >-
+          Extra variables of every button. The project is in `/runner/project` while a job runs.
+        default: {}
+      awx_vault_password_file:
+        type: "path"
+        description: >-
+          The file with your Vault password on the machine you run Ansible on, such as `~/.vault-pass`. AWX keeps
+          the password, encrypted with `awx_secret_key`.
+        default: ""
+      awx_galaxy_proxy:
+        type: "str"
+        description: >-
+          The web proxy through which a project update reaches Ansible Galaxy. Empty: directly.
+        default: ""
+      awx_buttons:
+        type: "list"
+        elements: "dict"
+        description: >-
+          One job template each: `name`, `tags`, and optionally `description`, `playbook`, `limit` (a list;
+          default: `awx_machines`), `check` (only look) and `extra_vars`.
+        default: []
+      awx_jobs_host:
+        type: "str"
+        description: >-
+          For AWX in a VM that lets in SSH only: the host of your inventory around it, which opens the ways for the
+          jobs. Empty: AWX's machine gets there by itself.
+        default: ""
+      awx_jobs_unit:
+        type: "str"
+        description: >-
+          Name of the systemd unit there, and of its key in `/etc`.
+        default: "awx-jobs"
+      awx_jobs_git_way:
+        type: "str"
+        description: >-
+          The Git server as `awx_jobs_host` reaches it, `ADDRESS:PORT`. Empty: no way to one is needed.
+        default: ""
+      awx_jobs_git_port:
+        type: "int"
+        description: >-
+          The port at `awx_node_address` where AWX finds it.
+        default: 13300
+      awx_jobs_socks_port:
+        type: "int"
+        description: >-
+          The port at `awx_node_address` that leads to the machines.
+        default: 1080

@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+# The account that opens AWX's ways out (cookscodeinc.pkgs.awx). It opens these ports here and can do nothing else.
+Match User {{ awx_ways_account }}
+    AllowTcpForwarding remote
+    GatewayPorts clientspecified
+    PermitListen {{ awx_ways_ports | join(" ") }}
+    PermitOpen none
+    # A connection that broke off without a word is dropped after 45 seconds. Its ports are held until then, and no new way opens.
+    ClientAliveInterval 15
+    ClientAliveCountMax 3
+    AllowStreamLocalForwarding no
+    AllowAgentForwarding no
+    X11Forwarding no
+    PermitTTY no
+    ForceCommand /bin/false

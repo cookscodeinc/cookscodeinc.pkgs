@@ -84,6 +84,65 @@ awx_door_host: "proxy-1"
 awx_door_upstream: "192.0.2.11:30080"
 ```
 
+## Jobs
+
+With `awx_jobs_state: "present"` AWX runs your playbooks on `awx_machines`. The role writes everything into AWX: the project
+from your Git server, the inventory in it, the sign-ins, the image, and one button (a job template) for each entry of `awx_buttons`.
+
+```yaml
+awx_jobs_state: "present"
+awx_machines: ["web-1", "db-1"]
+awx_machines_user: "admin"
+awx_project_url: "https://git.example.com/example/config.git"
+awx_project_user: "awx-reader"
+awx_project_password: "{{ vault_awx_project_password }}"
+awx_vault_password_file: "~/.vault-pass"
+awx_job_image: "registry.example.com/example/ansible-ee:1.0"
+awx_buttons:
+  - {name: "Look only: base packages", tags: ["base"], check: true}
+  - {name: "Base packages", tags: ["base"]}
+```
+
+- **Nothing starts by itself.** There is no schedule and no webhook, and a job never fetches new code. The button "Get the newest code" does
+  that, for the project, its collections and the inventory; until you press it, jobs run the code of the last time. When it fails, AWX starts no job at all until it has
+  succeeded; its own page and the role say why. The code is kept in a volume beside the database's, for one node (`ReadWriteOnce`): all of AWX has to run on it.
+- **The sudo password is typed at every start** and is in no credential, so AWX also refuses to put a button on a schedule. Until the job begins, AWX keeps
+  what you typed in its database, encrypted, and then blanks it.
+- **The Vault password is in AWX**, read from `awx_vault_password_file` and encrypted with `awx_secret_key`. In plain words: **whoever gets into AWX can
+  read everything in your Vault and sign in to every machine in `awx_machines`.** Let nobody else have an account in it.
+- **A button always has tags**, which its user cannot change; the machines (`limit`) can be narrowed at the start. Leave out what would stop AWX, its
+  machine, its proxy or your Git server under the running job, and plays that work on the machine you run Ansible on.
+- **A job sees the variables your command line sees:** `group_vars` and `host_vars` of the project (`awx_vars_folder`) are linked beside its inventory. Files in
+  your home folder, such as a public key a role reads, are not in AWX, and an `ansible.cfg` counts only when it is in the project.
+- **Collections** come from where your project's `collections/requirements.yml` says, and what they depend on from Ansible Galaxy. Published ones by name, a private
+  one from its Git repository at a release. With `awx_job_image` AWX takes the collections of others from that image (in `/usr/share/ansible/collections`;
+  Kubernetes 1.36 or newer mounts it), so a dependency it holds is not asked from Galaxy:
+
+  ```yaml
+  collections:
+    - {name: "cookscodeinc.pkgs", version: ">=1.0.0"}
+    - {name: "https://git.example.com/example/private.collection.git", type: "git", version: "v1.0.0"}
+  ```
+
+  AWX offers `awx_project_user` only to the server of `awx_project_url`. So a private collection has to be on the same server as your project; the role has no second
+  sign-in for another one. The image is fetched with the same account.
+- The role needs the collection `awx.awx` where you run Ansible; the Python package `ansible` brings it up to version 13.
+
+**AWX in a closed VM.** Name the machine around it in `awx_jobs_host`. It opens the ways by SSH, as for the socket above: one to the Git server
+(`awx_jobs_git_way`), one that leads to the SSH port of `awx_machines` and to nothing else. The list is kept outside the VM. Changing it restarts that
+service, which cuts a running job. A program on that machine has to answer at `awx_jobs_git_way`, such as the Git server itself or a proxy: a port that Docker
+publishes with its `userland-proxy` off leads to the container's own address, which the service may not reach, and every fetch times out.
+
+```yaml
+awx_jobs_host: "host-1"
+awx_jobs_git_way: "127.0.0.1:3000"
+awx_project_url: "http://127.0.0.1:3000/example/config.git"
+awx_machines_from: "192.0.2.10"
+```
+
+**To end it:** `awx_jobs_state: "absent"`, with the same `awx_machines`. The key goes from every machine and the sign-ins go from AWX. A machine that is
+off is named; run it again when it is on.
+
 ## Backup, and back again
 
 Every night one dump of the database goes to `awx_backup_folder`; it counts only after it was read back. That and the three secrets are
@@ -99,13 +158,16 @@ awx_copy_folder: "/srv/backups/awx"
 ```
 
 To go back to a dump, also on a new machine with the same secrets, run the role with
-`-e awx_restore_file=/var/backups/awx/awx-....dump -e awx_restore_confirm=awx`. What AWX holds then is replaced.
+`-e awx_restore_file=/var/backups/awx/awx-....dump -e awx_restore_confirm=awx`. What AWX holds then is replaced:
+everything made after the dump is gone, also jobs, their output and sign-ins. It goes back whole or not at all. When something is
+wrong with the dump, the role says so in the words of the database, and AWX starts again with what it held before. AWX is away for
+some minutes. When such a run is broken off, run the role once more, with or without the dump.
 
 ## Behind a web proxy
 
 On a machine whose only way out is a proxy, git takes it from the machine's environment (`/etc/environment`), and the images from the
 containerd role (`containerd_https_proxy`). The role itself always reaches Kubernetes and AWX directly. Set `awx_node_address` when the
-machine has no default route. AWX's own jobs and projects are not told of the proxy.
+machine has no default route. `awx_galaxy_proxy` tells AWX's project updates of the proxy, for Ansible Galaxy only.
 
 ## Update
 
@@ -139,8 +201,9 @@ does Kubernetes. The socket and the copying on the other machines go, and their 
 | `awx_admin_password` | str | Its password, at least 12 characters. From your Vault. | `""` |
 | `awx_database_password` | str | Password of the database, at least 16 letters and digits. From your Vault. Cannot be changed later. | `""` |
 | `awx_secret_key` | str | Key of AWX's stored credentials, at least 32 characters. From your Vault. Cannot be changed later. | `""` |
-| `awx_storage_class` | str | Storage class of the database. Empty: the cluster's default. | `""` |
+| `awx_storage_class` | str | Storage class of the database and of the jobs' project. Empty: the cluster's default. | `""` |
 | `awx_database_size` | str | Size of the database's volume. | `"8Gi"` |
+| `awx_projects_image` | str | The image that sets the rights of the folder of the jobs' project before AWX starts; it needs a shell, `chmod` and `chgrp`. This one AWX runs anyway. | `"ghcr.io/valkey-io/valkey:9-alpine"` |
 | `awx_extra_settings` | list | More of AWX's own settings, each with `setting` and `value`; the value is Python. LDAP goes here. | `[]` |
 | `awx_wait_seconds` | int | How long AWX gets until it answers. The first time it fetches some GB of images. | `1800` |
 | `awx_reach` | list | Servers with the manifests and images, which have to answer before the first install. Empty: not asked. | github.com, ghcr.io, quay.io |
@@ -165,6 +228,30 @@ does Kubernetes. The socket and the copying on the other machines go, and their 
 | `awx_door_folder` | path | Folder of the socket `http.sock` there, one level under /run. | `"/run/awx"` |
 | `awx_door_group` | str | The group there that may open the socket. | `"awx-door"` |
 | `awx_door_unit` | str | Name of the systemd unit there, and of its key in `/etc`. | `"awx-door"` |
+| `awx_jobs_state` | str | `present`: AWX runs your Ansible (below, "Jobs"). `absent`: it holds no key and no password. Only while `awx_state` is `present`. | `"absent"` |
+| `awx_machines` | list | The machines jobs may change: hosts of your inventory. The key is put on these and, with `awx_jobs_host`, no other can be reached. | `[]` |
+| `awx_machines_user` | str | The account AWX signs in as on them. | `""` |
+| `awx_machines_from` | str | The address jobs come from, as the machines see it. The key is good from there only; empty: from anywhere. | `""` |
+| `awx_project_name` | str | Name of the project and of the inventory in AWX. | `"Ansible"` |
+| `awx_project_url` | str | The Git repository with your playbooks and your inventory, without a sign-in in it. | `""` |
+| `awx_project_branch` | str | The branch it is fetched from. | `"main"` |
+| `awx_project_user` | str | A read-only account for that repository, the private collections of the same server, and the image. Empty: none is needed. | `""` |
+| `awx_project_password` | str | Its password. From your Vault. | `""` |
+| `awx_project_password_file` | path | Or a file with it, readable by root on `awx_jobs_host` (without that host: on AWX's machine). | `""` |
+| `awx_playbook` | str | The playbook of every button that names no other. | `"site.yml"` |
+| `awx_inventory_sources` | list | The files or folders of the inventory in that repository, in their order: `name`, `path` and optionally `vars`, the environment they are read with. Each is an inventory of its own in AWX, and `awx_project_name` is all of them together, as with several `-i`. | one, `inventory.yml` |
+| `awx_vars_folder` | str | The folder of the project whose `group_vars` and `host_vars` a job reads. On the command line Ansible finds them beside the inventory; a job gets them there too. Empty: the project's own folder. | `""` |
+| `awx_organization` | str | The organization in AWX that all of this belongs to. | `"Ansible"` |
+| `awx_job_image` | str | The image jobs run in, with ansible-runner and your collections' needs, and with ncat when `awx_jobs_host` is set. Empty: Ascender's own, with ansible-core 2.16. | `""` |
+| `awx_job_extra_vars` | dict | Extra variables of every button. The project is in `/runner/project` while a job runs. | `{}` |
+| `awx_vault_password_file` | path | The file with your Vault password on the machine you run Ansible on, such as `~/.vault-pass`. AWX keeps the password, encrypted with `awx_secret_key`. | `""` |
+| `awx_galaxy_proxy` | str | The web proxy through which a project update reaches Ansible Galaxy. Empty: directly. | `""` |
+| `awx_buttons` | list | One job template each: `name`, `tags`, and optionally `description`, `playbook`, `limit` (a list; default: `awx_machines`), `check` (only look) and `extra_vars`. | `[]` |
+| `awx_jobs_host` | str | For AWX in a VM that lets in SSH only: the host of your inventory around it, which opens the ways for the jobs. Empty: AWX's machine gets there by itself. | `""` |
+| `awx_jobs_unit` | str | Name of the systemd unit there, and of its key in `/etc`. | `"awx-jobs"` |
+| `awx_jobs_git_way` | str | The Git server as `awx_jobs_host` reaches it, `ADDRESS:PORT`. Empty: no way to one is needed. | `""` |
+| `awx_jobs_git_port` | int | The port at `awx_node_address` where AWX finds it. | `13300` |
+| `awx_jobs_socks_port` | int | The port at `awx_node_address` that leads to the machines. | `1080` |
 
 ## Author Information
 

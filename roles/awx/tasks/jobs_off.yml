@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The sign-ins go, so AWX holds no key and no password any more. The project, the buttons and the history stay.
+- name: "Jobs: look whether AWX was given any"
+  ansible.builtin.stat:
+    path: "{{ awx_jobs_etc }}/given"
+  become: true
+  register: __awx_given_there
+
+- name: "Jobs: take the sign-ins out of AWX"
+  awx.awx.credential:
+    name: "{{ item.name }}"
+    organization: "{{ awx_organization }}"
+    credential_type: "{{ item.type }}"
+    state: "absent"
+  module_defaults:
+    group/awx.awx.controller: "{{ awx_api }}"
+  loop:
+    - {name: "Machines", type: "Machine"}
+    - {name: "Vault", type: "Vault"}
+    - {name: "Way to the machines", type: "Way to the machines"}
+    - {name: "Code", type: "Source Control"}
+    - {name: "Images", type: "Container Registry"}
+  loop_control:
+    label: "{{ item.name }}"
+  when: __awx_given_there.stat.exists
+
+- name: "Jobs: and the one for the image out of Kubernetes"
+  ansible.builtin.command:
+    argv: "{{ awx_kube + ['delete', 'secret', awx_image_secret, '--ignore-not-found'] }}"
+  become: true
+  register: __awx_image_secret
+  changed_when: __awx_image_secret.stdout | length > 0

@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# One thing that AWX fetches, the project or a source of the inventory, until AWX has it: awx_fetch names it (what, name, query,
+# new). What an earlier run left failed is fetched again, and when that fails as well, AWX's own words say why.
+- name: "Fetch {{ awx_fetch.name }}: see whether AWX has it"
+  ansible.builtin.uri: &awx_ask
+    url: "{{ awx_front }}/api/v2/{{ awx_fetch.what }}/?{{ awx_fetch.query }}"
+    url_username: "{{ awx_admin_user }}"
+    url_password: "{{ awx_admin_password }}"
+    force_basic_auth: true
+    timeout: 30
+  register: __awx_fetched
+  until: __awx_fetched.status | default(0) == 200 and __awx_fetched.json.results[0].status in awx_settled
+  retries: 180
+  delay: 5
+  no_log: true
+
+- name: "Fetch {{ awx_fetch.name }}: start it"
+  ansible.builtin.uri:
+    <<: *awx_ask
+    url: "{{ awx_front }}{{ __awx_fetched.json.results[0].related['update'] }}"
+    method: "POST"
+    body_format: "json"
+    body: {}
+    status_code: [202]
+  register: __awx_started
+  changed_when: true
+  no_log: true
+  when: awx_fetch.new or __awx_fetched.json.results[0].status != 'successful'
+
+- name: "Fetch {{ awx_fetch.name }}: wait for its end"
+  ansible.builtin.uri:
+    <<: *awx_ask
+    url: "{{ awx_front }}{{ __awx_started.json.url }}"
+  register: __awx_ended
+  until: __awx_ended.status | default(0) == 200 and __awx_ended.json.status in awx_settled
+  retries: 180
+  delay: 5
+  no_log: true
+  when: __awx_started is not skipped
+
+- name: "Fetch {{ awx_fetch.name }}: read AWX's words"
+  ansible.builtin.uri:
+    <<: *awx_ask
+    url: "{{ awx_front }}{{ __awx_started.json.url }}stdout/?format=txt"
+    return_content: true
+  register: __awx_words
+  no_log: true
+  when: __awx_started is not skipped and __awx_ended.json.status != 'successful'
+
+- name: "Fetch {{ awx_fetch.name }}: say why it failed"
+  ansible.builtin.fail:
+    msg: "AWX could not fetch {{ awx_fetch.name }}. Its own words: {{ awx_words }}"
+  when: __awx_words is not skipped
+  vars:
+    awx_text: "{{ __awx_words.content }} {{ __awx_ended.json.job_explanation | default('') }} {{ __awx_ended.json.result_traceback | default('') }}"
+    awx_errors: "{{ awx_text | regex_findall('ERROR[^\\n\"]{1,700}') | unique }}"
+    awx_words: "{{ awx_errors[:3] | join(' / ') if awx_errors | length > 0 else awx_text[-1500:] }}"
