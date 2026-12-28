@@ -35,7 +35,7 @@
   }) -%}
 {%- endif -%}
 
-{# 3. MAP KERNEL NETWORK AND TRANSLATION AGENTS #}
+{# 3. MAP KERNEL NETWORK AND TRANSLATION HELPERS #}
 {%- set _ = daemon_config.update({
   'iptables': docker_ce_iptables | bool,
   'ip-forward': docker_ce_ip_forward | bool,

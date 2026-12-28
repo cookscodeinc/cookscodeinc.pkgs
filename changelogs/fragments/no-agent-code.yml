@@ -1,0 +1,5 @@
+---
+breaking_changes:
+  - >-
+    The play that installs Docker Engine is now ``playbooks/docker_ce.yml`` (``cookscodeinc.pkgs.docker_ce``),
+    named after its role; it was ``playbooks/docker.yml``.
