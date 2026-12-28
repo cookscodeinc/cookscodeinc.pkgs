@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""No code that makes, starts, recovers or removes a virtual machine in this collection (decided and
-2026-12-28).
+"""No code that makes, starts, recovers or removes a virtual machine in this collection.
 
 This file is the same in every collection that has it. It reads roles, playbooks and plugins without their comments
 and guides, and there is no list of exceptions. What counts as code for virtual machines:
