@@ -9,7 +9,7 @@
 # Managed by Ansible. Manual edits will be overwritten.
 # Never touches running containers, tagged images or volumes.
 [Unit]
-Description=Cook's Code Docker cleanup (dangling images, old build cache{{ ', old stopped containers' if docker_ce_cleanup_containers | bool else '' }})
+Description=Cook's Code, Inc. Docker cleanup (dangling images, old build cache{{ ', old stopped containers' if docker_ce_cleanup_containers | bool else '' }})
 After={{ docker_ce_service | default('docker') }}.service
 Requires={{ docker_ce_service | default('docker') }}.service
 
