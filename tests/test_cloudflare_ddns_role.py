@@ -30,9 +30,9 @@ def updater() -> Any:
 def render(name: str) -> str:
     env = jinja2.Environment(loader=jinja2.FileSystemLoader(str(ROLE / "templates")))
     variables = {
-        "cloudflare_ddns_records": ["headscale.cookscodehq.com"],
+        "cloudflare_ddns_records": ["headscale.example.com"],
         "cloudflare_ddns_program": "/usr/local/libexec/cookscodeinc/cloudflare-ddns",
-        "cloudflare_ddns_zone": "cookscodehq.com",
+        "cloudflare_ddns_zone": "example.com",
         "cloudflare_ddns_ttl": 300,
         "cloudflare_ddns_token_file": "/etc/cookscodeinc/cloudflare-ddns/api_token",
         "cloudflare_ddns_interval": "5min",
@@ -86,7 +86,7 @@ def run(monkeypatch: pytest.MonkeyPatch, records: list[dict[str, Any]], address:
         monkeypatch.setattr(module, "call", fake.call)
         monkeypatch.setattr(module, "public_ipv4", lambda: address)
         monkeypatch.setattr(
-            "sys.argv", ["cloudflare-ddns", "--zone", "cookscodehq.com", "--record", "headscale.cookscodehq.com"]
+            "sys.argv", ["cloudflare-ddns", "--zone", "example.com", "--record", "headscale.example.com"]
         )
         assert module.main() == 0
     return fake
@@ -102,12 +102,12 @@ def test_creates_a_missing_record_dns_only(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_leaves_a_correct_record_alone(monkeypatch: pytest.MonkeyPatch) -> None:
-    record = {"id": "r1", "name": "headscale.cookscodehq.com", "content": "203.0.113.7", "proxied": False, "ttl": 300}
+    record = {"id": "r1", "name": "headscale.example.com", "content": "203.0.113.7", "proxied": False, "ttl": 300}
     assert run(monkeypatch, [record]).writes == []
 
 
 def test_fixes_a_changed_address_or_a_proxied_record(monkeypatch: pytest.MonkeyPatch) -> None:
-    record = {"id": "r1", "name": "headscale.cookscodehq.com", "content": "203.0.113.7", "proxied": True, "ttl": 300}
+    record = {"id": "r1", "name": "headscale.example.com", "content": "203.0.113.7", "proxied": True, "ttl": 300}
     fake = run(monkeypatch, [record], address="198.51.100.9")
     method, path, body = fake.writes[0]
     assert (method, path) == ("PATCH", "/zones/zone1/dns_records/r1")
@@ -117,7 +117,7 @@ def test_fixes_a_changed_address_or_a_proxied_record(monkeypatch: pytest.MonkeyP
 
 def test_refuses_records_outside_the_zone(monkeypatch: pytest.MonkeyPatch) -> None:
     module = updater()
-    monkeypatch.setattr("sys.argv", ["cloudflare-ddns", "--zone", "cookscodehq.com", "--record", "evil.example.com"])
+    monkeypatch.setattr("sys.argv", ["cloudflare-ddns", "--zone", "example.com", "--record", "evil.example.net"])
     with pytest.raises(SystemExit):
         module.main()
 

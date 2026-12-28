@@ -134,30 +134,3 @@ class FilterModule:
             A dictionary mapping Jinja2 filter names to their handler functions.
         """
         return {"to_ntlm": to_ntlm}
-
-
-if __name__ == "__main__":
-    # Test vectors: (Plaintext, Correct NTLM Hash)
-    test_cases = [
-        ("SecurePass2026!", "43CA918443683917E88F7C481675F40F"),
-        ("Admin_Samba_99", "DFCE12EEF45AD8E6367B5862AFB95838"),
-        ("k3rb3ros_Ldap#", "4C9271F27355B398B248380723E4194B"),
-        ("Net_Share_Game_84", "0D8DFE9FE73884AC0D65EB092F600865"),
-        ("Example-Password-5", "774D48EDF7CEA4CEE7CB8CB4ECF683DD"),
-    ]
-
-    print("--- Running NTLM Filter Verification ---")
-    all_passed = True
-
-    for plaintext, expected in test_cases:
-        calculated = to_ntlm(plaintext)
-        if calculated == expected:
-            print(f"✅ PASSED: '{plaintext}' -> {calculated}")
-        else:
-            print(f"❌ FAILED: '{plaintext}'")
-            print(f"   Calculated: {calculated}")
-            print(f"   Expected:   {expected}")
-            all_passed = False
-
-    if all_passed:
-        print("\n🎉 Success! Byte-packing logic matches NTLM standards.")

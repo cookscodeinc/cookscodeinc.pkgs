@@ -2,7 +2,7 @@
 
 Keeps DNS-only (grey cloud, `proxied: false`) Cloudflare A records on this network's current public IPv4 address.
 A sandboxed systemd timer checks the address with Cloudflare's own trace endpoint and changes a record only when it
-differs. Used for `headscale.cookscodehq.com`: Headscale's control protocol does not work through Cloudflare's proxy.
+differs. Used for `headscale.example.com`: Headscale's control protocol does not work through Cloudflare's proxy.
 
 ## Security
 
@@ -19,7 +19,7 @@ differs. Used for `headscale.cookscodehq.com`: Headscale's control protocol does
 | Variable | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | **`cloudflare_ddns_state`** | `string` | `"present"` | `present` installs the timer; `absent` removes it (records stay); `teardown` also removes the token. |
-| **`cloudflare_ddns_zone`** | `string` | `""` | The zone, e.g. `cookscodehq.com`. |
+| **`cloudflare_ddns_zone`** | `string` | `""` | The zone, e.g. `example.com`. |
 | **`cloudflare_ddns_records`** | `list` | `[]` | Full record names inside the zone. |
 | **`cloudflare_ddns_api_token`** | `string` | `""` | Zone DNS Edit token (no_log). |
 | **`cloudflare_ddns_interval`** | `string` | `"5min"` | How often to check. |
