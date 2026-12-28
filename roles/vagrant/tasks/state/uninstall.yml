@@ -3,7 +3,8 @@
 ---
 # Plugins and downloaded boxes (~/.vagrant.d) and VMs that were created stay; teardown removes ~/.vagrant.d.
 - name: Uninstall Vagrant
-  ansible.builtin.package:
-    name: "{{ vagrant_pkg_names }}"
-    state: absent
-  become: true
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ vagrant_pkg_names }}"
+    pkg_manager_state: absent

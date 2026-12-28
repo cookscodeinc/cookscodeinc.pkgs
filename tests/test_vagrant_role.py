@@ -54,3 +54,19 @@ def test_enterprise_linux_gets_hashicorps_repository_and_teardown_takes_it_away(
     assert names["vagrant_rpm_repo_url"].startswith("https://rpm.releases.hashicorp.com/RHEL/$releasever/")
     assert found["install"]["repo_add_redhat_gpgkey"] == "{{ vagrant_rpm_repo_key_url }}"
     assert names["vagrant_rpm_repo_key_url"] == "https://rpm.releases.hashicorp.com/gpg"
+
+
+def test_every_package_step_goes_through_pkg_manager() -> None:
+    steps = {}
+    for path in sorted((ROLE / "tasks").rglob("*.yml")):
+        for task in yaml.safe_load(path.read_text(encoding="utf-8")) or []:
+            assert not {"ansible.builtin.apt", "ansible.builtin.dnf", "ansible.builtin.package"} & set(task), path.name
+            role = task.get("ansible.builtin.include_role", {}).get("name")
+            if role == "cookscodeinc.utils.pkg_manager":
+                wanted = task["vars"]
+                steps[path.name] = (wanted["pkg_manager_pkgs"], wanted["pkg_manager_state"])
+    assert steps == {
+        "01_repository.yml": (["gnupg"], "present"),
+        "install.yml": ("{{ vagrant_pkg_names }}", "present"),
+        "uninstall.yml": ("{{ vagrant_pkg_names }}", "absent"),
+    }

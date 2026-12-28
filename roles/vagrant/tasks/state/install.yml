@@ -22,10 +22,12 @@
     - ansible_facts['distribution'] != 'Fedora'
 
 - name: Install Vagrant
-  ansible.builtin.package:
-    name: "{{ vagrant_pkg_names }}"
-    state: present
-  become: true
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ vagrant_pkg_names }}"
+    pkg_manager_state: present
+    pkg_manager_update_cache: true
 
 # ====================================================================
 # PHASE 2: PLUGINS AND ENABLED VMS
