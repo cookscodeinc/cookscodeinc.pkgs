@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Goes back to one dump. What AWX holds now is replaced. The secrets have to be the ones the dump was made with.
+- name: "Look for the dump"
+  ansible.builtin.stat:
+    path: "{{ awx_restore_file }}"
+  become: true
+  register: __awx_dump
+
+- name: "Require a dump and the confirmation"
+  ansible.builtin.assert:
+    that:
+      - awx_restore_file | length > 0
+      - __awx_dump.stat.exists
+      - __awx_dump.stat.size | default(0) > 0
+      - awx_restore_confirm == awx_name
+    fail_msg: >-
+      awx_restore_file names a dump on this machine, and -e awx_restore_confirm={{ awx_name }} confirms that everything
+      AWX holds now is replaced by it.
+    quiet: true
+
+- name: "Read the dump before anything stops"
+  ansible.builtin.shell:
+    cmd: "{{ awx_in_database }} '{{ awx_list_dump }}' < {{ awx_restore_file | quote }}"
+  become: true
+  register: __awx_list
+  changed_when: false
+  failed_when: __awx_list.rc != 0 or "TABLE DATA public main_job " not in __awx_list.stdout
+
+- name: "Go back to the dump, and start AWX again in any case"
+  block:
+    - name: "Stop AWX, but not its database"
+      ansible.builtin.include_tasks: "stop.yml"
+
+    - name: "Put the dump into the database, whole or not at all"
+      ansible.builtin.shell:
+        cmd: "timeout 2h {{ awx_in_database }} '{{ awx_put_dump }}' < {{ awx_restore_file | quote }}"
+      become: true
+      register: __awx_put
+      changed_when: __awx_put.rc == 0
+      failed_when: false
+  always:
+    # The operator starts the other parts again.
+    - name: "Note the time, by the clock of the machine"
+      ansible.builtin.command:
+        argv: ["date", "-u", "+%Y-%m-%dT%H:%M:%SZ"]
+      register: __awx_clock
+      changed_when: false
+
+    - name: "Start the operator"
+      ansible.builtin.command:
+        argv: "{{ awx_kube + ['scale', '--replicas=1', 'deployment/ascender-operator-controller-manager'] }}"
+      become: true
+      changed_when: true
+
+- name: "Require that the dump is in"
+  ansible.builtin.assert:
+    that: "__awx_put.rc == 0"
+    fail_msg: >-
+      The dump did not go back. AWX starts again with everything it held before. {{ 'It took more than two hours.' if
+      __awx_put.rc == 124 else 'The words of the database: ' ~ __awx_put.stderr }}
+    quiet: true
+
+- name: "Wait for the sign-in"
+  ansible.builtin.include_tasks: "accept.yml"
+  vars:
+    awx_since: "{{ __awx_clock.stdout }}"

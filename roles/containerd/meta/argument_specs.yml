@@ -5,6 +5,18 @@ argument_specs:
   main:
     short_description: "Manage standalone containerd from trusted OS packages."
     options:
+      containerd_http_proxy:
+        type: "str"
+        default: ""
+        description: "Web proxy for http addresses; empty for none."
+      containerd_https_proxy:
+        type: "str"
+        default: ""
+        description: "Web proxy for https addresses; empty for none."
+      containerd_no_proxy:
+        type: "str"
+        default: ""
+        description: "Comma-separated hosts, domains and networks reached directly."
       containerd_state:
         type: "str"
         default: "present"

@@ -47,3 +47,21 @@
   become: true
   when: >-
     "containerd" in ansible_facts.packages
+
+- name: Take the daemon's proxy away with the runtime
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: "absent"
+  loop:
+    - "{{ containerd_file.proxy }}"
+    - "{{ containerd_file.proxy }}.restart-pending"
+  become: true
+  register: containerd_proxy_gone
+
+- name: Make systemd forget the daemon's proxy
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  become: true
+  when:
+    - containerd_proxy_gone is changed
+    - not ansible_check_mode

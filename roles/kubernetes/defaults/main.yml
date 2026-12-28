@@ -45,6 +45,15 @@ kubernetes_calico_chart_version: "v3.33.0"
 kubernetes_cilium_chart_version: "1.20.5"
 kubernetes_calico_custom_values: {}
 kubernetes_cilium_custom_values: {}
+# kubeadm brings no storage class. local-path keeps volumes in a folder of the machine, for a cluster of one machine.
+kubernetes_storage_provider: "none"  # none or local-path
+kubernetes_local_path_version: "v0.0.39"
+kubernetes_local_path_digest: "sha256:1032cd465cdc5be1a30ac0516d19faa853effcb8affba6b5a3d9c71779dc54a7"
+kubernetes_local_path_helper_image: >-
+  docker.io/library/busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+kubernetes_local_path_folder: "/opt/local-path-provisioner"
+kubernetes_local_path_class: "local-path"
+kubernetes_local_path_default_class: true
 kubernetes_allow_control_plane_workloads: true
 kubernetes_manage_swap: true
 kubernetes_manage_kernel_settings: true
@@ -132,3 +141,18 @@ kubernetes_offline_cilium_image_digests: {}
 kubernetes_offline_system_network_approved: false
 kubernetes_offline_system_manifests: {}
 kubernetes_offline_node_pod_cidr: ""
+
+# Signing key of the online package repository. It is looked at before the repository is written.
+# A web proxy for the key, the packages and the charts, as http://HOST:PORT. Empty (default): none.
+kubernetes_http_proxy: ""
+kubernetes_https_proxy: ""
+# Hosts, domains and networks reached directly, separated by commas.
+kubernetes_no_proxy: ""
+# The pull of images is containerd's own (containerd_http_proxy of the containerd role).
+
+# Where the key is read from; empty: the file of the repository itself (kubernetes_download_url and the version).
+kubernetes_repo_key_url: ""
+# Fingerprint of Kubernetes' own package signing key; empty switches this one comparison off, never the signature check.
+kubernetes_repo_key_fingerprint: "DE15B14486CD377B9E876E1A234654DA9A296436"
+# Say so this many days before the key runs out.
+kubernetes_repo_key_warning_days: 30

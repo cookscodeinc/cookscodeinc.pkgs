@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Dump of AWX's database every night
+
+[Timer]
+OnCalendar=*-*-* {{ awx_backup_time }}:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

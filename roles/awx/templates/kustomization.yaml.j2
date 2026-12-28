@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../operator/config/default
+images:
+  - name: ghcr.io/ctrliq/ascender-operator
+    newTag: "{{ awx_version }}"

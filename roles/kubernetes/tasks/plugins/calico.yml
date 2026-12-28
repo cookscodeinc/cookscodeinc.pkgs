@@ -50,7 +50,9 @@
       - --kubeconfig=/etc/kubernetes/admin.conf
       - apply
       - --server-side
-      - --field-manager=jcook3701-kubernetes
+      - --field-manager=cookscodeinc-kubernetes
+      # CRDs applied before stay owned by the field manager of that run; the role's chart is what counts.
+      - --force-conflicts
       - -f
       - -
     stdin: "{{ kubernetes_calico_crds.stdout }}"

@@ -1,0 +1,9 @@
+---
+minor_changes:
+  - >-
+    containerd, kubernetes - new settings ``*_http_proxy``, ``*_https_proxy`` and ``*_no_proxy`` (default none) to
+    fetch packages, keys, charts and images through a web proxy.
+bugfixes:
+  - >-
+    containerd - ``present`` works again after the role's own ``absent``, and after a run that stopped between the
+    package and its configuration.

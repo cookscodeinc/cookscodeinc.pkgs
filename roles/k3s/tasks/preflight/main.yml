@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Check the K3s lifecycle state
+  ansible.builtin.include_tasks: "01_state.yml"
+
+- name: Check the K3s inputs
+  ansible.builtin.include_tasks: "02_inputs.yml"

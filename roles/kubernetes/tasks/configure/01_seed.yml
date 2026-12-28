@@ -10,6 +10,27 @@
     mode: "0755"
   become: true
 
+- name: Look which name servers the machine knows
+  ansible.builtin.command:
+    argv: ["grep", "-hsE", "^nameserver +[^ ]", "/etc/resolv.conf", "/run/systemd/resolve/resolv.conf"]
+  register: kubernetes_name_servers
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: kubernetes_bootstrap_profile == 'online' and (kubernetes_http_proxy ~ kubernetes_https_proxy) | length > 0
+
+- name: Name the machine itself to the pods where it knows no name server
+  ansible.builtin.copy:
+    dest: "{{ kubernetes_file.resolv_conf }}"
+    content: |
+      # Managed by the kubernetes role: this machine knows no name server.
+      nameserver {{ kubernetes_api_advertise_address | default(ansible_facts['default_ipv4']['address'], true) }}
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  when: kubernetes_no_name_server | bool
+
 - name: Render kubeadm initialization configuration
   ansible.builtin.template:
     src: kubeadm-init-config.yaml.j2

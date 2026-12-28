@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# An account of this machine for one key of another machine (awx_account), which may do what awx_account_line says and
+# nothing else. The account cannot change its own key. Without a line only the account is made.
+- name: "Account {{ awx_account }}: make it"
+  ansible.builtin.user:
+    name: "{{ awx_account }}"
+    system: true
+    shell: "/bin/sh"
+    create_home: true
+    home: "/home/{{ awx_account }}"
+  become: true
+
+- name: "Account {{ awx_account }}: its folder for the key, which is root's"
+  ansible.builtin.file:
+    path: "/home/{{ awx_account }}/.ssh"
+    state: "directory"
+    owner: "root"
+    group: "root"
+    mode: "0755"
+  become: true
+  when: not ansible_check_mode
+
+- name: "Account {{ awx_account }}: what its key may do"
+  ansible.builtin.copy:
+    dest: "/home/{{ awx_account }}/.ssh/authorized_keys"
+    content: "{{ awx_account_line }}\n"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  become: true
+  when: awx_account_line | default("") | length > 0 and not ansible_check_mode

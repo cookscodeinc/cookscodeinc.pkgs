@@ -86,7 +86,6 @@ jellyfin: no tasks/preflight
 jellyfin: vars/archlinux.yml name without jellyfin_os_
 jellyfin: vars/debian.yml name without jellyfin_os_
 jellyfin: vars/redhat.yml name without jellyfin_os_
-k3s: no tasks/preflight
 kerberos: kerberos_os_admin_line unused in vars/main.yml
 kerberos: kerberos_os_admin_regexp unused in vars/main.yml
 kerberos: no tasks/preflight

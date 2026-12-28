@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Read what runs"
+  ansible.builtin.command:
+    argv: >-
+      {{ awx_kube + ['get', 'deployment,statefulset', '-o', 'jsonpath={range
+      .items[?(@.spec.replicas>0)]}{.kind}/{.metadata.name} {end}'] }}
+  become: true
+  register: __awx_running
+  changed_when: false
+
+- name: "Stop the parts of AWX, the operator first"
+  ansible.builtin.command:
+    argv: "{{ awx_kube + ['scale', '--replicas=0', '--timeout=300s', item] }}"
+  become: true
+  loop: "{{ __awx_parts | select('in', __awx_running.stdout | split) | list }}"
+  changed_when: true
+  vars:
+    __awx_parts: >-
+      {{ ['Deployment/ascender-operator-controller-manager', 'Deployment/' ~ awx_name ~ '-web',
+          'Deployment/' ~ awx_name ~ '-task']
+         + (['StatefulSet/' ~ awx_database] if awx_stop_database | default(false) else []) }}
+
+- name: "Wait until no part of AWX uses the database"
+  ansible.builtin.command:
+    argv: >-
+      {{ awx_kube + ['wait', '--for=delete', 'pod', '--timeout=300s', '-l',
+                     'app.kubernetes.io/name in (' ~ awx_name ~ '-web,' ~ awx_name ~ '-task)'] }}
+  become: true
+  changed_when: false

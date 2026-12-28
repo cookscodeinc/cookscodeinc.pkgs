@@ -1,0 +1,63 @@
+# {{ ansible_managed }}
+# The operator reads {{ awx_name }}-admin-password, -secret-key and -postgres-configuration, which the role made.
+apiVersion: ascender.ansible.com/v1beta1
+kind: Ascender
+metadata:
+  name: {{ awx_name }}
+  namespace: {{ awx_namespace }}
+spec:
+  service_type: NodePort
+  nodeport_port: {{ awx_node_port }}
+  admin_user: {{ awx_admin_user | to_json }}
+  image: ghcr.io/ctrliq/ascender
+  image_version: {{ awx_version | to_json }}
+  postgres_data_volume_init: true
+{% if awx_storage_class | length > 0 %}
+  postgres_storage_class: {{ awx_storage_class | to_json }}
+{% endif %}
+  postgres_storage_requirements:
+    requests:
+      storage: {{ awx_database_size | to_json }}
+{% if awx_url is match("https://") %}
+  csrf_cookie_secure: "true"
+  session_cookie_secure: "true"
+{% endif %}
+{% if awx_jobs_on | bool %}
+  # The project lasts as long as the database. In AWX's own temporary folder it is gone with the container, and the next job would
+  # fetch the collections anew, newer ones than you fetched. The image only sets the folder's rights.
+  projects_persistence: true
+  projects_storage_access_mode: ReadWriteOnce
+{% if awx_storage_class | length > 0 %}
+  projects_storage_class: {{ awx_storage_class | to_json }}
+{% endif %}
+  init_projects_container_image: {{ awx_projects_image | to_json }}
+{% endif %}
+{% if awx_jobs_on | bool and awx_job_image | length > 0 %}
+  extra_volumes: |
+    - name: job-image
+      image: {reference: {{ awx_job_image | to_json }}, pullPolicy: IfNotPresent}
+  ee_extra_volume_mounts: |
+    - {name: job-image, mountPath: {{ awx_image_collections }}, subPath: usr/share/ansible/collections, readOnly: true}
+{% if awx_image_signed_in | bool %}
+  image_pull_secrets: [{{ awx_image_secret }}]
+{% endif %}
+{% endif %}
+{% set ours = [
+  {"setting": "TOWER_URL_BASE", "value": "'" ~ awx_url ~ "'"},
+  {"setting": "CSRF_TRUSTED_ORIGINS", "value": [awx_url]},
+  {"setting": "REMOTE_HOST_HEADERS", "value": ["HTTP_X_FORWARDED_FOR", "REMOTE_ADDR", "REMOTE_HOST"]},
+] if awx_url | length > 0 else [] %}
+{% if awx_jobs_on | bool %}
+{% set ours = ours + [
+  {"setting": "ANSIBLE_HOST_KEY_CHECKING", "value": true},
+  {"setting": "GALAXY_TASK_ENV", "value": awx_galaxy_env},
+] %}
+{% if awx_jobs_git_way | length > 0 %}
+{% set ours = ours + [{"setting": "ASCENDER_TASK_ENV", "value": {
+  "GIT_CONFIG_COUNT": "1",
+  "GIT_CONFIG_KEY_0": "url." ~ awx_git_to ~ ".insteadOf",
+  "GIT_CONFIG_VALUE_0": awx_git_from,
+}}] %}
+{% endif %}
+{% endif %}
+  extra_settings: {{ (ours + awx_extra_settings) | to_json }}

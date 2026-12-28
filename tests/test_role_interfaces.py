@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ROLES = (
     "ansible",
     "apparmor",
+    "awx",
     "bash",
     "business_base",
     "cad_base",
@@ -28,6 +29,7 @@ ROLES = (
     "grafana",
     "handbrake",
     "i3",
+    "k3s",
     "kicad",
     "kmod",
     "libvirt",

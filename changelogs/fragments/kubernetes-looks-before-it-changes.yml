@@ -1,0 +1,15 @@
+---
+minor_changes:
+  - >-
+    kubernetes - the package repository's signing key is checked (fingerprint, expiry) before the repository is
+    written; new settings ``kubernetes_repo_key_url``, ``kubernetes_repo_key_fingerprint`` and
+    ``kubernetes_repo_key_warning_days``. Helm is installed after the repository is set.
+bugfixes:
+  - kubernetes - every check of the machine runs before swap, kernel settings or kubelet are changed.
+  - >-
+    kubernetes - the kernel settings files are named ``99-cookscodeinc-kubernetes.conf`` and
+    ``cookscodeinc-kubernetes.conf``; a copy with the same content under another name is removed. Calico CRDs are
+    applied with the field manager ``cookscodeinc-kubernetes``.
+  - >-
+    kubernetes - an older copy of the repository signing key is replaced in the rpm database also where rpm names it
+    after the whole fingerprint, and a second kernel settings file written by an earlier version is removed.

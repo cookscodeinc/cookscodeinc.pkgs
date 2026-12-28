@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Copy of AWX's newest dump every night
+
+[Timer]
+OnCalendar=*-*-* {{ awx_copy_time }}:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
