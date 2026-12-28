@@ -11,11 +11,11 @@ Maintained by **Jared W. Cook** as part of the core infrastructure and container
 
 `ssh_deny_users` (default `[]`): literal local account names denied
 inbound SSH authentication, including forwarding and subsystem sessions.
-For a dedicated agent account, set:
+For an account that must never sign in over SSH, set:
 
 ```yaml
 ssh_deny_users:
-  - "agent"
+  - "robot"
 ```
 
 Keep the list in host or group configuration so subsequent SSH role

@@ -25,9 +25,9 @@ def test_ssh_denial_is_explicit_and_opt_in() -> None:
         },
     }
     assert "DenyUsers" not in template.render(**context)
-    context["ssh_deny_users"] = ["agent", "ai-agent-worker"]
+    context["ssh_deny_users"] = ["robot", "backup-worker"]
     rendered = template.render(**context)
-    assert rendered.splitlines().count("DenyUsers agent ai-agent-worker") == 1
+    assert rendered.splitlines().count("DenyUsers robot backup-worker") == 1
     tasks = yaml.safe_load((ROLE / "tasks/configure/01_seed.yml").read_text())
     assert tasks[0]["ansible.builtin.assert"]["that"]
     assert tasks[2]["ansible.builtin.template"]["validate"] == "/usr/sbin/sshd -t -f %s"

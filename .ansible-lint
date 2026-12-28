@@ -23,6 +23,7 @@
 exclude_paths:
   - .git
   - .github/workflows
+  - .forgejo/workflows
   - .venv
   - .venv/
   - .pre-commit-config.yaml
