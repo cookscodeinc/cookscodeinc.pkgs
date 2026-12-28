@@ -2,8 +2,8 @@
 minor_changes:
   - >-
     xfce - new ``xfce_screen_locker`` option. ``xfce4-screensaver`` installs Xfce's in-session locker and removes
-    light-locker, which locks by switching to a lightdm greeter on a separate display (VT); on one workstation (NVIDIA)
-    the switch back after unlocking left a black screen (decided). Empty (the default) leaves the locker
+    light-locker, which locks by switching to a lightdm greeter on a separate display (VT); on an NVIDIA workstation
+    the switch back after unlocking left a black screen. Empty (the default) leaves the locker
     alone. ``--tags=xfce_screen_locker`` runs only this part.
   - >-
     xfce - the role follows the collection's role pattern (kerberos, openldap): ``tasks/preflight/`` (state, screen

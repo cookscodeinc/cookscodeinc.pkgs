@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""dhcpd on ISC Kea: the generated configuration, Kea's own checks, secrets kept out of logs (decided)."""
+"""dhcpd on ISC Kea: the generated configuration, Kea's own checks, secrets kept out of logs."""
 
 import json
 import os
@@ -206,7 +206,7 @@ def test_defaults_match_the_argument_specs() -> None:
 
 
 def test_role_pattern_layout_checks_the_state_on_every_run() -> None:
-    """Batch 2 (decided): the state check used to run only for present, so a typo in dhcpd_state did
+    """Batch 2: the state check used to run only for present, so a typo in dhcpd_state did
     nothing at all instead of stopping the run."""
     main = load("tasks/main.yml")
     names = [

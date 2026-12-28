@@ -10,8 +10,7 @@ minor_changes:
 breaking_changes:
   - >-
     rustup - ``rustup_state: absent`` now uninstalls rustup and every toolchain (``rustup self uninstall``); it used to
-    do nothing. ``teardown`` also removes what is left of ``~/.cargo`` and ``~/.rustup`` (decided: "follow
-    the correct pattern").
+    do nothing. ``teardown`` also removes what is left of ``~/.cargo`` and ``~/.rustup``.
 bugfixes:
   - >-
     rustup - the installer ran on every run; it now runs only while ``~/.cargo/bin/rustup`` is missing.

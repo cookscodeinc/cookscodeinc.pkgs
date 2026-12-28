@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Offline checks for the rbenv and rustup roles after the role pattern cleanup (decided, batch 2): the
+"""Offline checks for the rbenv and rustup roles after the role pattern cleanup: the
 three lifecycle states with a real absent (owner: "follow the correct pattern"), preflight first, and installers that
 run only while the tool is missing."""
 

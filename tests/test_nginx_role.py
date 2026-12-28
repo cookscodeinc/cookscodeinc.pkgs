@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""cookscodeinc.pkgs.nginx follows the role standards and takes its sites from the inventory (decided)."""
+"""cookscodeinc.pkgs.nginx follows the role standards and takes its sites from the inventory."""
 
 import re
 from pathlib import Path
