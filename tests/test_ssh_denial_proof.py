@@ -22,9 +22,7 @@ printf 'port 22\\n{lines}usepam yes\\n'
 """
 
 
-def run(
-    place: Path, denied_by_the_server: list[str], asked_for: list[str]
-) -> subprocess.CompletedProcess[str]:
+def run(place: Path, denied_by_the_server: list[str], asked_for: list[str]) -> subprocess.CompletedProcess[str]:
     role = place / "roles/ssh"
     shutil.copytree(ROOT / "roles/ssh", role)
     steps = role / "tasks/configure/02_verify.yml"
@@ -33,9 +31,7 @@ def run(
     text = text.replace('"/usr/sbin/sshd"', f'"{place}/sshd"')
     steps.write_text(text.replace("become: true", "become: false"), encoding="utf-8")
     lines = "".join(f"denyusers {name}\\n" for name in denied_by_the_server)
-    (place / "sshd").write_text(
-        SSHD.format(folder=place, lines=lines), encoding="utf-8"
-    )
+    (place / "sshd").write_text(SSHD.format(folder=place, lines=lines), encoding="utf-8")
     (place / "sshd").chmod(0o755)
     play = [
         {
@@ -88,18 +84,14 @@ def test_every_name_is_asked_and_refused(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("server", [[], ["robot"], ["robot", "backup2"]])
-def test_a_name_the_server_does_not_refuse_stops_the_run(
-    tmp_path: Path, server: list[str]
-) -> None:
+def test_a_name_the_server_does_not_refuse_stops_the_run(tmp_path: Path, server: list[str]) -> None:
     done = run(tmp_path, server, ["robot", "backup"])
     assert done.returncode != 0
     assert "does not refuse backup" in done.stdout
 
 
 def test_the_proof_comes_after_the_service_and_only_with_names() -> None:
-    steps = yaml.safe_load(
-        (ROOT / "roles/ssh/tasks/configure/main.yml").read_text(encoding="utf-8")
-    )
+    steps = yaml.safe_load((ROOT / "roles/ssh/tasks/configure/main.yml").read_text(encoding="utf-8"))
     assert [step["ansible.builtin.include_tasks"] for step in steps] == [
         "01_seed.yml",
         "02_verify.yml",
