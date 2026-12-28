@@ -7,16 +7,3 @@
       - vagrant_pkg_names | length > 0
     fail_msg: "vars/{{ ansible_facts['os_family'] | lower }}.yml lists no vagrant packages."
     quiet: true
-
-- name: Require every enabled box to be one the role knows
-  ansible.builtin.assert:
-    that:
-      - vagrant_unknown_boxes | length == 0
-    fail_msg: >-
-      vagrant_enabled_boxes names boxes that are not in vagrant_boxes (vars/vms/): {{ vagrant_unknown_boxes }}
-    quiet: true
-  vars:
-    vagrant_unknown_boxes: >-
-      {{ vagrant_enabled_boxes | map(attribute='server_vars') | difference(vagrant_boxes | map(attribute='server_vars'))
-         | list }}
-  when: vagrant_state == 'present'

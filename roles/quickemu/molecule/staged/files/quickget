@@ -18,5 +18,5 @@ else
   iso "$name/$name.iso"
   iso "$name/virtio-win.iso"
 fi
-printf '%s\n' '#!/usr/bin/quickemu --vm' 'guest_os="windows"' "disk_img=\"$name/disk.qcow2\"" \
+printf '%s\n' 'guest_os="windows"' "disk_img=\"$name/disk.qcow2\"" \
   "iso=\"$name/$name.iso\"" "fixed_iso=\"$name/virtio-win.iso\"" > "$name.conf"

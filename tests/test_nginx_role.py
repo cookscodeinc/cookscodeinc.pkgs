@@ -178,29 +178,6 @@ def test_the_known_site_keys_are_the_documented_ones() -> None:
     assert read - {"acme_root"} == known - {"name"}  # acme_root: only in a macro that nothing calls
 
 
-@pytest.mark.parametrize(
-    ("machine", "server_name", "root", "location"),
-    [
-        ("mixxx-server", "mixxx.example.test", "/var/www/mixxx", "/stream/"),
-        ("plex-server", "plex.example.test", "/var/lib/plexmediaserver", "/"),
-        ("pxeboot-server", "pxeboot.example.test", "/var/www/html/pxe", "/"),
-        ("web-server", "_", "/var/www/html", "/"),
-    ],
-)
-def test_vm_definitions_keep_their_sites(machine: str, server_name: str, root: str, location: str) -> None:
-    """The VM definitions named a built-in site file before; now each passes that site itself, with the same values."""
-    text = (ROLE.parent / f"vagrant/vars/vms/{machine}.yml").read_text(encoding="utf-8")
-    (role,) = yaml.safe_load(text)["vagrant_roles"]
-    (entry,) = role["vars"]["nginx_sites"]
-    keys = load("vars/main.yml")
-    assert set(entry) <= {*keys["nginx_site_only_keys"], *keys["nginx_location_keys"]}
-    conf = render("nginx_site.j2", nginx_site=entry)
-    for line in ("listen 80;", f"server_name {server_name};", f"root {root};", f"location {location} {{"):
-        assert line in conf
-    for line in ("autoindex on;", "autoindex_exact_size off;", "autoindex_localtime on;"):
-        assert line in conf
-
-
 def test_every_loop_names_its_variable_and_has_a_label() -> None:
     for path in sorted((ROLE / "tasks").rglob("*.yml")):
         tasks = yaml.safe_load(path.read_text(encoding="utf-8"))

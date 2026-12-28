@@ -10,7 +10,7 @@
 # ====================================================================
 # PHASE 2: REPOSITORY, PLUGINS AND DOWNLOADED BOXES
 # ====================================================================
-# VMs already created stay in VirtualBox: destroying a VM is never a side effect of removing Vagrant.
+# Machines made with Vagrant stay: destroying a VM is never a side effect of removing Vagrant.
 - name: Remove the HashiCorp repository and its key
   ansible.builtin.file:
     path: "{{ vagrant_leftover }}"

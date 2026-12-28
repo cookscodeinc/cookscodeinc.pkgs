@@ -36,23 +36,6 @@ def test_teardown_never_destroys_vms() -> None:
     assert "{{ sudo_user_home }}/.vagrant.d" in text
 
 
-def test_every_enabled_box_must_exist() -> None:
-    checks = load("tasks/preflight/02_packages.yml")
-    boxes = next(
-        t
-        for t in checks
-        if t["name"] == "Require every enabled box to be one the role knows"
-    )
-    assert boxes["ansible.builtin.assert"]["that"] == [
-        "vagrant_unknown_boxes | length == 0"
-    ]
-    known = {
-        box["server_vars"]
-        for box in yaml.safe_load((ROLE / "vars/main.yml").read_text())["vagrant_boxes"]
-    }
-    assert known <= {path.name for path in (ROLE / "vars/vms").glob("*.yml")}
-
-
 def test_plugin_diagnostics_only_with_debug() -> None:
     """The diagnostic dump ran on every install and failed as root (no plugin list registered)."""
     plugins = load("tasks/configure/02_plugins.yml")
@@ -60,32 +43,3 @@ def test_plugin_diagnostics_only_with_debug() -> None:
         t for t in plugins if t["name"] == "Show the installed and requested plugins"
     )
     assert show["when"] == ["vagrant_debug | bool", 'sudo_user != "root"']
-
-
-def test_vm_steps_keep_their_includes() -> None:
-    create = (ROLE / "tasks/configure/vms/create.yml").read_text(encoding="utf-8")
-    assert (
-        "include_tasks: directory.yml" in create
-        and "include_tasks: files.yml" in create
-    )
-    vms = load("tasks/configure/vms/main.yml")
-    assert [t["ansible.builtin.include_tasks"] for t in vms] == [
-        "create.yml",
-        "admin_user.yml",
-    ]
-
-
-def test_vm_definitions_pass_only_settings_their_roles_have() -> None:
-    """A setting a role no longer has is ignored without a word, and the VM silently loses what it asked for."""
-    seen = 0
-    for path in sorted((ROLE / "vars/vms").glob("*.yml")):
-        for entry in yaml.safe_load(path.read_text(encoding="utf-8")).get("vagrant_roles") or []:
-            collection, _, name = entry["role"].rpartition(".")
-            if collection != "cookscodeinc.pkgs":
-                continue
-            spec = ROLE.parent / name / "meta/argument_specs.yml"
-            options = yaml.safe_load(spec.read_text(encoding="utf-8"))["argument_specs"]["main"]["options"]
-            unknown = sorted(set(entry.get("vars") or {}) - set(options))
-            assert not unknown, f"{path.name} passes settings {entry['role']} does not have: {unknown}"
-            seen += 1
-    assert seen >= 4

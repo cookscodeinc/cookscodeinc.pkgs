@@ -1,7 +1,0 @@
-#!/bin/sh
-# Stand-in for quickget (staged scenario only): writes the .conf and guest folder quickget would.
-set -eu
-name="$1-$2${3:+-$3}"
-mkdir -p "$name"
-printf '%s\n' '#!/usr/bin/quickemu --vm' 'guest_os="windows"' "disk_img=\"$name/disk.qcow2\"" \
-  "iso=\"$name/$name.iso\"" 'tpm="on"' > "$name.conf"

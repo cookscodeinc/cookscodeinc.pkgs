@@ -67,7 +67,7 @@ def test_defaults_and_specification_agree() -> None:
 
 def test_guest_downloads_start_no_virtual_machine() -> None:
     """Owner decision 2026-12-14 (B1): for agent VMs quickget only acquires the OS and libvirt runs the VM, so the
-    guest download starts nothing (running VMs is the separate, optional quickemu_vms feature).
+    guest download starts nothing.
     """
     for name in ("tasks/configure/02_guests.yml", "tasks/configure/guest.yml"):
         text = (ROLE / name).read_text(encoding="utf-8")

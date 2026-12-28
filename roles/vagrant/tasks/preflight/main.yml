@@ -8,6 +8,6 @@
 - name: Check the vagrant lifecycle state
   ansible.builtin.import_tasks: 01_state.yml
 
-# ── PHASE 2: package names and enabled boxes ──────────────────────────────────
-- name: Check the vagrant packages and enabled boxes
+# ── PHASE 2: package names ──────────────────────────────────
+- name: Check the vagrant packages
   ansible.builtin.import_tasks: 02_packages.yml

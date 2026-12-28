@@ -1,0 +1,10 @@
+---
+removed_features:
+  - >-
+    vagrant - the role installs Vagrant and its plugins only. Making virtual machines is gone
+    (``vagrant_enabled_boxes``, the VM definitions, the Vagrantfile templates and the second play of
+    ``playbooks/vagrant.yml``): virtual machines are made by the collection that manages them.
+  - >-
+    quickemu - the role downloads guests only; the services that ran virtual machines (``quickemu_vms``) are gone.
+  - >-
+    virtualbox - removed an unused play from the role's task folder.

@@ -5,8 +5,3 @@
 # ── PHASE 2: Vagrant plugins for the desktop user ─────────────────────────────
 - name: Install the Vagrant plugins
   ansible.builtin.include_tasks: 02_plugins.yml
-
-# ── PHASE 3: the enabled VMs (vagrant_enabled_boxes) ──────────────────────────
-- name: Create the enabled VMs
-  ansible.builtin.include_tasks: 03_vms.yml
-  when: vagrant_enabled_boxes | length > 0
