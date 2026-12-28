@@ -15,7 +15,7 @@ argument_specs:
       cloudflare_ddns_zone:
         type: "str"
         default: ""
-        description: "The Cloudflare zone, e.g. cookscodehq.com."
+        description: "The Cloudflare zone, e.g. example.com."
       cloudflare_ddns_records:
         type: "list"
         elements: "str"

@@ -3,7 +3,7 @@
 ---
 # Keeps DNS-only (not proxied) A records on Cloudflare pointed at this network's current public IPv4 address.
 cloudflare_ddns_state: "present"
-# The Cloudflare zone and the full names to keep, e.g. zone cookscodehq.com, records [headscale.cookscodehq.com].
+# The Cloudflare zone and the full names to keep, e.g. zone example.com, records [headscale.example.com].
 cloudflare_ddns_zone: ""
 cloudflare_ddns_records: []
 # API token with only Zone > DNS > Edit on that one zone (supply through encrypted inventory). Never logged.
