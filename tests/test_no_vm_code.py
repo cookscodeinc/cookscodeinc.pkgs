@@ -3,7 +3,7 @@
 """No code that makes, starts, recovers or removes a virtual machine in this collection.
 
 This file is the same in every collection that has it. It reads roles, playbooks and plugins without their comments
-and guides, and there is no list of exceptions. What counts as code for virtual machines:
+and guides, and there is no list of exceptions. Only files that Git tracks are read. What counts as code for virtual machines:
 
 - a command, module or role that makes, starts, changes or removes one (MAKES);
 - a file or folder that is named for them (NAMED);
@@ -17,12 +17,15 @@ Code that runs inside a virtual machine is not meant: it stays in the role it be
 
 import ast
 import io
+import os
 import re
 import shutil
+import subprocess
 import tokenize
 from collections import Counter
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +50,28 @@ PACKAGES = {"pkgs", "source", "flatpak", "snap"}
 SETTINGS = {"defaults", "vars", "meta"}
 
 
+# Set by Git for the commands of a hook: they would point Git somewhere else than the folder asked about.
+ELSEWHERE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+
+
+def git(root: Path, *args: str) -> bytes:
+    env = {key: value for key, value in os.environ.items() if key not in ELSEWHERE}
+    return subprocess.run(["git", "-C", str(root), *args], env=env, capture_output=True, check=True).stdout
+
+
+def tracked(root: Path) -> list[str]:
+    """The files Git tracks in roles, playbooks and plugins. Without that list the check fails: it never passes by
+    reading nothing."""
+    try:
+        listed = git(root, "ls-files", "-z", "--", "roles", "playbooks", "plugins")
+    except (OSError, subprocess.CalledProcessError) as error:
+        why = getattr(error, "stderr", b"") or str(error).encode()
+        raise AssertionError(f"Git gave no list of the files in {root}: {why.decode(errors='replace')}") from error
+    files = [os.fsdecode(name) for name in listed.split(b"\0") if name]
+    assert files, f"Git tracks no file in roles, playbooks or plugins of {root}: nothing would be checked"
+    return files
+
+
 def code(path: Path) -> str:
     """The file without comments; a Python file also without its docstrings. Guides and what is no text are empty."""
     if path.suffix in {".md", ".svg", ".pyc"} or "docs" in path.parts:
@@ -64,11 +89,7 @@ def code(path: Path) -> str:
             row = token.start[0] - 1
             lines[row] = lines[row][: token.start[1]]
     for node in ast.walk(ast.parse(text)):
-        if (
-            isinstance(node, ast.Expr)
-            and isinstance(node.value, ast.Constant)
-            and isinstance(node.value.value, str)
-        ):
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
             for row in range(node.lineno - 1, node.end_lineno or node.lineno):
                 lines[row] = ""
     return "\n".join(lines)
@@ -91,22 +112,17 @@ def reason(path: str, text: str, collection: str) -> str:
     return f"uses {' '.join(match.group(0).split())}" if match else ""
 
 
-def found(root: Path) -> dict[str, str]:
-    """Every file with code for virtual machines, with the reason."""
+def found(root: Path, files: list[str] | None = None) -> dict[str, str]:
+    """Every file with code for virtual machines, with the reason. files: the paths to read, if not what Git tracks."""
     galaxy = yaml.safe_load((root / "galaxy.yml").read_text(encoding="utf-8"))
     block = BLOCKS.get(galaxy["name"])
     texts: dict[str, str] = {}
-    for top in ("roles", "playbooks", "plugins"):
-        for path in sorted((root / top).rglob("*")):
-            inside = path.relative_to(root).parts
-            own_block = block and top == "roles" and block.fullmatch(inside[1])
-            if path.is_file() and "__pycache__" not in inside and not own_block:
-                texts["/".join(inside)] = code(path)
-    hits = {
-        path: why
-        for path, text in texts.items()
-        if (why := reason(path, text, galaxy["name"]))
-    }
+    for name in tracked(root) if files is None else files:
+        inside, path = name.split("/"), root / name
+        own_block = block and inside[0] == "roles" and block.fullmatch(inside[1])
+        if path.is_file() and not own_block:
+            texts[name] = code(path)
+    hits = {path: why for path, text in texts.items() if (why := reason(path, text, galaxy["name"]))}
     users: dict[str, set[str]] = {}
     for role in {path.split("/")[1] for path in hits if path.startswith("roles/")}:
         near = [p for p in texts if p.startswith((f"roles/{role}/", "playbooks/"))]
@@ -122,11 +138,7 @@ def found(root: Path) -> dict[str, str]:
                 and SETTINGS.isdisjoint(other.split("/"))
                 and any(name in texts[other] for name in mine)
             }
-    while only := {
-        path
-        for path, by in users.items()
-        if path not in hits and by and by <= hits.keys()
-    }:
+    while only := {path for path, by in users.items() if path not in hits and by and by <= hits.keys()}:
         hits |= {path: f"is used only by {min(users[path])}" for path in only}
     return hits
 
@@ -146,6 +158,8 @@ def planted(tmp_path: Path, collection: str, files: dict[str, str]) -> set[str]:
     for path, text in {"galaxy.yml": f"name: {collection}\n", **files}.items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_text(text, encoding="utf-8")
+    git(root, "init", "-q")
+    git(root, "add", "-f", ".")
     return set(found(root))
 
 
@@ -217,3 +231,27 @@ def test_the_check_passes_what_is_no_such_code(tmp_path: Path) -> None:
     }
     for collection in sorted(PACKAGES):
         assert planted(tmp_path, collection, install) == set()
+
+
+def test_only_what_git_tracks_is_read(tmp_path: Path) -> None:
+    root = tmp_path / "collection"
+    assert planted(tmp_path, "collection", {"roles/app/tasks/main.yml": "[]\n"}) == set()
+    (root / "galaxy.yml").write_text("name: docker\n", encoding="utf-8")
+    built = root / "plugins/example.egg-info/SOURCES.txt"
+    built.parent.mkdir(parents=True)
+    built.write_text("virsh start example\n", encoding="utf-8")
+    assert found(root) == {}
+    git(root, "add", "-f", "plugins")
+    assert set(found(root)) == {"plugins/example.egg-info/SOURCES.txt"}
+
+
+def test_no_list_from_git_is_a_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    (tmp_path / "galaxy.yml").write_text("name: example\n", encoding="utf-8")
+    (tmp_path / "roles/app/tasks").mkdir(parents=True)
+    (tmp_path / "roles/app/tasks/main.yml").write_text("[]\n", encoding="utf-8")
+    with pytest.raises(AssertionError, match="Git gave no list"):
+        found(tmp_path)
+    git(tmp_path, "init", "-q")
+    with pytest.raises(AssertionError, match="Git tracks no file"):
+        found(tmp_path)
