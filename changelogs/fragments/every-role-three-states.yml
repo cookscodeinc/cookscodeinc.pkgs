@@ -6,8 +6,8 @@ breaking_changes:
     vagrant - ``teardown`` now destroys the virtual machines the role made (each machine of ``vagrant_vms`` whose build
     folder holds the role's own Vagrantfile) and removes what was written there; ``absent`` leaves them, as before.
   - >-
-    ssh, pam - ``absent`` did nothing. It now puts the previous SSH server configuration back, and the PAM profiles back
-    to the system's defaults, as ``teardown`` does. The packages stay.
+    ssh - ``absent`` did nothing. It now puts the previous SSH server configuration back, as ``teardown`` does. The
+    packages stay.
   - >-
     bash, libvirt - ``absent`` and ``teardown`` now remove what the role installed or wrote; before, bash wrote its
     files whatever the state was, and libvirt refused both. libvirt stops before anything changes while guests are
@@ -19,7 +19,7 @@ minor_changes:
     ``absent`` of webmin no longer takes fail2ban and certbot with it, and that of i3 no longer rofi, nitrogen and
     compton.
   - >-
-    Every role has install, uninstall and teardown: the uninstall files of libvirt, pam, setupcon, ssh, bash and
+    Every role has install, uninstall and teardown: the uninstall files of libvirt, setupcon, ssh, bash and
     unifi_port_forward and the missing teardown files of 23 roles are there, and those of ansible, kmod, pulseaudio
     and setupcon do something. ``tests/test_lifecycle_states.py`` refuses a role without the three.
   - >-

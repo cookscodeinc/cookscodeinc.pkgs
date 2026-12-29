@@ -29,4 +29,3 @@ my_vagrant_roles:
   - cookscodeinc.pkgs.mixxx
 #  - cookscodeinc.pkgs.lutris # TODO: Move to flatpak version
 # TODO:
-# - cookscodeinc.pkgs.sssd

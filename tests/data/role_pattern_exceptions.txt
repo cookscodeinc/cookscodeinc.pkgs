@@ -11,10 +11,6 @@ ansible: vars/redhat.yml name without ansible_os_
 anydesk: no tasks/preflight
 anydesk: vars/debian.yml name without anydesk_os_
 apparmor: no tasks/preflight
-autofs: no tasks/preflight
-autofs: no tasks/state/install.yml
-autofs: no tasks/state/teardown.yml
-autofs: no tasks/state/uninstall.yml
 bash: no tasks/preflight
 bash: no tasks/state/install.yml
 bash: no tasks/state/teardown.yml
@@ -69,7 +65,6 @@ grafana: no tasks/state/install.yml
 grafana: no tasks/state/teardown.yml
 grafana: no tasks/state/uninstall.yml
 grafana: vars/debian.yml name without grafana_os_
-gssproxy: no tasks/preflight
 helm: no tasks/preflight
 helm: vars/debian.yml name without helm_os_
 helm: vars/ubuntu.yml name without helm_os_
@@ -82,10 +77,6 @@ i3: vars/redhat.yml name without i3_os_
 jellyfin: vars/archlinux.yml name without jellyfin_os_
 jellyfin: vars/debian.yml name without jellyfin_os_
 jellyfin: vars/redhat.yml name without jellyfin_os_
-kerberos: kerberos_os_admin_line unused in vars/main.yml
-kerberos: kerberos_os_admin_regexp unused in vars/main.yml
-kerberos: vars/archlinux.yml name without kerberos_os_
-kerberos: vars/redhat.yml name without kerberos_os_
 kicad: no tasks/preflight
 kicad: vars/fedora.yml name without kicad_os_
 kicad: vars/ubuntu.yml name without kicad_os_
@@ -134,21 +125,15 @@ nano: no tasks/state/teardown.yml
 nano: no tasks/state/uninstall.yml
 naps: no tasks/preflight
 naps: vars/debian.yml name without naps_os_
-nfs_utils: no tasks/preflight
-nfs_utils: vars/archlinux.yml name without nfs_utils_os_
-nfs_utils: vars/debian.yml name without nfs_utils_os_
-nfs_utils: vars/redhat.yml name without nfs_utils_os_
 nvidia: no tasks/preflight
 nvidia: vars/debian.yml name without nvidia_os_
 nvidia_container_toolkit: no tasks/preflight
 nvidia_container_toolkit: vars/debian.yml name without nvidia_container_toolkit_os_
 nvm: no tasks/preflight
-openldap: vars/archlinux.yml name without openldap_os_
 openvpn: no tasks/preflight
 openvpn: no tasks/state/install.yml
 openvpn: no tasks/state/teardown.yml
 openvpn: no tasks/state/uninstall.yml
-pam: no tasks/preflight
 podman: no tasks/preflight
 postfix: tasks/main.yml does not load vars/<os_family>.yml
 postfix: vars/debian.yml name without postfix_os_
@@ -193,18 +178,11 @@ rust: no tasks/state/install.yml
 rust: no tasks/state/teardown.yml
 rust: no tasks/state/uninstall.yml
 rust: vars/debian.yml name without rust_os_
-samba: no tasks/state/install.yml
-samba: no tasks/state/teardown.yml
-samba: no tasks/state/uninstall.yml
-samba: vars/archlinux.yml name without samba_os_
-samba: vars/debian.yml name without samba_os_
-samba: vars/redhat.yml name without samba_os_
 sdkman: no tasks/preflight
 server_base: no tasks/preflight
 setupcon: no tasks/preflight
 snap: no tasks/preflight
 ssh: no tasks/preflight
-sssd: no tasks/preflight
 systemd_resolved: no tasks/preflight
 systemd_resolved: no tasks/state/install.yml
 systemd_resolved: no tasks/state/teardown.yml
