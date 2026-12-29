@@ -12,7 +12,7 @@ argument_specs:
         type: "str"
         required: false
         default: "present"
-        choices: ["present", "absent"]
+        choices: ["present", "absent", "teardown"]
         description: "The desired deployment state of WireGuard configuration files and services."
 
       wireguard_interface:

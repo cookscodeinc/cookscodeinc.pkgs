@@ -6,7 +6,7 @@
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `tftpd_hpa_state` | str | `present` installs; `absent` and `teardown` uninstall the packages. Choices: `present`, `absent`, `teardown`. | `"present"` |
+| `tftpd_hpa_state` | str | `present` installs and configures; `absent` uninstalls; `teardown` also deletes the configuration file. The served files stay. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `tftpd_hpa_port` | str | Service port; retains the existing default value type. | `"69"` |
 | `tftpd_hpa_options` | str | Service command-line options. | `"--secure -c"` |
 | `tftpd_hpa_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |

@@ -6,7 +6,7 @@ Bash (Bourne-Again Shell) is a powerful Unix shell and command language, acting 
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `bash_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `bash_state` | str | `present` writes `~/.bashrc` and `~/.bash_aliases`; `absent` removes the `EDITOR` line; `teardown` also removes `~/.bash_aliases` and puts the `.bashrc` from before the role back when there is a copy of it. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `bash_user_name` | str | Account name for the generated user configuration. | `"{{ ansible_user_id }}"` |
 | `bash_user_group` | str | Group for the generated user configuration. | `"{{ ansible_user_id }}"` |
 | `bash_user_home` | str | Home directory for the generated user configuration. | `"{{ ansible_env.HOME }}"` |

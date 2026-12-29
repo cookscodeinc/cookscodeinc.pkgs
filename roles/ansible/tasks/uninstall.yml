@@ -1,3 +1,8 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# python3-cffi-backend stays: apt and dnf would take every Python program with it that uses python3-cryptography.
+- name: Uninstall Ansible package and dependencies.
+  ansible.builtin.package:
+    name: "{{ ansible_pkg_names | difference(['python3-cffi-backend']) }}"
+    state: absent

@@ -52,7 +52,7 @@ def test_rules_are_matched_by_name_and_changed_only_when_different() -> None:
     update = rules["Update {{ rule.name }}"]
     assert any("!= __unifi_wanted" in condition for condition in update["when"])
     delete = rules["Delete {{ rule.name }}"]
-    assert "unifi_port_forward_state == 'absent'" in delete["when"]
+    assert "unifi_port_forward_state in ['absent', 'teardown']" in delete["when"]
     wanted = rules["Work out the change for {{ rule.name }}"]["ansible.builtin.set_fact"]["__unifi_wanted"]
     assert wanted["src"] == "{{ rule.src | default('any') }}"
     assert wanted["proto"] == "{{ rule.proto | default('tcp') }}"

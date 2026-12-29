@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Guests, their definitions and disks and the networks stay: this role never made them.
+- name: "Ensure Libvirt packages are uninstalled"
+  ansible.builtin.include_tasks: "uninstall.yml"

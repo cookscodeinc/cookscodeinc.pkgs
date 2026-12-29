@@ -12,8 +12,8 @@ argument_specs:
           - "present"
           - "absent"
           - "teardown"
-        description: "`present` installs; `absent` and `teardown` stop the service, remove the configuration file and
-          uninstall."
+        description: "`present` installs; `absent` stops the service, removes the configuration file and uninstalls;
+          `teardown` also deletes the self-signed certificate the role made. The served files stay."
       vsftpd_port:
         type: "str"
         description: "Service port; retains the existing default value type."

@@ -48,12 +48,17 @@
       register: __unifi_current
       no_log: true
 
-    - name: Apply each rule
-      ansible.builtin.include_tasks: rule.yml
-      loop: "{{ unifi_port_forward_rules }}"
-      loop_control:
-        loop_var: rule
-        label: "{{ rule.name }}"
+    - name: Create or update the rules
+      ansible.builtin.include_tasks: state/install.yml
+      when: unifi_port_forward_state == 'present'
+
+    - name: Delete the rules
+      ansible.builtin.include_tasks: state/uninstall.yml
+      when: unifi_port_forward_state == 'absent'
+
+    - name: Teardown the rules
+      ansible.builtin.include_tasks: state/teardown.yml
+      when: unifi_port_forward_state == 'teardown'
 
   always:
     - name: Sign out of the gateway

@@ -24,4 +24,8 @@
 
 - name: Uninstall Rollo
   ansible.builtin.include_tasks: uninstall.yml
-  when: rollo_state | default('present') in ['absent', 'teardown']
+  when: rollo_state | default('present') == 'absent'
+
+- name: Teardown Rollo
+  ansible.builtin.include_tasks: teardown.yml
+  when: rollo_state | default('present') == 'teardown'

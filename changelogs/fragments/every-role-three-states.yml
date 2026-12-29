@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+breaking_changes:
+  - >-
+    vagrant - ``teardown`` now destroys the virtual machines the role made (each machine of ``vagrant_vms`` whose build
+    folder holds the role's own Vagrantfile) and removes what was written there; ``absent`` leaves them, as before.
+  - >-
+    ssh, pam - ``absent`` did nothing. It now puts the previous SSH server configuration back, and the PAM profiles back
+    to the system's defaults, as ``teardown`` does. The packages stay.
+  - >-
+    ansible, bash, libvirt - ``absent`` and ``teardown`` now remove what the role installed or wrote; before, ansible
+    did nothing, bash wrote its files whatever the state was, and libvirt refused both.
+minor_changes:
+  - >-
+    Every role has install, uninstall and teardown: the uninstall files of libvirt, pam, setupcon, ssh, bash and
+    unifi_port_forward and the missing teardown files of 23 roles are there, and those of ansible, kmod, pulseaudio
+    and setupcon do something. ``tests/test_lifecycle_states.py`` refuses a role without the three.
+  - >-
+    google_chrome, grafana, lightdm, nano, pulseaudio, snap, systemd_resolved, tftpd_hpa, vsftpd, webmin - ``teardown``
+    also removes the files the role deployed or downloaded (see each README).
+bugfixes:
+  - >-
+    firewalld, google_chrome, setupcon, snap, unifi_port_forward, wireguard - the argument specification
+    refused ``teardown``.
+  - >-
+    setupcon - the removal used ``setupcon_pkg_names``, which nothing set, and removed nothing.
+  - >-
+    ssh - the removal could not read the path of the oldest ``sshd_config`` copy and failed when there was one.
+  - >-
+    pulseaudio - ``absent`` stops the service in the scope it was started in (the user's, unless system-wide).
+  - >-
+    systemd_resolved - ``absent`` no longer uninstalls the package ``systemd`` on Ubuntu; the service is stopped.

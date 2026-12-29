@@ -16,7 +16,7 @@ on fresh hosts. Existing host service configuration is not managed here.
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `libvirt_state` | str | Install or retain host packages; present only. | `"present"` |
+| `libvirt_state` | str | `present` installs the packages; `absent` and `teardown` uninstall them (see Removal). | `"present"` |
 | `libvirt_debug` | bool | Display non-sensitive package installation details. | `false` |
 | `libvirt_offline` | bool | Enable authenticated offline lab installation. | `false` |
 | `libvirt_offline_bundle_dir` | str | Controller directory containing the reviewed package bundle. | `""` |
@@ -58,10 +58,18 @@ is removed on completion or failure.
 
 Use `cookscodeinc.utils.libvirt_guest` separately for reviewed guest
 provisioning. Hardware virtualization and guest OS support are checked
-during guest preflight. The package role does not remove or purge shared
-hypervisor dependencies, modify firewall policy, grant agent access to
-Libvirt or configure existing guests. Removal needs a separate reviewed
-host retirement procedure because other guests may depend on the packages.
+during guest preflight. The package role does not modify firewall policy,
+grant agent access to Libvirt or configure existing guests.
+
+## Removal
+
+`libvirt_state: absent` and `teardown` uninstall the packages of the role
+(with `libvirt_image_inspection: true` also libguestfs-tools). Guests, their
+definitions and disks, networks and the settings under `/etc/libvirt` stay,
+but nothing can start or manage a guest afterwards: remove the guests first.
+Installed stay `gpgv`, `ubuntu-keyring`, `iproute2`, `nftables` and
+`openssh-client`, which the system uses without Libvirt too, and the
+diagnostic packages of the offline installation.
 
 ## Author Information
 

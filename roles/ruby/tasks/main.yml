@@ -25,4 +25,8 @@
 
 - name: Uninstall Ruby
   ansible.builtin.include_tasks: uninstall.yml
-  when: ruby_state | default('present') in ['absent', 'teardown']
+  when: ruby_state | default('present') == 'absent'
+
+- name: Teardown Ruby
+  ansible.builtin.include_tasks: teardown.yml
+  when: ruby_state | default('present') == 'teardown'

@@ -12,7 +12,8 @@ argument_specs:
           - "present"
           - "absent"
           - "teardown"
-        description: "`present` installs; `absent` and `teardown` uninstall the packages."
+        description: "`present` installs and configures; `absent` uninstalls; `teardown` also deletes the
+          configuration file. The served files stay."
       tftpd_hpa_port:
         type: "str"
         description: "Service port; retains the existing default value type."

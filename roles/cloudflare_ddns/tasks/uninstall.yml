@@ -28,10 +28,3 @@
     loop_var: path
   notify: Reload systemd after removing the DNS updater units
   become: true
-
-- name: Remove the stored token (teardown)
-  ansible.builtin.file:
-    path: "{{ cloudflare_ddns_directory }}"
-    state: "absent"
-  when: cloudflare_ddns_state == 'teardown'
-  become: true

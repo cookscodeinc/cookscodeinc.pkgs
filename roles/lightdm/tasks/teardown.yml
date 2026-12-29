@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure LightDM is stopped and uninstalled
+  ansible.builtin.include_tasks: uninstall.yml
+  when: lightdm_pkg_names[0] in ansible_facts.packages
+
+- name: Collect running user facts
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.general
+    tasks_from: sudo_user_facts.yml
+  when: sudo_user is not defined
+
+- name: Remove the configuration files the role deployed
+  ansible.builtin.file:
+    path: "{{ lightdm_conf }}"
+    state: absent
+  loop:
+    - "{{ lightdm_file.config }}"
+    - "{{ sudo_user_home }}/{{ lightdm_file.xsession }}"
+  loop_control:
+    loop_var: lightdm_conf
+    label: "Removing: {{ lightdm_conf }}"
+
+- name: Look for the default display manager file (Debian/Ubuntu only)
+  ansible.builtin.stat:
+    path: /etc/X11/default-display-manager
+  register: lightdm_default
+  when: ansible_facts['os_family'] | lower == "debian"
+
+- name: Read the default display manager
+  ansible.builtin.slurp:
+    src: /etc/X11/default-display-manager
+  register: lightdm_default_text
+  when:
+    - ansible_facts['os_family'] | lower == "debian"
+    - lightdm_default.stat.exists
+
+# Another display manager that was chosen since stays the default.
+- name: Remove LightDM as the default display manager
+  ansible.builtin.file:
+    path: /etc/X11/default-display-manager
+    state: absent
+  when:
+    - ansible_facts['os_family'] | lower == "debian"
+    - lightdm_default.stat.exists
+    - (lightdm_default_text.content | b64decode | trim) == "/usr/sbin/lightdm"

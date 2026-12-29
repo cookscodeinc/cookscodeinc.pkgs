@@ -21,7 +21,7 @@
 ### Operational States Explained
 
 * **`present`**: Ensures targeted security modules are installed and safely registers active profile lines into standard stack configurations.
-* **`absent` & `teardown`**: Reverts core authorization rules back to clean native OS stack shapes and strips active MFA custom constraints.
+* **`absent` & `teardown`**: Reverts core authorization rules back to clean native OS stack shapes and strips active MFA custom constraints. `teardown` also removes the profile files the role deployed. The packages stay: every sign-in runs on them.
 
 ## Configuration Examples
 

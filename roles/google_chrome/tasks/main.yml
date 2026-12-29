@@ -18,5 +18,5 @@
   when: google_chrome_state | default('present') == 'absent'
 
 - name: Teardown Google Chrome Web Browser
-  ansible.builtin.include_tasks: "state/uninstall.yml"
+  ansible.builtin.include_tasks: "state/teardown.yml"
   when: google_chrome_state | default('present') == 'teardown'

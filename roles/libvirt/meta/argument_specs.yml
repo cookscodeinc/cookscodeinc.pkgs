@@ -7,8 +7,9 @@ argument_specs:
     options:
       libvirt_state:
         type: "str"
-        description: "Install or retain host packages. Shared hypervisor removal is intentionally unsupported."
-        choices: ["present"]
+        description: "`present` installs the packages; `absent` and `teardown` uninstall them and leave guests, their
+          disks and networks, and the packages the system itself needs."
+        choices: ["present", "absent", "teardown"]
         default: "present"
       libvirt_debug:
         type: "bool"

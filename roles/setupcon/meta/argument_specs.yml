@@ -11,8 +11,9 @@ argument_specs:
       setupcon_state:
         type: "str"
         default: "present"
-        choices: ["present", "absent"]
-        description: "The administrative state of the console-setup configurations."
+        choices: ["present", "absent", "teardown"]
+        description: "The administrative state of the console-setup configurations: `present` writes them; `absent`
+          and `teardown` remove both files. The packages belong to the system and stay."
 
       setupcon_active_consoles:
         type: "str"

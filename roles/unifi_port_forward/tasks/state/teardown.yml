@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Nothing is installed on the gateway: the rules are all there is.
+- name: Delete the rules
+  ansible.builtin.include_tasks: uninstall.yml

@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure systemd-resolved is stopped and uninstalled
+  ansible.builtin.include_tasks: uninstall.yml
+  when: systemd_resolved_pkg_names[0] in ansible_facts.packages
+
+- name: Remove the custom DNS drop-in configuration
+  ansible.builtin.file:
+    path: "{{ systemd_resolved_directory.conf }}/10-dns-overrides.conf"
+    state: absent
+
+- name: Look at /etc/resolv.conf
+  ansible.builtin.stat:
+    path: "{{ systemd_resolved_file.system_resolv }}"
+  register: systemd_resolved_link
+
+# The stub is gone with the service. A resolv.conf that is no link of this role stays.
+- name: Remove the link from /etc/resolv.conf to the resolved stub
+  ansible.builtin.file:
+    path: "{{ systemd_resolved_file.system_resolv }}"
+    state: absent
+  when:
+    - systemd_resolved_link.stat.islnk | default(false)
+    - systemd_resolved_link.stat.lnk_target == systemd_resolved_file.stub_resolv
+
+- name: Remove the host's own line from /etc/hosts
+  ansible.builtin.lineinfile:
+    path: "{{ systemd_resolved_file.hosts }}"
+    line: "{{ systemd_resolved_host_entry_address }}\t{{ systemd_resolved_host_entry_names | join(' ') }}"
+    state: absent
+  when: systemd_resolved_manage_host_entry | bool

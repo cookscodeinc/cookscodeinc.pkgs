@@ -12,7 +12,8 @@ argument_specs:
           - "present"
           - "absent"
           - "teardown"
-        description: "`present` installs; `absent` and `teardown` uninstall the packages."
+        description: "`present` installs and writes each user's `~/.nanorc`; `absent` uninstalls; `teardown` also
+          deletes each `~/.nanorc`."
       nano_debug:
         type: "bool"
         description: "Display the requested role state without exposing configuration secrets."

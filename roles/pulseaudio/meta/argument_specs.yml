@@ -7,8 +7,10 @@ argument_specs:
     options:
       pulseaudio_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
         default: "present"
+        choices: ["present", "absent", "teardown"]
+        description: "`present` installs and configures; `absent` stops the service and uninstalls; `teardown` also
+          removes the configuration files the role deployed."
       pulseaudio_enable_network:
         type: "bool"
         description: "Enable network access."

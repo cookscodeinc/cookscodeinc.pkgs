@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure Grafana is stopped and uninstalled
+  ansible.builtin.include_tasks: uninstall.yml
+  when: grafana_pkg_names[0] in ansible_facts.packages
+
+- name: Remove the Grafana repository and its key
+  ansible.builtin.file:
+    path: "{{ grafana_repo_path }}"
+    state: absent
+  loop:
+    - "{{ grafana_file.list }}"
+    - "{{ grafana_file.gpg }}"
+  loop_control:
+    loop_var: grafana_repo_path
+    label: "Removing: {{ grafana_repo_path }}"
+  when: ansible_facts['os_family'] == 'Debian'

@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure nano is uninstalled
+  ansible.builtin.include_tasks: uninstall.yml
+
+- name: Filter interactive users
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.general
+    tasks_from: filters/users-with-home-directory.yml
+
+- name: Remove each user's generated nano configuration file
+  ansible.builtin.file:
+    path: "{{ user.split(':')[5] }}/.nanorc"
+    state: absent
+  loop: "{{ interactive_users }}"
+  loop_control:
+    loop_var: user
+    label: "{{ user.split(':')[0] }}"

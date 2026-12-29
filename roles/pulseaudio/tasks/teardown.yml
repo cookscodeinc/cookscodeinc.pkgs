@@ -3,4 +3,33 @@
 ---
 - name: Execute baseline software uninstallation routine
   ansible.builtin.include_tasks: uninstall.yml
-  tags: never
+  when: pulseaudio_pkg_names[0] in ansible_facts.packages
+
+# Accounts stay in the audio groups: other programs may rely on them.
+- name: Remove the configuration files the role deployed
+  ansible.builtin.file:
+    path: "{{ pulseaudio_conf }}"
+    state: absent
+  loop:
+    - "{{ pulseaudio_file.daemon }}"
+    - "{{ pulseaudio_file.conf }}"
+    - "{{ pulseaudio_file.cookie }}"
+  loop_control:
+    loop_var: pulseaudio_conf
+    label: "Removing: {{ pulseaudio_conf }}"
+  become: "{{ pulseaudio_system_wide }}"
+
+- name: Remove the system-wide PulseAudio systemd unit
+  ansible.builtin.file:
+    path: "{{ pulseaudio_file.service }}"
+    state: absent
+  become: true
+  when: pulseaudio_system_wide
+  notify: Reload systemd daemon
+
+- name: Remove the authentication cookie from the Ansible controller
+  ansible.builtin.file:
+    path: "/tmp/pulse_cookie"
+    state: absent
+  delegate_to: localhost
+  become: false

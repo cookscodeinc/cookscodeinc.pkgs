@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure vsftpd is stopped, uninstalled and without its configuration
+  ansible.builtin.include_tasks: uninstall.yml
+
+# The folder of served files (vsftpd_directory.root) stays, and so does a certificate the role did not make.
+- name: Remove the self-signed SSL/TLS key and certificate
+  ansible.builtin.file:
+    path: "{{ vsftpd_pem }}"
+    state: absent
+  loop: "{{ [vsftpd_ssl_key_path, vsftpd_ssl_cert_path] | unique }}"
+  loop_control:
+    loop_var: vsftpd_pem
+    label: "Removing: {{ vsftpd_pem }}"
+  when:
+    - vsftpd_ssl_enable == "YES"
+    - vsftpd_ssl_self_signed | bool

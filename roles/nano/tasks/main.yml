@@ -14,4 +14,9 @@
 - name: Uninstall nano package
   ansible.builtin.include_tasks:
     file: uninstall.yml
-  when: nano_state | default('present') in ['absent', 'teardown']
+  when: nano_state | default('present') == 'absent'
+
+- name: Teardown nano
+  ansible.builtin.include_tasks:
+    file: teardown.yml
+  when: nano_state | default('present') == 'teardown'

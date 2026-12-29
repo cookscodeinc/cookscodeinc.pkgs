@@ -30,3 +30,9 @@
     - kmod_pkg_names[0] in ansible_facts.packages
   tags:
     - never
+
+- name: Teardown Kmod packages
+  ansible.builtin.include_tasks: teardown.yml
+  when: kmod_state | default('present') == 'teardown'
+  tags:
+    - never

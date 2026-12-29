@@ -6,7 +6,7 @@
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `nano_state` | str | `present` installs; `absent` and `teardown` uninstall the packages. Choices: `present`, `absent`, `teardown`. | `"present"` |
+| `nano_state` | str | `present` installs and writes each user's `~/.nanorc`; `absent` uninstalls; `teardown` also deletes each `~/.nanorc`. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `nano_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
 
 ## Author Information

@@ -7,8 +7,10 @@ argument_specs:
     options:
       grafana_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
         default: "present"
+        choices: ["present", "absent", "teardown"]
+        description: "`present` adds the repository and installs; `absent` stops the service and uninstalls;
+          `teardown` also removes the repository and its key. Dashboards and settings stay."
       grafana_user:
         type: "str"
         description: "Account or application user name."

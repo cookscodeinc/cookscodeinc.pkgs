@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure Google Chrome is uninstalled
+  ansible.builtin.include_tasks: uninstall.yml
+
+- name: Remove the downloaded Google Chrome package
+  ansible.builtin.file:
+    path: "{{ google_chrome_file.package }}"
+    state: absent
+  become: true

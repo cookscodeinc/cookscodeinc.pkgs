@@ -47,13 +47,24 @@ def test_ubuntu_packages_include_cloud_image_prerequisites() -> None:
     } <= set(packages)
 
 
-def test_shared_hypervisor_removal_is_not_implicit() -> None:
+def test_removal_leaves_guests_and_what_the_system_needs() -> None:
+    """The decided: every role has install, uninstall and teardown, this one too."""
     spec = yaml.safe_load((ROLE / "meta/argument_specs.yml").read_text())
-    assert spec["argument_specs"]["main"]["options"]["libvirt_state"]["choices"] == [
-        "present"
+    state = spec["argument_specs"]["main"]["options"]["libvirt_state"]
+    assert state["choices"] == ["present", "absent", "teardown"]
+    assert state["default"] == "present"
+    uninstall = yaml.safe_load((ROLE / "tasks/state/uninstall.yml").read_text())
+    assert [t["ansible.builtin.include_role"]["name"] for t in uninstall] == [
+        "cookscodeinc.utils.pkg_manager"
     ]
-    assert not (ROLE / "tasks/state/teardown.yml").exists()
-    assert not (ROLE / "tasks/state/uninstall.yml").exists()
+    wanted = uninstall[0]["vars"]
+    assert wanted["pkg_manager_state"] == "absent"
+    # Not purged: guests and networks are defined under /etc/libvirt.
+    assert "pkg_manager_remove_level" not in wanted
+    for name in ("gpgv", "ubuntu-keyring", "iproute2", "nftables", "openssh-client"):
+        assert f'"{name}"' in wanted["pkg_manager_pkgs"].split("difference")[1]
+    teardown = yaml.safe_load((ROLE / "tasks/state/teardown.yml").read_text())
+    assert [t["ansible.builtin.include_tasks"] for t in teardown] == ["uninstall.yml"]
 
 
 def test_optional_image_inspection_does_not_expand_offline_packages() -> None:

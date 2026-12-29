@@ -2,6 +2,13 @@
 
 systemd-resolved is a system service in Linux that provides network name resolution (DNS, mDNS, and LLMNR) to local applications. It acts as a local stub resolver, handling DNS caching, encryption via DNS-over-TLS (DoT), and routing specific domain queries to specific network interfaces (Split DNS)
 
+## Lifecycle
+
+`systemd_resolved_state` is `present`, `absent` or `teardown`. `absent` stops the service and uninstalls the package (on
+Ubuntu the service is part of the package `systemd`, which stays). `teardown` also removes what the role wrote: its
+drop-in, its link at `/etc/resolv.conf` and its line in `/etc/hosts`; give the machine another way to look names up
+afterwards. Both removals carry the tag `never`: add `--tags all,never`.
+
 ## Routing your domain and reverse zones to your DNS server
 
 `systemd_resolved_routing_domains` adds routing-only domains (`~name`) after the search domain. Lookups for them, and

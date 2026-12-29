@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure Webmin is stopped and uninstalled
+  ansible.builtin.include_tasks: uninstall.yml
+
+- name: Remove the downloaded Webmin setup script
+  ansible.builtin.file:
+    path: "{{ webmin_file.script }}"
+    state: absent
+  become: true

@@ -6,7 +6,7 @@ LightDM is a lightweight, cross-desktop display manager (login screen) for Linux
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `lightdm_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `lightdm_state` | str | `present` installs and configures; `absent` stops the service and uninstalls; `teardown` also removes the configuration files the role deployed. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `lightdm_desktop_envs` | list | Available desktop environments. | `["xfce", "gnome", "kde"]` |
 | `lightdm_window_manager` | str | Window manager. | `"xfce4"` |
 | `lightdm_session_manager` | str | Desktop session manager. | `"xfce4-session"` |

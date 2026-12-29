@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ~/.cargo stays, as with absent: it holds crates the account installed itself.
+- name: Ensure Rust and its .bashrc block are removed
+  ansible.builtin.include_tasks: uninstall.yml

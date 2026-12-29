@@ -16,6 +16,8 @@ argument_specs:
         choices:
           - "present"
           - "absent"
+          - "teardown"
         description: "The lifecycle execution state for the Snap
           package engine and core utilities. Use 'present' to install
-          and configure Snap, or 'absent' to cleanly remove it."
+          and configure Snap, 'absent' to cleanly remove it, or 'teardown'
+          to also remove the classic snap symlink."

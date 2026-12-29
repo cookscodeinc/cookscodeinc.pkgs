@@ -16,7 +16,7 @@
 
 | Variable | Description | Default |
 | :--- | :--- | :--- |
-| **`virtualbox_state`** | Targeted structural installation state (`present` or `absent`). | `"present"` |
+| **`virtualbox_state`** | Targeted structural installation state (`present`, `absent` or `teardown`). The role registers no machine, so `teardown` leaves the machines of others. | `"present"` |
 | **`virtualbox_users`** | A declarative array of local system accounts appended to the hypervisor execution group. | `[]` |
 | **`virtualbox_manage_group`** | Toggles whether the role ensures the foundational hypervisor execution group is actively maintained. | `true` |
 | **`virtualbox_install_extension_pack`** | Controls whether the Oracle VM Extension Pack (enabling VRDE, USB 3.0, and NVMe boot) is deployed. | `true` |
