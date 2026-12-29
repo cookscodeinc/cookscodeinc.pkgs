@@ -22,9 +22,8 @@
     quiet: true
   when: libvirt_guests.start is not none
 
-# QEMU, the image tools (libguestfs-tools too) and the system's own tools (libvirt_dep_pkg_names) stay: other software
-# uses them.
-- name: "Uninstall Libvirt"
+# The general tools (libvirt_dep_pkg_names) and libguestfs-tools stay: other software uses them.
+- name: "Uninstall the hypervisor"
   ansible.builtin.include_role:
     name: "cookscodeinc.utils.pkg_manager"
     apply:

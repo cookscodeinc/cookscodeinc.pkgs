@@ -1,19 +1,19 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Host virtualization and cloud image preparation packages
+# The hypervisor and what makes and runs a guest
 libvirt_os_pkg_names:
-  - "libvirt-daemon-system"
-  - "libvirt-clients"
-
-# Other software uses these too: uninstall and teardown leave them installed.
-libvirt_os_dep_pkg_names:
   - "qemu-kvm"
   - "qemu-utils"
-  - "libxml2-utils"
+  - "libvirt-daemon-system"
+  - "libvirt-clients"
   - "virtinst"
   - "osinfo-db"
   - "cloud-image-utils"
+
+# Other software uses these too: uninstall and teardown leave them installed.
+libvirt_os_dep_pkg_names:
+  - "libxml2-utils"
   - "xorriso"
   - "ubuntu-keyring"
   - "gpgv"

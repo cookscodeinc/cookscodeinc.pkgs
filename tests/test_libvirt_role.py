@@ -68,7 +68,20 @@ def test_removal_leaves_guests_and_what_the_system_needs() -> None:
     assert "pkg_manager_remove_level" not in wanted
     assert wanted["pkg_manager_pkgs"] == "{{ libvirt_pkg_names }}"
     names = yaml.safe_load((ROLE / "vars/ubuntu.yml").read_text())
-    assert names["libvirt_os_pkg_names"] == ["libvirt-daemon-system", "libvirt-clients"]
+    # Read by name outside this collection too: the hypervisor stays in the role's own list.
+    assert {
+        "qemu-kvm",
+        "libvirt-daemon-system",
+        "libvirt-clients",
+        "virtinst",
+    } <= set(names["libvirt_os_pkg_names"])
+    assert {
+        "gpgv",
+        "ubuntu-keyring",
+        "iproute2",
+        "nftables",
+        "openssh-client",
+    } <= set(names["libvirt_os_dep_pkg_names"])
     teardown = yaml.safe_load((ROLE / "tasks/state/teardown.yml").read_text())
     assert teardown[0]["ansible.builtin.include_tasks"] == "uninstall.yml"
     assert [t["loop"] for t in teardown[1:]] == [
