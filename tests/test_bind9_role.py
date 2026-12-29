@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""bind9: no backup copies of generated files; old copies are removed, and only those (decided)."""
+"""bind9: no backup copies of generated files; old copies are removed, and only those."""
 
 import json
 import os

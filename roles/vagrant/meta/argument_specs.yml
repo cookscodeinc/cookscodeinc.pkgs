@@ -23,9 +23,90 @@ argument_specs:
       vagrant_domain_name:
         type: "str"
         description: "DNS domain used by the service."
+      vagrant_vms:
+        type: "list"
+        elements: "dict"
+        description: "The virtual machines the role knows; vagrant_enabled_boxes names those a run makes."
+        default:
+          - vagrant_vm_name: "default-server"
+            vagrant_box: "debian/bookworm64"
+            vagrant_box_version: ">= 0"
+            vagrant_os_family: "debian"
+            vagrant_memory_mb: 2048
+            vagrant_cpus: 1
+            vagrant_gui_enabled: false
+            vagrant_network_type: "nat"
+            vagrant_build_dir: "/vagrant_builds/default-server"
+            vagrant_admin_user: "admin"
+          # "ubuntu/noble64" # (Ubuntu 24.04)
+          - vagrant_vm_name: "default-workstation"
+            vagrant_box: "ubuntu/jammy64" # (Ubuntu 22.04)
+            vagrant_box_version: ">= 0"
+            vagrant_os_family: "ubuntu"
+            vagrant_memory_mb: 4096
+            vagrant_cpus: 2
+            vagrant_gui_enabled: true
+            vagrant_network_type: "nat"
+            vagrant_build_dir: "/vagrant_builds/default-workstation"
+            vagrant_admin_user: "admin"
+        options:
+          vagrant_vm_name:
+            type: "str"
+            required: true
+            description: "Name in Vagrant and VirtualBox, and the host name."
+          vagrant_box:
+            type: "str"
+            required: true
+            description: "Vagrant box, for example debian/bookworm64."
+          vagrant_box_version:
+            type: "str"
+            description: "Box version; left out, any."
+          vagrant_os_family:
+            type: "str"
+            description: "debian, ubuntu, redhat, arch or suse: how the guest gets its kernel headers."
+          vagrant_memory_mb:
+            type: "int"
+            required: true
+            description: "Memory in MB."
+          vagrant_cpus:
+            type: "int"
+            required: true
+            description: "Processors."
+          vagrant_gui_enabled:
+            type: "bool"
+            required: true
+            description: "Open the VirtualBox window."
+          vagrant_network_type:
+            type: "str"
+            description: "nat, or public_network (bridged, with vagrant_ip and vagrant_bridge)."
+          vagrant_ip:
+            type: "str"
+            description: "The machine's address (public_network)."
+          vagrant_netmask:
+            type: "str"
+            description: "Its netmask (public_network); left out, 255.255.255.0."
+          vagrant_bridge:
+            type: "str"
+            description: "The host's network card (public_network)."
+          vagrant_forwarded_ports:
+            type: "list"
+            elements: "dict"
+            description: "Ports of the host that lead to the machine (guest, host)."
+          vagrant_build_dir:
+            type: "str"
+            required: true
+            description: "Folder of the Vagrantfile, under the user's home."
+          vagrant_admin_user:
+            type: "str"
+            description: "Account with sudo and your SSH key; left out, none is made."
+          vagrant_roles:
+            type: "list"
+            elements: "dict"
+            description: "Roles written into provision.yml beside the Vagrantfile."
       vagrant_enabled_boxes:
         type: "list"
-        description: "Vagrant box configuration list."
+        elements: "str"
+        description: "Names (vagrant_vm_name) of the machines in vagrant_vms that a run makes."
       vagrant_debug:
         type: "bool"
         description: "Display the requested role state without exposing configuration secrets."

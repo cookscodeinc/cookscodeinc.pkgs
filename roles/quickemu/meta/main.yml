@@ -10,13 +10,9 @@ galaxy_info:
   role_name: quickemu
 
   platforms:
-    - name: EL
-      versions:
-        - "8"
-        - "9"
     - name: Debian
       versions:
-        - all
+        - trixie
     - name: Ubuntu
       versions:
         - all

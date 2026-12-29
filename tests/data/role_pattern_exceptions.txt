@@ -178,7 +178,6 @@ pxelinux: no tasks/state/install.yml
 pxelinux: no tasks/state/teardown.yml
 pxelinux: no tasks/state/uninstall.yml
 pxelinux: vars/debian.yml name without pxelinux_os_
-quickemu: no tasks/preflight
 quickemu: vars/ubuntu.yml name without quickemu_os_
 rollo: no tasks/preflight
 rollo: no tasks/state/install.yml

@@ -102,7 +102,7 @@ argument_specs:
       docker_ce_log_driver:
         type: "str"
         default: "json-file"
-        description: "The target stdout/stderr processing agent used to intercept, tag, and persist raw
+        description: "The target stdout/stderr processing driver used to intercept, tag, and persist raw
           container outputs."
 
       docker_ce_log_opts:

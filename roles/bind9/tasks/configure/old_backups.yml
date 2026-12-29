@@ -3,7 +3,7 @@
 ---
 # Earlier versions of this role kept a dated copy of each configuration file it rewrote
 # (<file>.<pid>.<YYYY-MM-DD@HH:MM:SS>~, Ansible's backup name). The files are generated from Ansible, so the
-# repository is their history; the copies only piled up in /etc/bind (decided). Only those copies of the
+# repository is their history; the copies only piled up in /etc/bind. Only those copies of the
 # files this role writes are removed, nothing else.
 - name: Find old backup copies of the files this role writes
   ansible.builtin.find:

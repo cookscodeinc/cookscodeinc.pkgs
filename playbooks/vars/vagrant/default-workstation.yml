@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 my_vagrant_boxes:
-  - { server_vars: default-workstation.yml }
+  - default-workstation
 
 my_vagrant_roles:
 # Gui Tools

@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require a system that has a quickemu package
+  ansible.builtin.assert:
+    that:
+      - >-
+        ansible_facts['distribution'] == 'Ubuntu' or (ansible_facts['distribution'] == 'Debian'
+        and ansible_facts['distribution_major_version'] | int >= 13)
+    fail_msg: >-
+      quickemu cannot be installed on {{ ansible_facts['distribution'] }}
+      {{ ansible_facts['distribution_major_version'] }}, so nothing was changed: this role installs it on Ubuntu
+      (the Quickemu PPA) and on Debian 13 or later (Debian's own package). Debian 12 has no package, and
+      Enterprise Linux has none in its own repositories or EPEL.
+    quiet: true
+  when: quickemu_toolkit_state | default(quickemu_state) == 'present'

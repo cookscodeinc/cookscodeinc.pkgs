@@ -60,7 +60,7 @@ def run(top: Path, role: str, tasks: list[dict[str, Any]], **values: Any) -> str
 
 def shown(output: str) -> Any:
     return json.loads(
-        output.split("ok: [localhost] => ", 1)[1].split("\n}\n")[0] + "\n}"
+        output.split("ok: [localhost] => ", 1)[1].split("\n}\n", maxsplit=1)[0] + "\n}"
     )["msg"]
 
 
@@ -105,12 +105,13 @@ def node_tasks() -> list[dict[str, Any]]:
     names = ("Determine what this node is", "Select the nodes this run installs")
     chosen = [task for task in install if task["name"].startswith(names)]
     assert len(chosen) == 2
-    return chosen + [
+    return [
+        *chosen,
         {
             "ansible.builtin.debug": {
                 "msg": "{{ {'fresh': containerd_fresh_node | bool} }}"
             }
-        }
+        },
     ]
 
 
@@ -127,7 +128,7 @@ def node_tasks() -> list[dict[str, Any]]:
         (True, "2", True, True, False),  # a managed node: nothing is written again
     ],
 )
-def test_which_starts_are_configured(
+def test_which_starts_are_configured(  # noqa: PLR0913, PLR0917
     tmp_path: Path,
     packaged: bool,
     config: str | None,

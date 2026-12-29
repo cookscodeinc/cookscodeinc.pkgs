@@ -1,10 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-- name: "Include specific server variables from {{ vagrant_item.server_vars }}"
-  ansible.builtin.include_vars:
-    file: "vms/{{ vagrant_item.server_vars }}"
-
 - name: Vagrant directory creation
   ansible.builtin.include_tasks: directory.yml
 
@@ -23,7 +19,7 @@
 
 - name: Report VM status
   ansible.builtin.debug:
-    msg: "VM {{ vagrant_vm_name }} is now running in {{ vagrant_build_dir }}"
+    msg: "VM {{ vagrant_vm.vagrant_vm_name }} is now running in {{ vagrant_build_dir }}"
 
 - name: Get Vagrant SSH configuration
   ansible.builtin.command:
@@ -36,7 +32,7 @@
 
 - name: Parse Vagrant SSH info and add to inventory
   ansible.builtin.add_host:
-    name: "{{ vagrant_vm_name }}"
+    name: "{{ vagrant_vm.vagrant_vm_name }}"
     groups: "vagrant_vms"
     # Grab whatever unique port Vagrant assigned to this specific VM
     ansible_host: >-

@@ -2,6 +2,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 # HashiCorp's apt repository (Debian family); other families use their own repositories.
+- name: Install gpg, which reads the key
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: [gnupg]
+    pkg_manager_state: present
+    pkg_manager_update_cache: true
+
 - name: Download HashiCorp GPG Key (Armored)
   become: true
   ansible.builtin.get_url:

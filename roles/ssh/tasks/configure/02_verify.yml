@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The service reads a new configuration only when it restarts: that comes before the proof.
+- name: "Restart the service now when its configuration changed"
+  ansible.builtin.meta: flush_handlers
+
+- name: "Ask the server which settings hold for each denied account"
+  ansible.builtin.command:
+    argv:
+      - "/usr/sbin/sshd"
+      - "-T"
+      - "-f"
+      - "{{ ssh_file.conf | default('/etc/ssh/sshd_config') }}"
+      - "-C"
+      - "user={{ ssh_denied_user }},host=localhost,addr=127.0.0.1"
+  loop: "{{ ssh_deny_users }}"
+  loop_control:
+    loop_var: ssh_denied_user
+    label: "{{ ssh_denied_user }}"
+  register: ssh_effective
+  changed_when: false
+  become: true
+
+- name: "Require the denial of each account"
+  ansible.builtin.assert:
+    that: >-
+      ssh_answer.ssh_denied_user in (ssh_answer.stdout_lines | select("match", "^denyusers ") | join(" ")).split()
+      | reject("equalto", "denyusers")
+    fail_msg: "The SSH server does not refuse {{ ssh_answer.ssh_denied_user }}, although ssh_deny_users names it."
+    quiet: true
+  loop: "{{ ssh_effective.results }}"
+  loop_control:
+    loop_var: ssh_answer
+    label: "{{ ssh_answer.ssh_denied_user }}"

@@ -234,7 +234,7 @@ def served(
         ("two", "good", False, "does not serve the one signing key"),
     ],
 )
-def test_signing_key_is_checked(
+def test_signing_key_is_checked(  # noqa: PLR0913, PLR0917
     tmp_path: Path,
     served: tuple[str, dict[str, str]],
     name: str,
@@ -292,8 +292,10 @@ def test_a_key_that_ran_out_only_warns_where_the_packages_are_installed(
     url, keys = served
     result = play(
         tmp_path,
-        key_tasks(tmp_path)
-        + [{"ansible.builtin.debug": {"msg": "fetch={{ kubernetes_repo_fetch }}"}}],
+        [
+            *key_tasks(tmp_path),
+            {"ansible.builtin.debug": {"msg": "fetch={{ kubernetes_repo_fetch }}"}},
+        ],
         {
             "kubernetes_repo_key_url": f"{url}/old.key",
             "kubernetes_repo_key_fingerprint": keys["old"],

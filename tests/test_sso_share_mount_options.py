@@ -142,7 +142,7 @@ def standalone_lines(**extra: object) -> list[str]:
 
 
 def test_samba_standalone_defaults_to_a_local_password_database() -> None:
-    """decided: standalone is the SSO file-server mode; tdbsam stays the quick default."""
+    """Standalone is the SSO file-server mode; tdbsam stays the quick default."""
     values = defaults("samba")
     assert values["samba_standalone_passdb"] == "tdbsam"
     assert values["samba_standalone_kerberos"] is False
