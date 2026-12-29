@@ -16,7 +16,7 @@ on fresh hosts. Existing host service configuration is not managed here.
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `libvirt_state` | str | `present` installs the packages; `absent` and `teardown` uninstall them, and stop while guests are defined (see Removal). | `"present"` |
+| `libvirt_state` | str | `present` installs the packages; `absent` and `teardown` uninstall Libvirt, leave QEMU and the other dependencies installed, and stop while guests are defined (see Removal). | `"present"` |
 | `libvirt_debug` | bool | Display non-sensitive package installation details. | `false` |
 | `libvirt_offline` | bool | Enable authenticated offline lab installation. | `false` |
 | `libvirt_offline_bundle_dir` | str | Controller directory containing the reviewed package bundle. | `""` |
