@@ -6,7 +6,7 @@
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `postgres_state` | str | `present` installs; `absent` and `teardown` uninstall the packages. Choices: `present`, `absent`, `teardown`. | `"present"` |
+| `postgres_state` | str | `present` installs; `absent` and `teardown` stop the service and uninstall the packages. The databases stay. Both leave the dependencies (`postgres_dep_pkg_names`) installed. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `postgres_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
 
 ## Author Information

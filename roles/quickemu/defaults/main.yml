@@ -24,7 +24,7 @@ quickemu_engine: "docker"
 # Guests quickget downloads, for virtual machines that libvirt runs (cookscodeinc.utils.libvirt_guest). One folder
 # per entry, <quickemu_guest_dir>/<name>; quickget names the files after the system and release, for example
 # windows-11/windows-11.iso and windows-11/virtio-win.iso. One entry per guest:
-#   name: example-vm   folder under quickemu_guest_dir
+#   name: windows-11      folder under quickemu_guest_dir
 #   os: windows           quickget's operating system (quickget --list)
 #   release: "11"         quickget's release
 #   edition: ""           quickget's edition, when the system has editions
@@ -34,10 +34,10 @@ quickemu_guest_dir: "/var/lib/quickemu"
 quickemu_guest_download_timeout: 7200
 
 # Virtual machines run by quickemu itself (optional, off by default): for VMs you run yourself, for example a quick
-# test VM on a desktop. Agent VMs run under libvirt (cookscodeinc.utils.libvirt_guest) with quickemu_guests above.
+# test VM on a desktop.
 # quickget downloads each guest once, quickemu runs it as the systemd service
 # quickemu-<name> (started at boot when boot is true). One entry per VM:
-#   name: example-vm   folder <quickemu_vm_dir>/<name> and service quickemu-<name>
+#   name: windows-test    folder <quickemu_vm_dir>/<name> and service quickemu-<name>
 #   os: windows           quickget's operating system
 #   release: "11"         quickget's release
 #   edition: ""           quickget's edition, when the system has editions
@@ -49,8 +49,8 @@ quickemu_guest_download_timeout: 7200
 #   boot: true            start at boot
 #   bridge: qbr-windows   own bridge for this VM (created by the service quickemu-bridge-<bridge>; 15 characters
 #                         at most); left out, quickemu's default user network
-#   bridge_address: 192.168.100.113/28   the host's address on that bridge (needs bridge)
-#   macaddr: "52:54:00:ab:00:72"         fixed MAC on the bridge, from 52:54:00:ab:00:00 to 52:54:00:ab:ff:ff
+#   bridge_address: 192.0.2.1/28         the host's address on that bridge (needs bridge)
+#   macaddr: "52:54:00:ab:00:01"         fixed MAC on the bridge, from 52:54:00:ab:00:00 to 52:54:00:ab:ff:ff
 #                         (quickemu's range), so a DHCP reservation always gives the VM the same address
 #   state: present        present, absent (service removed, disk kept) or teardown (folder deleted too)
 quickemu_vms: []

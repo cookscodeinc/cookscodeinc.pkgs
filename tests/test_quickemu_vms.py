@@ -4,6 +4,10 @@
 an unfinished download, and removal. The virtual machines themselves run under libvirt.
 """
 
+import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -108,3 +112,61 @@ def test_absent_and_teardown_delete_the_downloads() -> None:
     assert {"path": "{{ quickemu_guest_dir }}", "state": "absent"} in [
         t.get("ansible.builtin.file") for t in teardown
     ]
+
+
+@pytest.mark.parametrize(
+    ("distribution", "family", "major", "supported"),
+    [
+        ("Ubuntu", "Debian", "24", True),
+        ("Debian", "Debian", "13", True),
+        ("Debian", "Debian", "12", False),
+        ("Rocky", "RedHat", "9", False),
+    ],
+)
+def test_preflight_lets_only_systems_with_a_package_through(
+    tmp_path: Path, distribution: str, family: str, major: str, supported: bool
+) -> None:
+    """The preflight runs in real Ansible on the facts of each system."""
+    play = tmp_path / "play.yml"
+    include = {"ansible.builtin.include_tasks": str(ROLE / "tasks/preflight/main.yml")}
+    play.write_text(
+        yaml.safe_dump(
+            [{"hosts": "localhost", "gather_facts": False, "tasks": [include]}]
+        )
+    )
+    facts = {
+        "distribution": distribution,
+        "os_family": family,
+        "distribution_major_version": major,
+    }
+    run = subprocess.run(
+        [
+            str(Path(sys.executable).with_name("ansible-playbook")),
+            "-i",
+            "localhost,",
+            "-c",
+            "local",
+            str(play),
+            "-e",
+            json.dumps({"ansible_facts": facts, "quickemu_state": "present"}),
+        ],
+        capture_output=True,
+        check=False,
+        text=True,
+        env=dict(
+            os.environ,
+            ANSIBLE_LOCAL_TEMP=str(tmp_path / "local"),
+            ANSIBLE_REMOTE_TEMP=str(tmp_path / "remote"),
+        ),
+    )
+    assert (run.returncode == 0) is supported, run.stdout + run.stderr
+    assert supported or "so nothing was changed" in run.stdout
+
+
+def test_meta_claims_only_what_has_a_package() -> None:
+    platforms = {
+        p["name"]: p["versions"]
+        for p in load("meta/main.yml")["galaxy_info"]["platforms"]
+    }
+    assert platforms == {"Debian": ["trixie"], "Ubuntu": ["all"]}
+    assert load("vars/debian.yml")["quickemu_os_pkg_names"] == ["quickemu"]

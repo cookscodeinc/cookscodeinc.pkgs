@@ -18,6 +18,7 @@ import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 import yaml
@@ -569,7 +570,7 @@ def test_the_order_of_a_buttons_machines_is_no_change(machine: Path) -> None:
 class Awx(BaseHTTPRequestHandler):
     """Answers as AWX does once it is up."""
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         said = {
             "/api/v2/ping/": {"version": "25.7.3"},
             "/api/v2/me/": {"results": [{"is_superuser": True}]},
@@ -650,8 +651,6 @@ def test_a_dump_that_does_not_go_back_says_why(
     [
         ("True 2026-01-02T00:00:00Z", "", 0),
         ("True 2026-01-02T00:00:00Z", "2026-01-01T00:00:00Z", 0),
-    ]
-    + [
         ("True 2026-01-02T00:00:00Z", "2026-01-03T00:00:00Z", 2),
         ("False 2026-01-02T00:00:00Z", "", 2),
     ],
@@ -987,7 +986,7 @@ def test_nothing_starts_a_job_by_itself() -> None:
 class Fetching(BaseHTTPRequestHandler):
     """As much of AWX as fetching a project needs: each start takes the next end of ENDS."""
 
-    ends: list[str] = []
+    ends: ClassVar[list[str]] = []
     status = "failed"
     starts = 0
 
@@ -1000,7 +999,7 @@ class Fetching(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(text.encode())
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         if "stdout" in self.path:
             return self.say(
                 200, 'fatal: => {"stderr": "Cloning\\nERROR! 503 of Galaxy"}'
@@ -1012,7 +1011,7 @@ class Fetching(BaseHTTPRequestHandler):
         many = self.path.startswith("/api/v2/projects/")
         return self.say(200, json.dumps({"results": [one]} if many else one))
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         Fetching.starts, Fetching.status = Fetching.starts + 1, Fetching.ends.pop(0)
         self.say(202, json.dumps({"url": "/api/v2/project_updates/9/"}))
 
@@ -1022,8 +1021,11 @@ class Fetching(BaseHTTPRequestHandler):
 
 @pytest.mark.parametrize(
     ("status", "ends", "starts", "code"),
-    [("successful", [], 0, 0), ("failed", ["successful"], 1, 0)]
-    + [("failed", ["failed"], 1, 2)],
+    [
+        ("successful", [], 0, 0),
+        ("failed", ["successful"], 1, 0),
+        ("failed", ["failed"], 1, 2),
+    ],
 )
 def test_what_failed_is_fetched_again_and_awx_says_why(
     machine: Path, status: str, ends: list[str], starts: int, code: int

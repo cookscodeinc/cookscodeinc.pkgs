@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Offline checks for cups, prometheus and rdiff_backup after the role pattern cleanup (decided, batch 2):
+"""Offline checks for cups, prometheus and rdiff_backup after the role pattern cleanup:
 preflight before every state, the three lifecycle states, privileged tasks that raise their own privileges, and
 teardown that removes what the role created but never the user's backups."""
 

@@ -13,7 +13,7 @@ argument_specs:
           - "absent"
           - "teardown"
         description: "`present` installs and writes each account's `~/.muttrc`; `absent` uninstalls; `teardown` also
-          deletes each `~/.muttrc`."
+          deletes each `~/.muttrc`. Both leave the dependencies (`mutt_dep_pkg_names`) installed."
       mutt_users:
         type: "list"
         elements: "dict"

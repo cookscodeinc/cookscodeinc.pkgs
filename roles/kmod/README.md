@@ -6,7 +6,7 @@
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `kmod_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `kmod_state` | str | `present` installs; `absent` uninstalls the package and carries the tag `never`, because the machine runs on it (add `--tags all,never`); `teardown` leaves it installed and only says so. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `kmod_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
 
 ## Author Information

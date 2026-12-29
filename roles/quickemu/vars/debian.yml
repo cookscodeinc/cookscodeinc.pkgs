@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Debian 13 (trixie) and later ship quickemu themselves, so no repository is added.
+quickemu_os_pkg_names:
+  - quickemu
+
+quickemu_os_directory:
+  config: "/etc/quickemu"

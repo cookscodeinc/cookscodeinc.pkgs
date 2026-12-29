@@ -28,3 +28,7 @@
   when:
     - pulseaudio_state | default('present') == 'absent'
     - pulseaudio_pkg_names[0] in ansible_facts.packages
+
+- name: Teardown Pulse Audio
+  ansible.builtin.include_tasks: teardown.yml
+  when: pulseaudio_state | default('present') == 'teardown'

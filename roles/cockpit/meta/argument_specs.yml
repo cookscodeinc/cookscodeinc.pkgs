@@ -12,7 +12,8 @@ argument_specs:
         required: false
         default: "present"
         choices: ["present", "absent", "teardown"]
-        description: "The desired state of the Cockpit service and package."
+        description: "`present` installs; `absent` stops the service and uninstalls; `teardown` also removes
+          `/etc/cockpit`."
       cockpit_node_type:
         type: "str"
         required: false

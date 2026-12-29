@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Stop and remove the updater
+  ansible.builtin.include_tasks: uninstall.yml
+
+- name: Remove the stored token
+  ansible.builtin.file:
+    path: "{{ cloudflare_ddns_directory }}"
+    state: "absent"
+  become: true

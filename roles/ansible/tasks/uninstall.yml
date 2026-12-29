@@ -1,3 +1,9 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# The build packages (ansible_dep_pkg_names) stay: other software uses them.
+- name: Uninstall Ansible package and dependencies.
+  ansible.builtin.package:
+    name: "{{ ansible_pkg_names }}"
+    state: absent
+  when: ansible_pkg_names | length > 0

@@ -61,5 +61,5 @@
   changed_when: true
   no_log: true
   when:
-    - unifi_port_forward_state == 'absent'
+    - unifi_port_forward_state in ['absent', 'teardown']
     - __unifi_existing | length == 1

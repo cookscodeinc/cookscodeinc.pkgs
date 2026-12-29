@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Offline checks for plex and selinux after the role pattern cleanup (decided, batch 2)."""
+"""Offline checks for plex and selinux after the role pattern cleanup."""
 
 from pathlib import Path
 from typing import Any

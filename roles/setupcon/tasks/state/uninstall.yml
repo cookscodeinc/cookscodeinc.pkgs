@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The packages belong to the system and stay; only the two files the role wrote go.
+- name: Remove the configuration files the role deployed
+  ansible.builtin.file:
+    path: "{{ setupcon_conf }}"
+    state: absent
+  loop:
+    - "{{ setupcon_file.keyboard_config }}"
+    - "{{ setupcon_file.console_setup_config }}"
+  loop_control:
+    loop_var: setupcon_conf
+    label: "Removing: {{ setupcon_conf }}"
+  become: true

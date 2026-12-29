@@ -11,10 +11,6 @@ ansible: vars/redhat.yml name without ansible_os_
 anydesk: no tasks/preflight
 anydesk: vars/debian.yml name without anydesk_os_
 apparmor: no tasks/preflight
-autofs: no tasks/preflight
-autofs: no tasks/state/install.yml
-autofs: no tasks/state/teardown.yml
-autofs: no tasks/state/uninstall.yml
 bash: no tasks/preflight
 bash: no tasks/state/install.yml
 bash: no tasks/state/teardown.yml
@@ -39,7 +35,6 @@ cloudflared: vars/debian.yml name without cloudflared_os_
 cockpit: cockpit_os_group unused in vars/main.yml
 cockpit: cockpit_os_user unused in vars/main.yml
 cockpit: no tasks/preflight
-cockpit: no tasks/state/teardown.yml
 code: code_os_directory unused in vars/main.yml
 code: no tasks/preflight
 code: vars/debian.yml name without code_os_
@@ -47,7 +42,6 @@ code: vars/redhat.yml name without code_os_
 common_base: no tasks/preflight
 containerd: no tasks/preflight
 ctop: no tasks/preflight
-ctop: no tasks/state/teardown.yml
 desktop_base: no tasks/preflight
 dev_base: no tasks/preflight
 docker_ce: no tasks/preflight
@@ -64,7 +58,6 @@ freecad: no tasks/preflight
 gh: no tasks/preflight
 git: no tasks/preflight
 google_chrome: no tasks/preflight
-google_chrome: no tasks/state/teardown.yml
 google_chrome: vars/debian.yml name without google_chrome_os_
 google_chrome: vars/redhat.yml name without google_chrome_os_
 grafana: no tasks/preflight
@@ -72,7 +65,6 @@ grafana: no tasks/state/install.yml
 grafana: no tasks/state/teardown.yml
 grafana: no tasks/state/uninstall.yml
 grafana: vars/debian.yml name without grafana_os_
-gssproxy: no tasks/preflight
 helm: no tasks/preflight
 helm: vars/debian.yml name without helm_os_
 helm: vars/ubuntu.yml name without helm_os_
@@ -82,15 +74,9 @@ i3: no tasks/state/teardown.yml
 i3: no tasks/state/uninstall.yml
 i3: vars/debian.yml name without i3_os_
 i3: vars/redhat.yml name without i3_os_
-jellyfin: no tasks/preflight
 jellyfin: vars/archlinux.yml name without jellyfin_os_
 jellyfin: vars/debian.yml name without jellyfin_os_
 jellyfin: vars/redhat.yml name without jellyfin_os_
-kerberos: kerberos_os_admin_line unused in vars/main.yml
-kerberos: kerberos_os_admin_regexp unused in vars/main.yml
-kerberos: no tasks/preflight
-kerberos: vars/archlinux.yml name without kerberos_os_
-kerberos: vars/redhat.yml name without kerberos_os_
 kicad: no tasks/preflight
 kicad: vars/fedora.yml name without kicad_os_
 kicad: vars/ubuntu.yml name without kicad_os_
@@ -103,8 +89,6 @@ kubernetes: no tasks/preflight
 kubernetes: vars/debian.yml name without kubernetes_os_
 kubernetes: vars/redhat.yml name without kubernetes_os_
 kubernetes: vars/ubuntu.yml name without kubernetes_os_
-libvirt: no tasks/state/teardown.yml
-libvirt: no tasks/state/uninstall.yml
 libvirt: tasks/main.yml does not load vars/<os_family>.yml
 lightdm: no tasks/preflight
 lightdm: no tasks/state/install.yml
@@ -141,23 +125,15 @@ nano: no tasks/state/teardown.yml
 nano: no tasks/state/uninstall.yml
 naps: no tasks/preflight
 naps: vars/debian.yml name without naps_os_
-nfs_utils: no tasks/preflight
-nfs_utils: vars/archlinux.yml name without nfs_utils_os_
-nfs_utils: vars/debian.yml name without nfs_utils_os_
-nfs_utils: vars/redhat.yml name without nfs_utils_os_
 nvidia: no tasks/preflight
 nvidia: vars/debian.yml name without nvidia_os_
 nvidia_container_toolkit: no tasks/preflight
 nvidia_container_toolkit: vars/debian.yml name without nvidia_container_toolkit_os_
 nvm: no tasks/preflight
-openldap: no tasks/preflight
-openldap: vars/archlinux.yml name without openldap_os_
 openvpn: no tasks/preflight
 openvpn: no tasks/state/install.yml
 openvpn: no tasks/state/teardown.yml
 openvpn: no tasks/state/uninstall.yml
-pam: no tasks/preflight
-pam: no tasks/state/uninstall.yml
 podman: no tasks/preflight
 postfix: tasks/main.yml does not load vars/<os_family>.yml
 postfix: vars/debian.yml name without postfix_os_
@@ -178,7 +154,6 @@ pxelinux: no tasks/state/install.yml
 pxelinux: no tasks/state/teardown.yml
 pxelinux: no tasks/state/uninstall.yml
 pxelinux: vars/debian.yml name without pxelinux_os_
-quickemu: no tasks/preflight
 quickemu: vars/ubuntu.yml name without quickemu_os_
 rollo: no tasks/preflight
 rollo: no tasks/state/install.yml
@@ -203,22 +178,11 @@ rust: no tasks/state/install.yml
 rust: no tasks/state/teardown.yml
 rust: no tasks/state/uninstall.yml
 rust: vars/debian.yml name without rust_os_
-samba: no tasks/state/install.yml
-samba: no tasks/state/teardown.yml
-samba: no tasks/state/uninstall.yml
-samba: vars/archlinux.yml name without samba_os_
-samba: vars/debian.yml name without samba_os_
-samba: vars/redhat.yml name without samba_os_
 sdkman: no tasks/preflight
 server_base: no tasks/preflight
 setupcon: no tasks/preflight
-setupcon: no tasks/state/uninstall.yml
-setupcon: setupcon_os_pkg_names unused in vars/main.yml
 snap: no tasks/preflight
-snap: no tasks/state/teardown.yml
 ssh: no tasks/preflight
-ssh: no tasks/state/uninstall.yml
-sssd: no tasks/preflight
 systemd_resolved: no tasks/preflight
 systemd_resolved: no tasks/state/install.yml
 systemd_resolved: no tasks/state/teardown.yml
@@ -240,9 +204,6 @@ ultimaker_cura: no tasks/preflight
 unifi: no tasks/preflight
 unifi: vars/debian.yml name without unifi_os_
 unifi_port_forward: no tasks/preflight
-unifi_port_forward: no tasks/state/install.yml
-unifi_port_forward: no tasks/state/teardown.yml
-unifi_port_forward: no tasks/state/uninstall.yml
 vault: no tasks/preflight
 vault: no vars/main.yml
 vault: tasks/main.yml does not load vars/<os_family>.yml
@@ -254,7 +215,6 @@ vsftpd: no tasks/state/uninstall.yml
 vsftpd: vars/debian.yml name without vsftpd_os_
 vsftpd: vars/redhat.yml name without vsftpd_os_
 webmin: no tasks/preflight
-webmin: no tasks/state/teardown.yml
 wireguard: no tasks/preflight
 wireguard_portal: no tasks/preflight
 wireguard_portal: tasks/main.yml does not load vars/<os_family>.yml

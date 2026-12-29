@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure Webmin is stopped and uninstalled
+  ansible.builtin.include_tasks: uninstall.yml
+
+- name: Remove the downloaded Webmin setup script
+  ansible.builtin.file:
+    path: "{{ webmin_file.script }}"
+    state: absent
+  become: true
+
+- name: Purge the Webmin packages' configuration (Debian)
+  ansible.builtin.apt:
+    name: "{{ webmin_pkg_names }}"
+    state: absent
+    purge: true
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+# The setup script, run without options, writes these repository and key files.
+- name: Remove the Webmin settings, state and logs, its repository and its key
+  ansible.builtin.file:
+    path: "{{ webmin_leftover }}"
+    state: absent
+  loop:
+    - "/etc/webmin"
+    - "/var/webmin"
+    - "/etc/apt/sources.list.d/webmin-stable.list"
+    - "/usr/share/keyrings/{{ ansible_facts['distribution'] | lower }}-webmin-developers.gpg"
+    - "/etc/yum.repos.d/webmin-stable.repo"
+    - "/etc/pki/rpm-gpg/RPM-GPG-KEY-webmin-developers"
+  loop_control:
+    loop_var: webmin_leftover
+    label: "Removing: {{ webmin_leftover }}"
+  become: true

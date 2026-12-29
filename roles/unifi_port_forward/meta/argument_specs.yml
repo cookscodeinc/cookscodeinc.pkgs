@@ -10,8 +10,8 @@ argument_specs:
       unifi_port_forward_state:
         type: "str"
         default: "present"
-        choices: ["present", "absent"]
-        description: "present creates or updates the rules; absent deletes them by name."
+        choices: ["present", "absent", "teardown"]
+        description: "present creates or updates the rules; absent and teardown delete them by name."
       unifi_port_forward_controller:
         type: "str"
         default: ""

@@ -123,5 +123,10 @@ def test_refuses_records_outside_the_zone(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 def test_absent_keeps_the_token_and_teardown_removes_it() -> None:
-    remove = next(t for t in load("tasks/uninstall.yml") if t["name"] == "Remove the stored token (teardown)")
-    assert remove["when"] == "cloudflare_ddns_state == 'teardown'"
+    token = {"path": "{{ cloudflare_ddns_directory }}", "state": "absent"}
+    removed = {
+        state: [t.get("ansible.builtin.file") for t in load(f"tasks/{state}.yml")]
+        for state in ("uninstall", "teardown")
+    }
+    assert token not in removed["uninstall"]
+    assert token in removed["teardown"]

@@ -29,4 +29,8 @@
 
 - name: Remove the DNS updater
   ansible.builtin.include_tasks: uninstall.yml
-  when: cloudflare_ddns_state in ['absent', 'teardown']
+  when: cloudflare_ddns_state == 'absent'
+
+- name: Teardown the DNS updater
+  ansible.builtin.include_tasks: teardown.yml
+  when: cloudflare_ddns_state == 'teardown'

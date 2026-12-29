@@ -5,6 +5,7 @@ setupcon_user: root
 setupcon_group: root
 
 setupcon_dep_pkg_names: "{{ setupcon_os_dep_pkg_names | default([]) }}"
+setupcon_pkg_names: "{{ setupcon_os_pkg_names | default(['console-setup']) }}"
 
 setupcon_directory:
   config: /etc/default

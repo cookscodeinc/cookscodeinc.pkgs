@@ -2,6 +2,16 @@
 
 [Quickemu](https://github.com/quickemu-project/quickemu) is a wrapper for the excellent QEMU that automatically "does the right thing" when creating virtual machines. No requirement for exhaustive configuration options. You decide what operating system you want to run and Quickemu takes care of the rest 🤖
 
+## Supported systems
+
+| System | Source of the package |
+| :--- | :--- |
+| Ubuntu | the Quickemu PPA, added by the role |
+| Debian 13 (trixie) and later | Debian's own package |
+
+Debian 12 and earlier have no package. Enterprise Linux is not supported: neither its repositories nor EPEL
+have quickemu. The preflight stops there before anything is changed.
+
 ## Role Variables
 
 | Variable | Type | Description / Choices | Default |
@@ -33,19 +43,17 @@ saved under the ISO's name), and the role stops there instead of passing that on
 
 ```yaml
 quickemu_guests:
-  - name: example-vm
+  - name: windows-11
     os: windows
     release: "11"
 ```
 
-gives `/var/lib/quickemu/example-vm/windows-11/windows-11.iso` and `.../virtio-win.iso`. `state: absent` deletes
+gives `/var/lib/quickemu/windows-11/windows-11/windows-11.iso` and `.../virtio-win.iso`. `state: absent` deletes
 the folder; the role's `teardown` deletes `quickemu_guest_dir`.
 
 ## Virtual machines run by quickemu (optional)
 
 Off by default (`quickemu_vms: []`). For VMs you run yourself, for example a quick test VM on a desktop.
-Agent VMs are not run this way: they run under libvirt (`cookscodeinc.utils.libvirt_guest`), with their operating
-system from `quickemu_guests`.
 
 Each entry of `quickemu_vms` becomes a folder `<quickemu_vm_dir>/<name>` and a systemd service `quickemu-<name>`:
 
@@ -64,7 +72,7 @@ The display is SPICE without a window. The port is in `<quickemu_vm_dir>/<name>/
 
 ```yaml
 quickemu_vms:
-  - name: example-vm
+  - name: windows-test
     os: windows
     release: "11"
     cpus: 4

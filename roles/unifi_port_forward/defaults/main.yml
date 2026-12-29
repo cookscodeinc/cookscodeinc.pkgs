@@ -3,7 +3,7 @@
 ---
 # Keeps port-forward rules on a UniFi OS gateway (UCG, UDM, UXG) through its local Network API. Runs on the control
 # machine; nothing is installed on the gateway.
-# present: create or update each rule in unifi_port_forward_rules; absent: delete them (matched by name).
+# present: create or update each rule in unifi_port_forward_rules; absent, teardown: delete them (by name).
 unifi_port_forward_state: "present"
 # Gateway address, e.g. "https://192.0.2.1".
 unifi_port_forward_controller: ""

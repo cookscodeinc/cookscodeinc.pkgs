@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Remove the Bash settings
+  ansible.builtin.include_tasks: uninstall.yml
+
+- name: Remove the generated .bash_aliases
+  ansible.builtin.file:
+    path: "{{ bash_user_home }}/.bash_aliases"
+    state: absent
+
+- name: Look for the copies of .bashrc the role made before it wrote its own
+  ansible.builtin.find:
+    paths: "{{ bash_user_home }}"
+    patterns: ".bashrc.*~"
+    hidden: true
+  register: bash_backup_files
+
+# The oldest copy is the one from before the role. Without a copy .bashrc stays as it is.
+- name: Put the previous .bashrc back
+  ansible.builtin.copy:
+    src: "{{ (bash_backup_files.files | sort(attribute='ctime') | first).path }}"
+    dest: "{{ bash_user_home }}/.bashrc"
+    remote_src: true
+    owner: "{{ bash_user_name }}"
+    group: "{{ bash_user_group }}"
+    mode: "0644"
+    backup: true
+  when: bash_backup_files.matched > 0

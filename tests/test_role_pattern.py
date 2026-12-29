@@ -8,7 +8,7 @@
    openldap_os_*_pkg_names); every <role>_os_* name a vars file sets is used there.
 3. tasks/main.yml loads vars/<os_family>.yml with include_vars and with_first_found on ansible_facts['os_family'].
 4. The lifecycle lives in tasks/state/install.yml, uninstall.yml and teardown.yml, included from tasks/main.yml.
-5. Preflight (decided): the checks that guard every state live in tasks/preflight/. Its main.yml includes
+5. Preflight: the checks that guard every state live in tasks/preflight/. Its main.yml includes
    numbered steps, 01_state.yml first (the <role>_state check every role has), then the role's own input checks
    (02_inputs.yml, ...). tasks/main.yml includes preflight/main.yml, with no when, before every state include, so a
    wrong input stops install, uninstall and teardown alike before anything changes. Preflight is not a configure

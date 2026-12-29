@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Bash belongs to the system and stays; .bashrc and .bash_aliases stay too, teardown takes them back.
+- name: Remove the $EDITOR line from ~/.bashrc
+  ansible.builtin.lineinfile:
+    path: "{{ sudo_user_home }}/.bashrc"
+    line: >-
+      export EDITOR="{{ editor_bashrc }}"
+    state: absent
+  when: editor_bashrc is defined

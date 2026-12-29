@@ -4,6 +4,7 @@
 systemd_resolved_service: "systemd-resolved"
 
 systemd_resolved_pkg_names: "{{ systemd_resolved_os_pkg_names | default([]) }}"
+systemd_resolved_dep_pkg_names: "{{ systemd_resolved_os_dep_pkg_names | default([]) }}"
 
 systemd_resolved_directory:
   conf: "{{ systemd_resolved_os_directory.conf | default('/etc/systemd/resolved.conf.d') }}"

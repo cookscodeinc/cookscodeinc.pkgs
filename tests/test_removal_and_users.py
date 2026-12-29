@@ -67,7 +67,10 @@ def test_state_choices_and_dispatch(role: str) -> None:
     assert option["choices"] == ["present", "absent", "teardown"]
     assert option["default"] == "present"
     main = (ROLES / role / "tasks/main.yml").read_text(encoding="utf-8")
-    assert f"{role}_state | default('present') in ['absent', 'teardown']" in main
+    state = f"{role}_state | default('present')"
+    assert f"{state} in ['absent', 'teardown']" in main or (
+        f"{state} == 'absent'" in main and f"{state} == 'teardown'" in main
+    )
     readme = (ROLES / role / "README.md").read_text(encoding="utf-8")
     assert "`teardown`" in readme
 

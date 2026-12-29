@@ -6,7 +6,7 @@
 
 | Variable | Default Value | Type | Description |
 | :--- | :--- | :--- | :--- |
-| `snap_state` | `present` | String | Controls the lifecycle execution state for the package installation. Valid choices are `present` or `absent`. |
+| `snap_state` | `present` | String | Controls the lifecycle execution state for the package installation. Valid choices are `present`, `absent` or `teardown` (also removes the classic snap symlink). |
 
 ## Author Information
 

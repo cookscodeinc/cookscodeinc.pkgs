@@ -18,7 +18,7 @@ $ ansible-playbook cookscodeinc.pkgs.mutt.yml -K -e "mutt_state=absent"
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `mutt_state` | str | `present` installs and writes each account's `~/.muttrc`; `absent` uninstalls; `teardown` also deletes each `~/.muttrc`. Choices: `present`, `absent`, `teardown`. | `"present"` |
+| `mutt_state` | str | `present` installs and writes each account's `~/.muttrc`; `absent` uninstalls; `teardown` also deletes each `~/.muttrc`. Both leave the dependencies (`mutt_dep_pkg_names`) installed. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `mutt_users` | list of dicts | Existing local accounts that get a `~/.muttrc` (mode 0600). Each entry needs `name`, `address`, `password`, `realname` and `smtp_host`; `smtp_port` defaults to 465. Root is skipped. | `[]` |
 | `mutt_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
 

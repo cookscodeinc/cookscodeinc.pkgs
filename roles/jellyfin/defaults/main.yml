@@ -22,7 +22,8 @@ jellyfin_url: "http://{{ jellyfin_server_name }}:{{ jellyfin_port }}"
 
 # Bootstrap administrator credentials
 jellyfin_admin_username: "sysadmin"
-jellyfin_admin_password: "YourSecurePassword123"
+# No default: set it in your inventory or vault.
+jellyfin_admin_password: ""
 
 # Plugins Switches
 jellyfin_ldap: true

@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure Snap is stopped and uninstalled
+  ansible.builtin.include_tasks: uninstall.yml
+
+- name: Look for the classic snap symlink
+  ansible.builtin.stat:
+    path: "{{ snap_directory.mount }}"
+  register: snap_mount
+  when: ansible_os_family != "Debian"
+
+- name: Remove the classic snap symlink
+  ansible.builtin.file:
+    path: "{{ snap_directory.mount }}"
+    state: absent
+  become: true
+  when:
+    - ansible_os_family != "Debian"
+    - snap_mount.stat.islnk | default(false)

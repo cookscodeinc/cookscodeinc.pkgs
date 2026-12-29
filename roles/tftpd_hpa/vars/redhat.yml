@@ -5,6 +5,9 @@ tftpd_hpa_service: tftp
 
 tftpd_hpa_pkg_names:
   - tftp-server
+
+# Other software uses these too: uninstall and teardown leave them installed.
+tftpd_hpa_dep_pkg_names:
   - tftp
 
 tftpd_hpa_os_directory:

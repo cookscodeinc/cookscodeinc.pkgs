@@ -6,7 +6,7 @@ i3 is a tiling window manager, completely written from scratch. The target platf
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `i3_state` | str | `present` installs and writes each account's `~/.config/i3/config`; `absent` uninstalls; `teardown` also deletes the generated config. Choices: `present`, `absent`, `teardown`. | `"present"` |
+| `i3_state` | str | `present` installs and writes each account's `~/.config/i3/config`; `absent` uninstalls; `teardown` also deletes each account's `~/.config/i3`. Both leave the dependencies (`i3_dep_pkg_names`) installed. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `i3_users` | list of dicts | Existing local accounts that get a generated `~/.config/i3/config`. Each entry needs `name`; root is skipped. | `[{"name": "{{ ansible_user \| default(ansible_user_id) }}"}]` |
 | `i3_video_ports` | list | Display output names. | `["DP-1"]` |
 | `i3_application_launcher` | str | Desktop application launcher. | `"rofi"` |

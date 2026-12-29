@@ -279,7 +279,7 @@ argument_specs:
           The files or folders of the inventory in that repository, in their order: `name`, `path` and optionally
           `vars`, the environment they are read with.
         default:
-          - {name: "inventory", path: "inventory.yml"}
+        - {name: "inventory", path: "inventory.yml"}
       awx_vars_folder:
         type: "str"
         description: >-

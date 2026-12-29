@@ -37,3 +37,8 @@ __dhcpd_search: "{{ dhcpd_domain_search if dhcpd_domain_search | length > 0 else
 __dhcpd_reverse_zone: "{{ (dhcpd_ip_address_space.split('.') | reverse | join('.')) ~ '.in-addr.arpa' }}"
 __dhcpd_zones: >-
   {{ dhcpd_dydns_zones if dhcpd_dydns_zones | length > 0 else [dhcpd_domain_name, __dhcpd_reverse_zone] }}
+
+# Fingerprints (sha256) of secrets this collection once shipped as defaults. The preflight checks
+# refuse them.
+dhcpd_published_secrets:
+  - "c0e7079e3c1d78c861dd40d0c97c47a39c757a4b32712f2840f8013f62f2d45f"

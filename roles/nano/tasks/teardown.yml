@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure nano is uninstalled
+  ansible.builtin.include_tasks: uninstall.yml
+
+- name: Filter interactive users
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.general
+    tasks_from: filters/users-with-home-directory.yml
+
+# The history folder is nano's own; the role switches it on (historylog).
+- name: Remove each user's generated nano configuration file and nano's history
+  ansible.builtin.file:
+    path: "{{ nano_leftover.0.split(':')[5] }}/{{ nano_leftover.1 }}"
+    state: absent
+  loop: "{{ interactive_users | product(['.nanorc', '.local/share/nano']) | list }}"
+  loop_control:
+    loop_var: nano_leftover
+    label: "{{ nano_leftover.0.split(':')[0] }}: ~/{{ nano_leftover.1 }}"
+
+- name: Purge the nano packages' configuration (Debian)
+  ansible.builtin.apt:
+    name: "{{ nano_pkg_names }}"
+    state: absent
+    purge: true
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'

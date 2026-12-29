@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Preflight: tasks/main.yml includes this before anything, so nothing is changed when the inputs or the system
+# are wrong.
+
+- name: Check the quickemu lifecycle state
+  ansible.builtin.include_tasks: 01_state.yml
+
+- name: Check the system
+  ansible.builtin.include_tasks: 02_platform.yml

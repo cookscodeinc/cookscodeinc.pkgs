@@ -7,8 +7,10 @@ argument_specs:
     options:
       lightdm_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
         default: "present"
+        choices: ["present", "absent", "teardown"]
+        description: "`present` installs and configures; `absent` stops the service and uninstalls; `teardown` also
+          removes LightDM's settings, state, cache and logs."
       lightdm_desktop_envs:
         type: "list"
         description: "Available desktop environments."

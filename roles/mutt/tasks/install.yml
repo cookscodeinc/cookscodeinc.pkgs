@@ -3,7 +3,7 @@
 ---
 - name: Install Mutt package and dependencies.
   ansible.builtin.package:
-    name: "{{ mutt_pkg_names }}"
+    name: "{{ mutt_pkg_names + mutt_dep_pkg_names }}"
     state: present
   become: true
 

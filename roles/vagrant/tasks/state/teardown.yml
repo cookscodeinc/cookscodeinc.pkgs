@@ -2,15 +2,25 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 # ====================================================================
-# PHASE 1: COMPONENT REMOVAL
+# PHASE 1: THE VMS THIS ROLE MADE
+# ====================================================================
+# Before the package goes: Vagrant itself destroys them. Every machine of vagrant_vms, enabled in this run or not.
+- name: Destroy the VMs this role made
+  ansible.builtin.include_tasks: ../configure/vms/destroy.yml
+  loop: "{{ vagrant_vms }}"
+  loop_control:
+    loop_var: vagrant_vm
+    label: "{{ vagrant_vm.vagrant_vm_name }}"
+
+# ====================================================================
+# PHASE 2: COMPONENT REMOVAL
 # ====================================================================
 - name: Uninstall Vagrant
   ansible.builtin.include_tasks: uninstall.yml
 
 # ====================================================================
-# PHASE 2: REPOSITORY, PLUGINS AND DOWNLOADED BOXES
+# PHASE 3: REPOSITORY, PLUGINS AND DOWNLOADED BOXES
 # ====================================================================
-# VMs already created stay in VirtualBox: destroying a VM is never a side effect of removing Vagrant.
 - name: Remove the HashiCorp repository and its key
   ansible.builtin.file:
     path: "{{ vagrant_leftover }}"
@@ -24,6 +34,17 @@
     label: "Removing: {{ vagrant_leftover }}"
   become: true
   when: ansible_facts['os_family'] == 'Debian'
+
+- name: Remove the HashiCorp repository on Enterprise Linux
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.repo_add
+  vars:
+    repo_add_id: "hashicorp"
+    repo_add_name: "HashiCorp Stable"
+    repo_add_state: "absent"
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - ansible_facts['distribution'] != 'Fedora'
 
 - name: Remove the plugins and downloaded boxes (~/.vagrant.d)
   ansible.builtin.file:

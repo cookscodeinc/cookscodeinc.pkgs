@@ -16,7 +16,7 @@ on fresh hosts. Existing host service configuration is not managed here.
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `libvirt_state` | str | Install or retain host packages; present only. | `"present"` |
+| `libvirt_state` | str | `present` installs the packages; `absent` and `teardown` uninstall Libvirt, leave QEMU and the other dependencies installed, and stop while guests are defined (see Removal). | `"present"` |
 | `libvirt_debug` | bool | Display non-sensitive package installation details. | `false` |
 | `libvirt_offline` | bool | Enable authenticated offline lab installation. | `false` |
 | `libvirt_offline_bundle_dir` | str | Controller directory containing the reviewed package bundle. | `""` |
@@ -58,10 +58,21 @@ is removed on completion or failure.
 
 Use `cookscodeinc.utils.libvirt_guest` separately for reviewed guest
 provisioning. Hardware virtualization and guest OS support are checked
-during guest preflight. The package role does not remove or purge shared
-hypervisor dependencies, modify firewall policy, grant agent access to
-Libvirt or configure existing guests. Removal needs a separate reviewed
-host retirement procedure because other guests may depend on the packages.
+during guest preflight. The package role does not modify firewall policy,
+grant agent access to Libvirt or configure existing guests.
+
+## Removal
+
+`libvirt_state: absent` and `teardown` uninstall Libvirt
+(`libvirt_pkg_names`: Libvirt and the tools that make a guest). They
+leave the dependencies (`libvirt_dep_pkg_names`: QEMU, which quickemu and
+other software run on, and the general tools) and libguestfs-tools
+installed, because other software uses them. Both stop
+before anything changes while Libvirt has guests defined, running or not, and
+name them: remove them first, this role does not remove guests it did not
+make. `teardown` also removes the logs and the cache of Libvirt. Networks and
+settings under `/etc/libvirt` and disks under `/var/lib/libvirt` stay, and so
+do the diagnostic packages of the offline installation.
 
 ## Author Information
 

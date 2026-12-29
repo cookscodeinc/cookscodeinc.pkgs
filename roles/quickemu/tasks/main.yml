@@ -6,6 +6,9 @@
     msg: "{{ quickemu_state }}"
   when: quickemu_debug | bool
 
+- name: Run the quickemu preflight checks
+  ansible.builtin.include_tasks: preflight/main.yml
+
 - name: Load Quickemu OS-specific variables
   ansible.builtin.include_vars: "{{ quickemu_toolkit_vars }}"
   with_first_found:

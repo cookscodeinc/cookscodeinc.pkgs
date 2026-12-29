@@ -17,6 +17,10 @@
   ansible.builtin.include_tasks: state/install.yml
   when: ssh_state | default('present') == 'present'
 
+- name: Put the previous SSH server configuration back
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: ssh_state | default('present') == 'absent'
+
 - name: Safe Reversion and Recovery of Baseline SSH Configurations
   ansible.builtin.include_tasks: state/teardown.yml
   when: ssh_state | default('present') == 'teardown'

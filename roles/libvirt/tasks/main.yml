@@ -22,8 +22,17 @@
   when:
     - libvirt_offline | bool
     - libvirt_offline_auto_prepare | bool
+    - libvirt_state | default("present") == "present"
     - not ansible_check_mode
 
 - name: "Install Libvirt packages"
   ansible.builtin.include_tasks: "state/install.yml"
   when: libvirt_state | default("present") == "present"
+
+- name: "Uninstall Libvirt packages"
+  ansible.builtin.include_tasks: "state/uninstall.yml"
+  when: libvirt_state | default("present") == "absent"
+
+- name: "Teardown Libvirt"
+  ansible.builtin.include_tasks: "state/teardown.yml"
+  when: libvirt_state | default("present") == "teardown"

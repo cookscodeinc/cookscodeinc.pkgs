@@ -41,7 +41,7 @@ argument_specs:
         default: []
         required: false
         description: "Collection of individual DNS resource record objects (A, AAAA, CNAME,
-          MX, TXT) used to build zone contents. A record may set subdomain (for example agents) to be named
+          MX, TXT) used to build zone contents. A record may set subdomain (for example lab) to be named
           hostname.subdomain inside the zone, with its PTR record to match. Host names and aliases are checked before
           anything is written."
       bind9_top_level_domain:

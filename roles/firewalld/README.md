@@ -6,7 +6,7 @@
 
 | Variable | Description | Default |
 | :--- | :--- | :--- |
-| `firewalld_state` | Lifecycle execution state for package installation or removal. Choices: `present`, `absent`. | `"present"` |
+| `firewalld_state` | Lifecycle execution state for package installation or removal. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `firewalld_default_zone` | Default operational zone assignment for new system network interfaces. | `"public"` |
 | `firewalld_permanent` | Define whether rules should be persistently written to disk (permanent) or applied only to the active runtime context. | `true` |
 | `firewalld_zones` | A matrix dictionary defining firewalld zones. Key is the zone name (e.g., `public`, `internal`). Values inside each zone can declare:<br>• **`services`** *(list of str)*: Allowed named system services.<br>• **`ports`** *(list of str)*: Target custom port and protocol strings.<br>• **`masquerade`** *(bool)*: Whether network address masquerading is enabled.<br>• **`sources`** *(list of str)*: Specific client source CIDR networks or IP address ranges assigned to the zone.<br>• **`interfaces`** *(list of str)*: Physical system network cards explicitly bound to the zone. | *(See `defaults/main.yml` for template object)* |

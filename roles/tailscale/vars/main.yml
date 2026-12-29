@@ -37,7 +37,7 @@ __tailscale_settings_differ: >-
      or (tailscale_hostname | length > 0 and tailscale_prefs.Hostname | default('') != tailscale_hostname) }}
 
 # The daemon is set to another control server than tailscale_login_server (for example Tailscale's own, or an older
-# address): tailscale up then refuses to change --login-server without --force-reauth (manual run 2026-12-11).
+# address): tailscale up then refuses to change --login-server without --force-reauth.
 __tailscale_signed_in_elsewhere: >-
   {{ tailscale_login_server | length > 0
      and (tailscale_prefs.ControlURL | default('') | length > 0)

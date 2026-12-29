@@ -13,7 +13,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 ROLE = ROOT / "roles/quickemu"
 VM = {
-    "name": "example-vm",
+    "name": "windows-test",
     "os": "windows",
     "release": "11",
     "cpus": 4,
@@ -127,9 +127,9 @@ def test_service_runs_quickemu_as_its_account_with_a_clean_stop() -> None:
     )
     assert lines["Type"] == "forking"
     assert lines["User"] == "quickemu"
-    assert lines["WorkingDirectory"] == "/var/lib/quickemu/example-vm"
+    assert lines["WorkingDirectory"] == "/var/lib/quickemu/windows-test"
     assert (
-        lines["PIDFile"] == "/var/lib/quickemu/example-vm/windows-11/windows-11.pid"
+        lines["PIDFile"] == "/var/lib/quickemu/windows-test/windows-11/windows-11.pid"
     )
     assert (
         lines["ExecStart"]
@@ -158,8 +158,8 @@ def test_removal_reaches_every_vm() -> None:
 BRIDGED = {
     **VM,
     "bridge": "qbr-windows",
-    "bridge_address": "192.168.100.113/28",
-    "macaddr": "52:54:00:AB:00:72",
+    "bridge_address": "192.0.2.1/28",
+    "macaddr": "52:54:00:AB:00:01",
 }
 
 
@@ -181,10 +181,10 @@ def test_bridge_service_creates_the_bridge_with_the_host_address() -> None:
     ]
     assert "ip link add qbr-windows type bridge" in starts[0]
     assert (
-        starts[1] == "/usr/sbin/ip address replace 192.168.100.113/28 dev qbr-windows"
+        starts[1] == "/usr/sbin/ip address replace 192.0.2.1/28 dev qbr-windows"
     )
     assert starts[2] == "/usr/sbin/ip link set qbr-windows up"
-    assert "Before=quickemu-example-vm.service" in text
+    assert "Before=quickemu-windows-test.service" in text
     assert "ExecStop=/usr/sbin/ip link delete qbr-windows" in text
 
 

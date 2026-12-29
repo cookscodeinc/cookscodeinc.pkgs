@@ -3,7 +3,7 @@
 ---
 - name: Expand the vagrant build directory path
   ansible.builtin.set_fact:
-    vagrant_build_dir: "{{ sudo_user_home }}/{{ vagrant_build_dir }}"
+    vagrant_build_dir: "{{ sudo_user_home }}/{{ vagrant_vm.vagrant_build_dir }}"
 
 - name: Vagrant Build Directory
   ansible.builtin.debug:

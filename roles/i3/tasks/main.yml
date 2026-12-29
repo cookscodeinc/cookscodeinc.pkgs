@@ -25,4 +25,8 @@
 
 - name: Uninstall i3
   ansible.builtin.include_tasks: uninstall.yml
-  when: i3_state | default('present') in ['absent', 'teardown']
+  when: i3_state | default('present') == 'absent'
+
+- name: Teardown i3
+  ansible.builtin.include_tasks: teardown.yml
+  when: i3_state | default('present') == 'teardown'

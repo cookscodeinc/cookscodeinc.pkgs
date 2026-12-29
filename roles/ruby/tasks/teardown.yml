@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure Ruby and its .bashrc block are removed
+  ansible.builtin.include_tasks: uninstall.yml
+
+- name: Remove each account's GEM_HOME directory and installed gems
+  ansible.builtin.file:
+    path: "{{ ansible_facts.getent_passwd[ruby_account.name][4] }}/.ruby"
+    state: absent
+  become: true
+  loop: "{{ ruby_accounts }}"
+  loop_control:
+    loop_var: ruby_account
+    label: "{{ ruby_account.name }}"

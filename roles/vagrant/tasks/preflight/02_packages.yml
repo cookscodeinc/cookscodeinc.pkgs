@@ -13,10 +13,9 @@
     that:
       - vagrant_unknown_boxes | length == 0
     fail_msg: >-
-      vagrant_enabled_boxes names boxes that are not in vagrant_boxes (vars/vms/): {{ vagrant_unknown_boxes }}
+      vagrant_enabled_boxes names boxes that are not in vagrant_vms: {{ vagrant_unknown_boxes }}
     quiet: true
   vars:
     vagrant_unknown_boxes: >-
-      {{ vagrant_enabled_boxes | map(attribute='server_vars') | difference(vagrant_boxes | map(attribute='server_vars'))
-         | list }}
+      {{ vagrant_enabled_boxes | difference(vagrant_vms | map(attribute='vagrant_vm_name')) | list }}
   when: vagrant_state == 'present'

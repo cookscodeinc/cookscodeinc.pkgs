@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 my_vagrant_boxes:
-  - { server_vars: default-server.yml }
+  - default-server
 
 my_vagrant_roles:
   - cookscodeinc.pkgs.plex
@@ -12,9 +12,6 @@ my_vagrant_roles:
 #  - cookscodeinc.pkgs.bind9
 #  - cookscodeinc.pkgs.dhcpd
   - cookscodeinc.pkgs.nginx
-  - cookscodeinc.pkgs.openldap
-#  - cookscodeinc.pkgs.samba
-#  - cookscodeinc.pkgs.sssd
 # TODO:
 #  - cookscodeinc.pkgs.ntp
 #  - cookscodeinc.pkgs.vsftpd

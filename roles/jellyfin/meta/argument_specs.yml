@@ -10,6 +10,14 @@ argument_specs:
         choices: ["present", "absent", "teardown"]
         default: "present"
         description: "Package lifecycle. absent removes the package, teardown the vendor's repository too."
+      jellyfin_admin_password:
+        type: "str"
+        required: false
+        default: ""
+        no_log: true
+        description: >-
+          Password of the bootstrap administrator. Required for the install while jellyfin_manage_bootstrap is true;
+          no default.
       jellyfin_teardown_remove_data:
         type: "bool"
         default: false
