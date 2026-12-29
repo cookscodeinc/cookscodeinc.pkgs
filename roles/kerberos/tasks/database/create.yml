@@ -10,7 +10,7 @@
   ansible.builtin.command:
     cmd: "kdb5_util create -s -P {{ master_pass }}"
   vars:
-    master_pass: "{{ kerberos_admin_password | default('SecretPassword123') }}"
+    master_pass: "{{ kerberos_admin_password }}"
   register: kerberos_db_create_cmd
   changed_when: kerberos_db_create_cmd.rc == 0
   failed_when: >-

@@ -3,7 +3,7 @@
 ---
 - name: Install i3
   ansible.builtin.package:
-    name: "{{ i3_pkg_names }}"
+    name: "{{ i3_pkg_names + i3_dep_pkg_names }}"
     state: present
   become: true
 

@@ -25,4 +25,8 @@
 
 - name: Uninstall Rust
   ansible.builtin.include_tasks: uninstall.yml
-  when: rust_state | default('present') in ['absent', 'teardown']
+  when: rust_state | default('present') == 'absent'
+
+- name: Teardown Rust
+  ansible.builtin.include_tasks: teardown.yml
+  when: rust_state | default('present') == 'teardown'

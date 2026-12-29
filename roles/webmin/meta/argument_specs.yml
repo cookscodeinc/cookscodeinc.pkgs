@@ -15,7 +15,9 @@ argument_specs:
           - "present"
           - "absent"
           - "teardown"
-        description: "`present` installs; `absent` and `teardown` stop the service and uninstall the packages."
+        description: "`present` installs; `absent` stops the service and uninstalls; `teardown` also deletes
+          Webmin's settings, state and logs, its repository and its key. Both leave the dependencies
+          (`webmin_dep_pkg_names`) installed."
       webmin_repo_url:
         type: "str"
         required: false

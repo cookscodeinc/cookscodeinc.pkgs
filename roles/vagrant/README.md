@@ -62,4 +62,11 @@ vagrant_enabled_boxes:
 ```
 
 With `vagrant_network_type: "nat"` the machine has Vagrant's own network and needs no address and no network card.
-`absent` and `teardown` never destroy a machine that was made.
+
+## Lifecycle
+
+`absent` uninstalls Vagrant and leaves the machines that were made. `teardown` first runs `vagrant destroy -f` for every
+machine in `vagrant_vms` whose build folder holds the Vagrantfile this role wrote, and removes what was written there; then
+it uninstalls Vagrant and removes its repository and `~/.vagrant.d`. A machine that is not in `vagrant_vms`, or whose
+Vagrantfile is not the role's, is not touched. Run `teardown` while Vagrant is still installed: it is Vagrant that
+destroys the machines.

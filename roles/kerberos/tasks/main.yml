@@ -13,6 +13,9 @@
   ansible.builtin.package_facts:
     manager: auto
 
+- name: Run the preflight checks
+  ansible.builtin.include_tasks: preflight/main.yml
+
 - name: Install Kerberos
   ansible.builtin.include_tasks: state/install.yml
   when: kerberos_state | default('present') == 'present'

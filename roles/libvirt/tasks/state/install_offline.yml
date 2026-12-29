@@ -50,7 +50,8 @@
           {{ libvirt_offline_stage.path | quote }}
           {{ libvirt_offline_effective_manifest | quote }}
           {{ libvirt_offline_guest_uuid | quote }}
-          {{ (libvirt_pkg_names + libvirt_offline_diagnostic_packages) | map("quote") | join(" ") }}
+          {{ (libvirt_pkg_names + libvirt_dep_pkg_names + libvirt_offline_diagnostic_packages)
+             | map("quote") | join(" ") }}
         executable: "/usr/bin/python3"
       register: libvirt_offline_install
       changed_when: "'INSTALLED: ' in libvirt_offline_install.stdout"

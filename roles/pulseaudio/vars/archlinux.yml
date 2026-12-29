@@ -3,4 +3,7 @@
 ---
 pulseaudio_pkg_names:
   - pulseaudio
+
+# Other software uses these too: uninstall and teardown leave them installed.
+pulseaudio_dep_pkg_names:
   - pulseaudio-utils

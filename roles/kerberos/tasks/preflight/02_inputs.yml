@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Check if the Kerberos database already exists
+  ansible.builtin.stat:
+    path: "{{ kerberos_file.principal }}"
+  register: kerberos_preflight_database
+  become: true
+  when: kerberos_node_type == 'master'
+
+# The message names the settings and the accounts, never a password; no value reaches the output.
+- name: Require your own password for every account the role sets up
+  ansible.builtin.assert:
+    that:
+      - kerberos_unusable_passwords | length == 0
+    fail_msg: >-
+      {{ kerberos_unusable_passwords | join(', ') }} is not set, or still has a default this collection used to ship.
+      Set your own value in your inventory or vault.
+    quiet: true
+  vars:
+    # The realm's password is used once, when the database is made.
+    kerberos_uses_admin_password: "{{ kerberos_node_type == 'master' and not kerberos_preflight_database.stat.exists }}"
+    kerberos_domain_users: "{{ kerberos_bootstrap_users | default([]) if kerberos_node_type == 'master' else [] }}"
+    # Each password this node needs: [the setting it comes from, the password].
+    kerberos_needed_passwords: >-
+      {{ ([['kerberos_admin_password', kerberos_admin_password]] if kerberos_uses_admin_password | bool else [])
+         + (kerberos_domain_users | map(attribute='username')
+            | map('regex_replace', '^', 'kerberos_bootstrap_users: ')
+            | zip(kerberos_domain_users | map(attribute='password', default='')) | list) }}
+    # Blanks and line ends around a password do not make a shipped one your own.
+    kerberos_unusable_passwords: >-
+      {{ kerberos_needed_passwords | map(attribute=0)
+         | zip(kerberos_needed_passwords | map(attribute=1) | map('default', '', true) | map('string') | map('trim')
+               | map('hash', 'sha256'))
+         | selectattr(1, 'in', ['' | hash('sha256')] + kerberos_published_passwords) | map(attribute=0) | list }}

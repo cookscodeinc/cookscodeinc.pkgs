@@ -25,4 +25,8 @@
 
 - name: Uninstall Mutt
   ansible.builtin.include_tasks: uninstall.yml
-  when: mutt_state | default('present') in ['absent', 'teardown']
+  when: mutt_state | default('present') == 'absent'
+
+- name: Teardown Mutt
+  ansible.builtin.include_tasks: teardown.yml
+  when: mutt_state | default('present') == 'teardown'

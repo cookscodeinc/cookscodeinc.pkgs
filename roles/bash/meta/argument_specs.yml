@@ -7,8 +7,11 @@ argument_specs:
     options:
       bash_state:
         type: "str"
-        description: "Requested lifecycle state. Supported operations follow the existing role tasks."
         default: "present"
+        choices: ["present", "absent", "teardown"]
+        description: "`present` writes `~/.bashrc` and `~/.bash_aliases`; `absent` removes the `EDITOR` line;
+          `teardown` also removes `~/.bash_aliases` and puts the `.bashrc` from before the role back when there is a
+          copy of it."
       bash_user_name:
         type: "str"
         description: "Account name for the generated user configuration."

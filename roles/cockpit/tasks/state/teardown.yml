@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure Cockpit is stopped and uninstalled
+  ansible.builtin.include_tasks: uninstall.yml
+
+- name: Purge the Cockpit packages' configuration (Debian)
+  ansible.builtin.apt:
+    name: "{{ cockpit_pkg_names }}"
+    state: absent
+    purge: true
+  become: true
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - cockpit_pkg_names | length > 0
+
+- name: Remove the Cockpit settings and certificates
+  ansible.builtin.file:
+    path: /etc/cockpit
+    state: absent
+  become: true

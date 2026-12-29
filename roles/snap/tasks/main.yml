@@ -15,4 +15,8 @@
 
 - name: Ensure Snap is uninstalled
   ansible.builtin.include_tasks: state/uninstall.yml
-  when: snap_state | default('present') in ['absent', 'teardown']
+  when: snap_state | default('present') == 'absent'
+
+- name: Teardown Snap
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: snap_state | default('present') == 'teardown'

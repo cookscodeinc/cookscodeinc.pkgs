@@ -27,3 +27,7 @@
   when:
     - lightdm_state | default('present') == 'absent'
     - lightdm_pkg_names[0] in ansible_facts.packages
+
+- name: LightDM Teardown
+  ansible.builtin.include_tasks: teardown.yml
+  when: lightdm_state | default('present') == 'teardown'

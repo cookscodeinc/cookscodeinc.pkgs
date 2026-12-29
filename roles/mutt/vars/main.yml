@@ -7,3 +7,6 @@ mutt_required_settings:
   - password
   - realname
   - smtp_host
+
+# vars/<os_family>.yml sets the names where there are any.
+mutt_dep_pkg_names: []

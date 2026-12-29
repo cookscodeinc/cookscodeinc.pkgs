@@ -9,9 +9,21 @@
       - dhcpd_reservations | rejectattr('mac', 'defined') | list | length == 0
       - dhcpd_reservations | rejectattr('ip', 'defined') | list | length == 0
       - dhcpd_reservations | rejectattr('hostname', 'defined') | list | length == 0
-      - not (dhcpd_enable_dydns | bool) or dhcpd_tsig_secret | length > 0
     fail_msg: >-
-      The pool needs two IPv4 addresses; every reservation needs hostname, mac and ip; dynamic DNS needs
-      dhcpd_tsig_secret.
+      The pool needs two IPv4 addresses; every reservation needs hostname, mac and ip.
     quiet: true
   when: dhcpd_state == 'present'
+
+# The message names the setting, never its value; no value reaches the output.
+- name: Require your own TSIG secret for dynamic DNS
+  ansible.builtin.assert:
+    that:
+      - dhcpd_tsig_secret | trim | length > 0
+      - dhcpd_tsig_secret | trim | hash('sha256') not in dhcpd_published_secrets
+    fail_msg: >-
+      dhcpd_tsig_secret is not set, or still has a default this collection used to ship. Set your own value in your
+      inventory or vault.
+    quiet: true
+  when:
+    - dhcpd_state == 'present'
+    - dhcpd_enable_dydns | bool

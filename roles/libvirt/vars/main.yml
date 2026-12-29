@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 libvirt_pkg_names: "{{ libvirt_os_pkg_names }}"
+libvirt_dep_pkg_names: "{{ libvirt_os_dep_pkg_names }}"
 libvirt_offline_diagnostic_packages:
   - "ufw"
   - "tcpdump"

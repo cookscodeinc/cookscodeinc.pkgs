@@ -71,7 +71,7 @@
 | **`kerberos_iprop_port`** | Network daemon port binding for active backend database synchronization streams. | `"754"` |
 | **`kerberos_iprop_replica_poll`** | Polling interval defining how often replicas query the master KDC for differential log serial numbers. | `"2m"` |
 | **`kerberos_admin_user`** | Administrative superuser account identifier utilized to hook and adjust database principal layouts. | `"kadmin"` |
-| **`kerberos_admin_password`** | Administrative superuser password token string utilized during cluster bootstrapping. | `"SecretPassword123"` |
+| **`kerberos_admin_password`** | Password of the realm's database, used when the master makes it. Required for that install: no default, set it in your inventory or vault. The same holds for `password` of every entry in `kerberos_bootstrap_users`. | `""` |
 | **`kerberos_use_stash_file`** | Instructs the KDC daemon whether to initialize and use a local master database encryption key stash file. | `true` |
 | **`kerberos_policy_min_length`** | Minimum character constraint enforced across password structures created on the KDC. | `8` |
 | **`kerberos_policy_min_classes`** | Minimum character composition class constraint enforced across generated passwords. | `3` |

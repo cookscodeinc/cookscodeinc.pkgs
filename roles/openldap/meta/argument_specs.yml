@@ -80,8 +80,10 @@ argument_specs:
 
       openldap_admin_password:
         type: "str"
-        default: "SecretPassword123"
-        description: "The cleartext password or hash used to secure the main administrative user."
+        default: ""
+        no_log: true
+        description: >-
+          Password of the main administrative user. Required for the install of a master or slave; no default.
 
       openldap_backup_dir:
         type: "str"
@@ -102,8 +104,10 @@ argument_specs:
 
       openldap_replication_password:
         type: "str"
-        default: "SecretPassword123"
-        description: "The cleartext or hashed password protecting the replication service account."
+        default: ""
+        no_log: true
+        description: >-
+          Password of the replication account. Required for the install of a master or slave; no default.
 
       # Security & Encryption (TLS)
       openldap_use_tls:
@@ -359,7 +363,8 @@ argument_specs:
           password:
             type: "str"
             required: true
-            description: "Passphrase verification security authentication token."
+            no_log: true
+            description: "Password of the account, from your inventory or vault. An empty one is refused."
           groups:
             type: "list"
             elements: "str"

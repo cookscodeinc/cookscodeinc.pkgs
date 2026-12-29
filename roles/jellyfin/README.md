@@ -12,6 +12,12 @@
 
 `/var/lib/jellyfin` holds the database, and with the role's default `jellyfin_libraries` also the films and series.
 
+## The administrator's password
+
+`jellyfin_admin_password` (default `""`) is required for the install while `jellyfin_manage_bootstrap` is `true`: set your
+own in your inventory or vault. The role stops before it changes anything while it is empty or still has the value this
+collection used to ship. Uninstall and teardown do not need it.
+
 ## Author Information
 
 Maintained by **Jared W. Cook** as part of the core infrastructure and container management ecosystem.

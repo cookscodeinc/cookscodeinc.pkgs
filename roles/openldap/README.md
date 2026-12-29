@@ -33,6 +33,17 @@ ldif schemas:
 
 2. l
 
+## Passwords
+
+None of these has a default. The install state stops before it changes anything while one is empty or still has a value
+this collection used to ship: set your own in your inventory or vault. Uninstall and teardown ask for none.
+
+| Variable | Description | Default |
+| --- | --- | --- |
+| `openldap_admin_password` | Password of the main administrative user. Required on a master and a slave. | `""` |
+| `openldap_replication_password` | Password of the replication account. Required on a master and a slave. | `""` |
+| `password` of each entry in `openldap_bootstrap_users` | Password of that account. Required on a master. | `""` |
+
 ## Automount entry options
 
 | Variable | Description | Default |

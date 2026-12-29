@@ -4,8 +4,10 @@
 - name: Ensure Pulse Audio service is stopped and disabled
   ansible.builtin.systemd:
     name: "{{ pulseaudio_service }}"
+    scope: "{{ pulseaudio_systemd_scope }}"
     state: stopped
     enabled: false
+  become: "{{ pulseaudio_system_wide }}"
 
 - name: Uninstall Pulse Audio package and dependencies
   ansible.builtin.package:

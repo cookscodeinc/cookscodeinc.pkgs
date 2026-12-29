@@ -22,9 +22,16 @@
   ansible.builtin.include_tasks: "state/install.yml"
   when: setupcon_state | default('present') == 'present'
 
+- name: Ensure Setupcon configurations are removed
+  ansible.builtin.include_tasks: "state/uninstall.yml"
+  when:
+    - setupcon_state | default('present') == 'absent'
+    - ansible_facts.packages is defined
+    - setupcon_pkg_names[0] in ansible_facts.packages
+
 - name: Ensure Setupcon configurations are torn down
   ansible.builtin.include_tasks: "state/teardown.yml"
   when:
-    - setupcon_state | default('present') in ['absent', 'teardown']
+    - setupcon_state | default('present') == 'teardown'
     - ansible_facts.packages is defined
     - setupcon_pkg_names[0] in ansible_facts.packages

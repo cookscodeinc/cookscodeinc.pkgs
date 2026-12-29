@@ -18,3 +18,11 @@
 - name: Install Ansible
   ansible.builtin.include_tasks: install.yml
   when: ansible_state | default('present') == 'present'
+
+- name: Uninstall Ansible
+  ansible.builtin.include_tasks: uninstall.yml
+  when: ansible_state | default('present') == 'absent'
+
+- name: Teardown Ansible
+  ansible.builtin.include_tasks: teardown.yml
+  when: ansible_state | default('present') == 'teardown'

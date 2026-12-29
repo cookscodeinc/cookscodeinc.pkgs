@@ -6,7 +6,7 @@
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `pulseaudio_state` | str | Requested lifecycle state. Supported operations follow the existing role tasks. | `"present"` |
+| `pulseaudio_state` | str | `present` installs and configures; `absent` stops the service and uninstalls; `teardown` also removes PulseAudio's settings and state. Both leave the dependencies (`pulseaudio_dep_pkg_names`) installed. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `pulseaudio_enable_network` | bool | Enable network access. | `true` |
 | `pulseaudio_auth_anonymous` | int | PulseAudio anonymous authentication setting (existing numeric format). | `1` |
 | `pulseaudio_is_server` | bool | Select server configuration. | `false` |

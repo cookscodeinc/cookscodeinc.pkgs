@@ -7,7 +7,7 @@
       {{ [ansible_playbook_python, role_path + "/files/stage_offline.py",
           "--workspace", libvirt_offline_workspace, "--baseline", libvirt_offline_baseline,
           "--baseline-sha256", libvirt_offline_baseline_sha256]
-          + libvirt_pkg_names + libvirt_offline_diagnostic_packages }}
+          + libvirt_pkg_names + libvirt_dep_pkg_names + libvirt_offline_diagnostic_packages }}
   delegate_to: "localhost"
   become: false
   register: libvirt_offline_prepared

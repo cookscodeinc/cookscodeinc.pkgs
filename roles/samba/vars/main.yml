@@ -13,8 +13,12 @@ samba_addc_builtin_groups:
   - "Remote Desktop Users"
   - "Samba Operators"
 
-# Passwords this role once printed as defaults or examples. The preflight checks refuse them.
-samba_published_passwords: ["SecretPassword123", "SamplePassword123!", "LdapBindSecretPassword"]
+# Fingerprints (sha256) of passwords this collection once shipped as defaults or examples. The preflight checks
+# refuse them.
+samba_published_passwords:
+  - "4dc51428db8f30402994d5f96557733377e54ff0a90c794536eae549dac50161"
+  - "d3e49f798dc1122e2af76246f9738129eafb0d3b9263ed1f34ee9ef702f24d08"
+  - "a75604a232e534033433fc4a3a2a3b1206659bb4ae22b475dd752f9fbcf429d1"
 
 # samba_user_group
 samba_user: "{{ samba_os_user | default('sambashare') }}"

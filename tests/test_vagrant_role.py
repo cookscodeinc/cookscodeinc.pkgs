@@ -33,12 +33,15 @@ def test_preflight_runs_before_every_state() -> None:
     assert spec["vagrant_state"]["choices"] == ["present", "absent", "teardown"]
 
 
-def test_teardown_never_destroys_vms() -> None:
-    """Removing Vagrant must not take VMs with it: teardown removes the repository and ~/.vagrant.d only."""
-    text = (ROLE / "tasks/state/teardown.yml").read_text(encoding="utf-8")
-    assert "vagrant destroy" not in text
-    assert "VirtualBox VMs" not in text
-    assert "{{ sudo_user_home }}/.vagrant.d" in text
+def test_only_teardown_destroys_vms_and_before_vagrant_goes() -> None:
+    """Decided: teardown removes the machines the role made; absent leaves them."""
+    uninstall = (ROLE / "tasks/state/uninstall.yml").read_text(encoding="utf-8")
+    assert "destroy" not in uninstall
+    teardown = load("tasks/state/teardown.yml")
+    included = [t.get("ansible.builtin.include_tasks") for t in teardown]
+    assert included[:2] == ["../configure/vms/destroy.yml", "uninstall.yml"]
+    assert teardown[0]["loop"] == "{{ vagrant_vms }}"
+    assert "{{ sudo_user_home }}/.vagrant.d" in yaml.safe_dump(teardown)
 
 
 def test_every_enabled_box_must_exist() -> None:
@@ -82,6 +85,7 @@ def test_each_enabled_machine_gets_its_own_folder_and_only_its_own_settings(
         "#!/bin/sh\n"
         'echo "$PWD $*" >> "$VAGRANT_CALLS"\n'
         "printf 'HostName 127.0.0.1\\nPort 2222\\nUser vagrant\\nIdentityFile /dev/null\\n'\n"
+        '[ "$1" != destroy ] || echo "==> Destroying VM and associated drives..."\n'
     )
     program.chmod(0o755)
     packages = (
@@ -126,32 +130,38 @@ def test_each_enabled_machine_gets_its_own_folder_and_only_its_own_settings(
         yaml.safe_dump([{"hosts": "localhost", "gather_facts": False, "tasks": tasks}])
     )
     calls = tmp_path / "calls"
-    run = subprocess.run(
-        [
-            str(Path(sys.executable).with_name("ansible-playbook")),
-            "-i",
-            "localhost,",
-            "-c",
-            "local",
-            str(play),
-            "-e",
-            json.dumps(settings),
-        ],
-        capture_output=True,
-        check=False,
-        text=True,
-        env=dict(
-            os.environ,
-            PATH=f"{program.parent}:{os.environ['PATH']}",
-            VAGRANT_CALLS=str(calls),
-            ANSIBLE_COLLECTIONS_PATH=str(tmp_path),
-            ANSIBLE_POLL_INTERVAL="1",
-            ANSIBLE_ASYNC_DIR=str(tmp_path / "async"),
-            ANSIBLE_LOCAL_TEMP=str(tmp_path / "local"),
-            ANSIBLE_REMOTE_TEMP=str(tmp_path / "remote"),
-        ),
-    )
-    assert run.returncode == 0, run.stdout + run.stderr
+
+    def role(state: str) -> str:
+        run = subprocess.run(
+            [
+                str(Path(sys.executable).with_name("ansible-playbook")),
+                "-i",
+                "localhost,",
+                "-c",
+                "local",
+                str(play),
+                "-e",
+                json.dumps(settings | {"vagrant_state": state}),
+            ],
+            capture_output=True,
+            check=False,
+            text=True,
+            env=dict(
+                os.environ,
+                PATH=f"{program.parent}:{os.environ['PATH']}",
+                VAGRANT_CALLS=str(calls),
+                ANSIBLE_COLLECTIONS_PATH=str(tmp_path),
+                ANSIBLE_POLL_INTERVAL="1",
+                ANSIBLE_ASYNC_DIR=str(tmp_path / "async"),
+                ANSIBLE_LOCAL_TEMP=str(tmp_path / "local"),
+                ANSIBLE_REMOTE_TEMP=str(tmp_path / "remote"),
+                ANSIBLE_NOCOLOR="1",
+            ),
+        )
+        assert run.returncode == 0, run.stdout + run.stderr
+        return run.stdout
+
+    role("present")
     builds = tmp_path / "vagrant_builds"
     names = settings["vagrant_enabled_boxes"]
     assert sorted(p.name for p in builds.iterdir()) == sorted(names)
@@ -174,6 +184,28 @@ def test_each_enabled_machine_gets_its_own_folder_and_only_its_own_settings(
         in files["bridged"]
     )
     assert 'node.vm.network "forwarded_port", guest: 80, host: 8080' in files["bridged"]
+
+    # The way back. A folder with a file of somebody else and a Vagrantfile the role did not write both stay.
+    (builds / "bridged/notes.txt").write_text("mine")
+    foreign = builds / "not-chosen"
+    foreign.mkdir()
+    (foreign / "Vagrantfile").write_text('vb.name = "not-chosen"\n')
+    (builds / names[0] / ".vagrant/machines").mkdir(parents=True)
+    calls.write_text("")
+    role("absent")
+    assert calls.read_text() == ""
+    assert all((builds / name / "Vagrantfile").exists() for name in names)
+    role("teardown")
+    destroyed = ["default-server", "bridged", "default-workstation"]
+    assert calls.read_text().splitlines() == [
+        f"{builds}/{name} destroy -f" for name in destroyed
+    ]
+    left = sorted(str(p.relative_to(builds)) for p in builds.rglob("*") if p.is_file())
+    assert left == ["bridged/notes.txt", "not-chosen/Vagrantfile"]
+    assert sorted(p.name for p in builds.iterdir()) == ["bridged", "not-chosen"]
+    calls.write_text("")
+    assert "changed=0" in role("teardown")
+    assert calls.read_text() == ""
 
 
 def test_plugin_diagnostics_only_with_debug() -> None:

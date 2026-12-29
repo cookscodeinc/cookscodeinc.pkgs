@@ -5,3 +5,4 @@
   ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-converge.yml"
   vars:
     molecule_runtime_role: "cookscodeinc.pkgs.jellyfin"
+    jellyfin_admin_password: "Example-Molecule-Secret-1"

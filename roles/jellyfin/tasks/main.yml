@@ -9,6 +9,9 @@
     loop_var: jellyfin_vars
     label: "Loading variables file: {{ jellyfin_vars }}"
 
+- name: Run the preflight checks
+  ansible.builtin.include_tasks: preflight/main.yml
+
 - name: Ensure Jellyfin Media Server is installed and configured
   ansible.builtin.include_tasks: state/install.yml
   when: jellyfin_state | default('present') == 'present'

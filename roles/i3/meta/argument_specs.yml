@@ -13,7 +13,8 @@ argument_specs:
           - "absent"
           - "teardown"
         description: "`present` installs and writes each account's `~/.config/i3/config`; `absent` uninstalls;
-          `teardown` also deletes the generated config."
+          `teardown` also deletes each account's `~/.config/i3`. Both leave the dependencies (`i3_dep_pkg_names`)
+          installed."
       i3_users:
         type: "list"
         elements: "dict"

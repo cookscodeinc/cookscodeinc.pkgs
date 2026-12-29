@@ -28,3 +28,7 @@
   when:
     - grafana_state | default('present') == 'absent'
     - grafana_pkg_names[0] in ansible_facts.packages
+
+- name: Teardown Grafana
+  ansible.builtin.include_tasks: teardown.yml
+  when: grafana_state | default('present') == 'teardown'

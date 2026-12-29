@@ -28,8 +28,9 @@
     # Blanks and line ends around a password do not make a published one your own.
     samba_unusable_passwords: >-
       {{ samba_needed_passwords | map(attribute=0)
-         | zip(samba_needed_passwords | map(attribute=1) | map('default', '', true) | map('string') | map('trim'))
-         | selectattr(1, 'in', [''] + samba_published_passwords) | map(attribute=0) | list }}
+         | zip(samba_needed_passwords | map(attribute=1) | map('default', '', true) | map('string') | map('trim')
+               | map('hash', 'sha256'))
+         | selectattr(1, 'in', ['' | hash('sha256')] + samba_published_passwords) | map(attribute=0) | list }}
 
 - name: Require an ID range for the domain that is apart from the range of all other domains
   ansible.builtin.assert:

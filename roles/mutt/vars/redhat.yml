@@ -3,4 +3,7 @@
 ---
 mutt_pkg_names:
   - mutt
+
+# Other software uses these too: uninstall and teardown leave them installed.
+mutt_dep_pkg_names:
   - cyrus-sasl-plain

@@ -21,4 +21,8 @@
 
 - name: Uninstall vsftpd
   ansible.builtin.include_tasks: uninstall.yml
-  when: vsftpd_state | default('present') in ['absent', 'teardown']
+  when: vsftpd_state | default('present') == 'absent'
+
+- name: Teardown vsftpd
+  ansible.builtin.include_tasks: teardown.yml
+  when: vsftpd_state | default('present') == 'teardown'

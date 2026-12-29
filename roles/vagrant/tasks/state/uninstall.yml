@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Plugins and downloaded boxes (~/.vagrant.d) and VMs that were created stay; teardown removes ~/.vagrant.d.
+# Plugins and downloaded boxes (~/.vagrant.d) and VMs that were created stay; teardown removes them.
 - name: Uninstall Vagrant
   ansible.builtin.include_role:
     name: cookscodeinc.utils.pkg_manager

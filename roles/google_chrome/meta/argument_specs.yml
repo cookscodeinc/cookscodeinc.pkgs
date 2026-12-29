@@ -11,7 +11,7 @@ argument_specs:
         type: str
         required: false
         default: "present"
-        choices: ["present", "absent", "latest"]
+        choices: ["present", "absent", "teardown", "latest"]
         description: "The desired lifecycle state of Google Chrome on the managed system."
 
       google_chrome_base_repo_url:

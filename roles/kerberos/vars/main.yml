@@ -146,3 +146,10 @@ kerberos_keytabs:
     /tmp/{{ target_node | default(ansible_hostname) }}.{{ kerberos_domain_name }}.http.delivered.keytab
   client_nfs_delivered_transit: >-
     /tmp/{{ target_node | default(ansible_hostname) }}.{{ kerberos_domain_name }}.nfs.delivered.keytab
+
+# Fingerprints (sha256) of passwords this collection once shipped as defaults or examples. The preflight checks
+# refuse them.
+kerberos_published_passwords:
+  - "4dc51428db8f30402994d5f96557733377e54ff0a90c794536eae549dac50161"
+  - "d3e49f798dc1122e2af76246f9738129eafb0d3b9263ed1f34ee9ef702f24d08"
+  - "a109e36947ad56de1dca1cc49f0ef8ac9ad9a7b1aa0df41fb3c4cb73c1ff01ea"

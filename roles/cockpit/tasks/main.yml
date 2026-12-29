@@ -15,4 +15,8 @@
 
 - name: Ensure Cockpit is uninstalled
   ansible.builtin.include_tasks: state/uninstall.yml
-  when: cockpit_state | default('present') in ['absent', 'teardown']
+  when: cockpit_state | default('present') == 'absent'
+
+- name: Teardown Cockpit
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: cockpit_state | default('present') == 'teardown'

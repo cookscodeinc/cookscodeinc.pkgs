@@ -5,3 +5,6 @@
   ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-converge.yml"
   vars:
     molecule_runtime_role: "cookscodeinc.pkgs.openldap"
+    openldap_admin_password: "Example-Molecule-Secret-1"
+    openldap_replication_password: "Example-Molecule-Secret-2"
+    openldap_bootstrap_users: []
