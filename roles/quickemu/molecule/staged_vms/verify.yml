@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Verify the staged virtual machine
+  hosts: molecule_targets
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Read the services
+      ansible.builtin.command:
+        argv: ["systemctl", "is-active", "quickemu-staged-vm.service", "quickemu-bridge-qbr-staged.service"]
+      register: quickemu_staged_active
+      changed_when: false
+
+    - name: Read whether they start at boot
+      ansible.builtin.command:
+        argv: ["systemctl", "is-enabled", "quickemu-staged-vm.service", "quickemu-bridge-qbr-staged.service"]
+      register: quickemu_staged_enabled
+      changed_when: false
+
+    - name: Read the bridge
+      ansible.builtin.command:
+        argv: ["ip", "-o", "-4", "address", "show", "dev", "qbr-staged"]
+      register: quickemu_staged_bridge
+      changed_when: false
+
+    - name: Read what the VM was started with
+      ansible.builtin.slurp:
+        src: "/var/lib/quickemu-staged/staged-vm/windows-11/started.txt"
+      register: quickemu_staged_started
+
+    - name: Read the main process of the VM service
+      ansible.builtin.command:
+        argv: ["systemctl", "show", "--property=MainPID,User", "quickemu-staged-vm.service"]
+      register: quickemu_staged_main
+      changed_when: false
+
+    - name: Read the account
+      ansible.builtin.command:
+        argv: ["id", "-nG", "quickemu"]
+      register: quickemu_staged_groups
+      changed_when: false
+
+    - name: Read QEMU's bridge helper settings
+      ansible.builtin.slurp:
+        src: /etc/qemu/bridge.conf
+      register: quickemu_staged_helper
+
+    - name: Require the expected state
+      ansible.builtin.assert:
+        that:
+          - quickemu_staged_active.stdout_lines == ["active", "active"]
+          - quickemu_staged_enabled.stdout_lines == ["enabled", "enabled"]
+          - "'198.51.100.1/28' in quickemu_staged_bridge.stdout"
+          - >-
+            (quickemu_staged_started.content | b64decode | trim) ==
+            'cpu_cores=2 ram=2G disk_size=20G network=qbr-staged macaddr=52:54:00:ab:00:7f'
+          - "'MainPID=0' not in quickemu_staged_main.stdout"
+          - "'User=quickemu' in quickemu_staged_main.stdout"
+          - "'kvm' in quickemu_staged_groups.stdout.split()"
+          - "'allow qbr-staged' in (quickemu_staged_helper.content | b64decode).splitlines()"
