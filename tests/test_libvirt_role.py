@@ -54,10 +54,11 @@ def test_removal_leaves_guests_and_what_the_system_needs() -> None:
     assert state["choices"] == ["present", "absent", "teardown"]
     assert state["default"] == "present"
     uninstall = yaml.safe_load((ROLE / "tasks/state/uninstall.yml").read_text())
-    assert [t["ansible.builtin.include_role"]["name"] for t in uninstall] == [
+    packages = [t for t in uninstall if "ansible.builtin.include_role" in t]
+    assert [t["ansible.builtin.include_role"]["name"] for t in packages] == [
         "cookscodeinc.utils.pkg_manager"
     ]
-    wanted = uninstall[0]["vars"]
+    wanted = packages[0]["vars"]
     assert wanted["pkg_manager_state"] == "absent"
     # Not purged: guests and networks are defined under /etc/libvirt.
     assert "pkg_manager_remove_level" not in wanted
@@ -65,6 +66,34 @@ def test_removal_leaves_guests_and_what_the_system_needs() -> None:
         assert f'"{name}"' in wanted["pkg_manager_pkgs"].split("difference")[1]
     teardown = yaml.safe_load((ROLE / "tasks/state/teardown.yml").read_text())
     assert [t["ansible.builtin.include_tasks"] for t in teardown] == ["uninstall.yml"]
+
+
+def test_uninstall_stops_while_guests_are_defined() -> None:
+    """The first two steps: list the guests, then require that there is none. Only then packages."""
+    tasks = yaml.safe_load((ROLE / "tasks/state/uninstall.yml").read_text())
+    listing, check, *rest = tasks
+    assert listing["ansible.builtin.command"] == {
+        "argv": [
+            "/usr/bin/virsh",
+            "--connect",
+            "qemu:///system",
+            "list",
+            "--all",
+            "--name",
+        ],
+        "removes": "/usr/bin/virsh",
+    }
+    assert listing["changed_when"] is False
+    assert listing["check_mode"] is False
+    assert "failed_when" not in listing and "ignore_errors" not in listing
+    assert check["ansible.builtin.assert"]["that"] == [
+        "libvirt_guests.stdout_lines | select | list | length == 0"
+    ]
+    assert check["when"] == "libvirt_guests.start is not none"
+    assert (
+        "{{ libvirt_guests.stdout_lines" in check["ansible.builtin.assert"]["fail_msg"]
+    )
+    assert ["ansible.builtin.include_role" in t for t in rest] == [True]
 
 
 def test_optional_image_inspection_does_not_expand_offline_packages() -> None:

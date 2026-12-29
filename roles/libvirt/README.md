@@ -16,7 +16,7 @@ on fresh hosts. Existing host service configuration is not managed here.
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `libvirt_state` | str | `present` installs the packages; `absent` and `teardown` uninstall them (see Removal). | `"present"` |
+| `libvirt_state` | str | `present` installs the packages; `absent` and `teardown` uninstall them, and stop while guests are defined (see Removal). | `"present"` |
 | `libvirt_debug` | bool | Display non-sensitive package installation details. | `false` |
 | `libvirt_offline` | bool | Enable authenticated offline lab installation. | `false` |
 | `libvirt_offline_bundle_dir` | str | Controller directory containing the reviewed package bundle. | `""` |
@@ -64,9 +64,10 @@ grant agent access to Libvirt or configure existing guests.
 ## Removal
 
 `libvirt_state: absent` and `teardown` uninstall the packages of the role
-(with `libvirt_image_inspection: true` also libguestfs-tools). Guests, their
-definitions and disks, networks and the settings under `/etc/libvirt` stay,
-but nothing can start or manage a guest afterwards: remove the guests first.
+(with `libvirt_image_inspection: true` also libguestfs-tools). Both stop
+before anything changes while Libvirt has guests defined, running or not, and
+name them: remove them first, this role does not remove guests it did not
+make. Guest disks, networks and the settings under `/etc/libvirt` stay.
 Installed stay `gpgv`, `ubuntu-keyring`, `iproute2`, `nftables` and
 `openssh-client`, which the system uses without Libvirt too, and the
 diagnostic packages of the offline installation.

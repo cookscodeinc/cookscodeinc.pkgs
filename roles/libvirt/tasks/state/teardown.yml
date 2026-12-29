@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Guests, their definitions and disks and the networks stay: this role never made them.
+# This role never made a guest: while one is defined uninstall.yml stops before anything changes. Networks and guest
+# disks stay.
 - name: "Ensure Libvirt packages are uninstalled"
   ansible.builtin.include_tasks: "uninstall.yml"

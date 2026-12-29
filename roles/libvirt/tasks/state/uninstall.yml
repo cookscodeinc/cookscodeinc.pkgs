@@ -1,6 +1,27 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
+# Only reads, so it also runs in check mode. Without virsh there is nothing to list.
+- name: "List the guests Libvirt has defined"
+  ansible.builtin.command:
+    argv: ["/usr/bin/virsh", "--connect", "qemu:///system", "list", "--all", "--name"]
+    removes: "/usr/bin/virsh"
+  become: true
+  register: libvirt_guests
+  changed_when: false
+  check_mode: false
+
+# The command has no start time when it did not run.
+- name: "Stop while guests are defined"
+  ansible.builtin.assert:
+    that:
+      - libvirt_guests.stdout_lines | select | list | length == 0
+    fail_msg: >-
+      Libvirt still has guests defined: {{ libvirt_guests.stdout_lines | select | join(", ") }}.
+      Remove them first; this role does not remove guests it did not make.
+    quiet: true
+  when: libvirt_guests.start is not none
+
 # What every Ubuntu machine needs without Libvirt too stays installed: gpgv and ubuntu-keyring (apt itself), iproute2,
 # nftables and openssh-client.
 - name: "Uninstall Libvirt and cloud image preparation packages"

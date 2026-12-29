@@ -10,7 +10,8 @@ breaking_changes:
     to the system's defaults, as ``teardown`` does. The packages stay.
   - >-
     ansible, bash, libvirt - ``absent`` and ``teardown`` now remove what the role installed or wrote; before, ansible
-    did nothing, bash wrote its files whatever the state was, and libvirt refused both.
+    did nothing, bash wrote its files whatever the state was, and libvirt refused both. libvirt
+    stops before anything changes while guests are defined, and names them.
 minor_changes:
   - >-
     Every role has install, uninstall and teardown: the uninstall files of libvirt, pam, setupcon, ssh, bash and
