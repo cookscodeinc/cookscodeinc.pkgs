@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+removed_features:
+  - >-
+    autofs, gssproxy, kerberos, nfs_utils, openldap, pam, samba, sssd - the eight single sign-on roles, the play
+    ``cookscodeinc.pkgs.samba`` and the filter ``to_ntlm`` moved to the collection ``cookscodeinc.sso``. Install that
+    collection and write ``cookscodeinc.sso.<role>`` where you had ``cookscodeinc.pkgs.<role>``; the settings are the
+    same. ``cifs_utils`` stays here.

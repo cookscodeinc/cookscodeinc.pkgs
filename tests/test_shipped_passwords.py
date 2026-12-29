@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """No role ships a password that works: the install state asks for your own, uninstall and teardown ask for none.
 
-kerberos, openldap, jellyfin and dhcpd run their preflight checks with real Ansible, one host for each case (samba:
-tests/test_samba_modes_run.py). The values the collection once shipped are known only by their fingerprints, so a made-up
-one is added to the copy of each role that runs."""
+jellyfin and dhcpd run their preflight checks with real Ansible, one host for each case. The values the collection once
+shipped are known only by their fingerprints, so a made-up one is added to the copy of each role that runs."""
 
 import hashlib
 import os
@@ -23,26 +22,10 @@ OWN, SHIPPED = "Example-Own-Secret-1", "Example-Shipped-Secret-1"
 LISTS = {
     "dhcpd": "dhcpd_published_secrets",
     "jellyfin": "jellyfin_published_passwords",
-    "kerberos": "kerberos_published_passwords",
-    "openldap": "openldap_published_passwords",
-    "samba": "samba_published_passwords",
 }
 SETTINGS = {
     "dhcpd": ("dhcpd_tsig_secret", "dhcpd_ha_auth_password"),
     "jellyfin": ("jellyfin_admin_password",),
-    "kerberos": ("kerberos_admin_password",),
-    "openldap": ("openldap_admin_password", "openldap_replication_password"),
-    "samba": ("samba_admin_password", "samba_ldap_secret"),
-}
-KERBEROS = {
-    "kerberos_node_type": "master",
-    "kerberos_admin_password": OWN,
-    "kerberos_bootstrap_users": [],
-}
-OPENLDAP = {
-    "openldap_admin_password": OWN,
-    "openldap_replication_password": OWN,
-    "openldap_bootstrap_users": [],
 }
 DHCPD = {
     "dhcpd_enable_dydns": True,
@@ -52,75 +35,8 @@ DHCPD = {
 }
 
 
-def user(password: str) -> list[dict[str, Any]]:
-    return [{"username": "somebody", "uid": 5001, "gid": 5001, "password": password}]
-
-
 # role, settings, what the message names; None: the checks pass.
 CASES: list[tuple[str, dict[str, Any], str | None]] = [
-    ("kerberos", KERBEROS, None),
-    ("kerberos", KERBEROS | {"kerberos_admin_password": ""}, "kerberos_admin_password"),
-    (
-        "kerberos",
-        KERBEROS | {"kerberos_admin_password": SHIPPED},
-        "kerberos_admin_password",
-    ),
-    ("kerberos", KERBEROS | {"kerberos_bootstrap_users": user(OWN)}, None),
-    (
-        "kerberos",
-        KERBEROS | {"kerberos_bootstrap_users": user("")},
-        "kerberos_bootstrap_users: somebody",
-    ),
-    (
-        "kerberos",
-        KERBEROS | {"kerberos_bootstrap_users": user(SHIPPED)},
-        "kerberos_bootstrap_users: somebody",
-    ),
-    (
-        "kerberos",
-        {"kerberos_node_type": "master"},
-        "kerberos_admin_password, kerberos_bootstrap_users: example-admin",
-    ),
-    (
-        "kerberos",
-        {
-            "kerberos_node_type": "master",
-            "database": True,
-            "kerberos_bootstrap_users": [],
-        },
-        None,
-    ),
-    ("kerberos", {"kerberos_node_type": "client"}, None),
-    ("kerberos", {"kerberos_node_type": "replica"}, None),
-    ("openldap", OPENLDAP, None),
-    ("openldap", OPENLDAP | {"openldap_admin_password": ""}, "openldap_admin_password"),
-    (
-        "openldap",
-        OPENLDAP | {"openldap_admin_password": f" {SHIPPED}"},
-        "openldap_admin_password",
-    ),
-    (
-        "openldap",
-        OPENLDAP | {"openldap_replication_password": " "},
-        "openldap_replication_password",
-    ),
-    (
-        "openldap",
-        OPENLDAP | {"openldap_replication_password": SHIPPED},
-        "openldap_replication_password",
-    ),
-    (
-        "openldap",
-        OPENLDAP | {"openldap_bootstrap_users": user(SHIPPED)},
-        "openldap_bootstrap_users: somebody",
-    ),
-    (
-        "openldap",
-        OPENLDAP
-        | {"openldap_bootstrap_users": user(""), "openldap_node_type": "slave"},
-        None,
-    ),
-    ("openldap", {"openldap_node_type": "client"}, None),
     ("jellyfin", {"jellyfin_admin_password": OWN}, None),
     ("jellyfin", {}, "jellyfin_admin_password"),
     ("jellyfin", {"jellyfin_admin_password": SHIPPED}, "jellyfin_admin_password"),
@@ -133,8 +49,6 @@ CASES: list[tuple[str, dict[str, Any], str | None]] = [
 CASES += [
     (role, settings | {f"{role}_state": state}, None)
     for role, settings in (
-        ("kerberos", {"kerberos_node_type": "master"}),
-        ("openldap", {}),
         ("jellyfin", {}),
         ("dhcpd", {}),
     )
@@ -154,7 +68,7 @@ def load(path: str) -> Any:
 def said(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
     """What each host's run ended with: the message of the check that stopped it, or nothing."""
     base = tmp_path_factory.mktemp("passwords")
-    for role in ("kerberos", "openldap", "jellyfin", "dhcpd"):
+    for role in ("jellyfin", "dhcpd"):
         copy = base / "roles" / role
         shutil.copytree(
             ROOT / "roles" / role, copy, ignore=shutil.ignore_patterns("molecule")
@@ -171,15 +85,8 @@ def said(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
             ),
             encoding="utf-8",
         )
-    (base / "database").write_text("x")
-    inputs = base / "roles/kerberos/tasks/preflight/02_inputs.yml"
-    place = '"{{ kerberos_file.principal }}"'
-    text = inputs.read_text(encoding="utf-8")
-    assert text.count(place) == 1
-    there = f"\"{base}/{{{{ 'database' if database | default(false) else 'none' }}}}\""
-    inputs.write_text(text.replace(place, there), encoding="utf-8")
     hosts = {
-        f"case{i}": {"its_role": role, "openldap_autofs_mounts": [], **settings}
+        f"case{i}": {"its_role": role, **settings}
         for i, (role, settings, _) in enumerate(CASES)
     }
     settings = {

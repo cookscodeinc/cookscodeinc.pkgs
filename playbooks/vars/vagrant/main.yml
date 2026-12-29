@@ -4,4 +4,3 @@
 common_roles:
   - cookscodeinc.pkgs.bash
   - cookscodeinc.pkgs.nano
-# - cookscodeinc.pkgs.sssd
