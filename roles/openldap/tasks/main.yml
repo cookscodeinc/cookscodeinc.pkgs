@@ -10,6 +10,9 @@
   with_first_found:
     - "{{ ansible_facts['os_family'] | lower }}.yml"
 
+- name: Run the preflight checks
+  ansible.builtin.include_tasks: preflight/main.yml
+
 - name: Load Samba Bootstrap Groups
   ansible.builtin.include_vars: "groups/samba.yml"
   when: openldap_samba | bool

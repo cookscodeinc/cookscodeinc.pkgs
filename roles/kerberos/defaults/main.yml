@@ -45,7 +45,8 @@ kerberos_iprop_replica_poll: "2m"
 # ADMINISTRATIVE DIRECTORY FRAMEWORK CREDENTIALS & POLICIES
 # ====================================================================
 kerberos_admin_user: kadmin
-kerberos_admin_password: "SecretPassword123"
+# No default: set it in your inventory or vault.
+kerberos_admin_password: ""
 kerberos_use_stash_file: true
 
 # Default Password Policy Constraints
@@ -105,7 +106,8 @@ kerberos_bootstrap_users:
     uid: 5001
     gid: 5001
     primary_group: "domain admins"
-    password: "SamplePassword123!"
+    # No default: set it in your inventory or vault.
+    password: ""
     groups: ["Domain Admins", "Domain Users"]
     is_sudoer: true
     login_shell: "/bin/bash"

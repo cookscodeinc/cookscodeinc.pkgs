@@ -26,3 +26,8 @@ jellyfin_file:
 # Repository Specifics
 jellyfin_repo_id: "{{ jellyfin_os_repo_id | default('jellyfin') }}"
 jellyfin_repo_name: "{{ jellyfin_os_repo_name | default('Jellyfin Media Server') }}"
+
+# Fingerprints (sha256) of passwords this collection once shipped as defaults or examples. The preflight checks
+# refuse them.
+jellyfin_published_passwords:
+  - "fb27984a2499c17fa93797166569e35a5d9113a052fd9f95f2fcec5740fe4908"

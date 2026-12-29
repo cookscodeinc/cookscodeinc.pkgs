@@ -10,6 +10,7 @@ the open file PASSWD_FD names (net ads join, samba-tool domain join). Each looks
 processes, where every user of a host can read them.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -126,6 +127,8 @@ elif name == "smbpasswd" and "-a" in args:
 """
 PROGRAMS = ("testparm", "samba-tool", "net", "adcli", "pdbedit", "smbpasswd")
 SECRET, USER_SECRET = "Example-Secret-1", "Example-Secret-2"
+# Stands for a password the collection once shipped: the machine's copy of the role gets its fingerprint too.
+PUBLISHED = "Example-Published-1"
 FILE_SERVICES = ("smbd", "nmbd", "winbind")
 
 
@@ -145,6 +148,11 @@ class Machine:
             text = text.replace(f"ansible.builtin.file:\n{folder}", f"ansible.legacy.standin_share_folder:\n{folder}")
             text = re.sub(r'^ +(owner|group): (?!"{{ share\.).*\n', "", text, flags=re.M)
             path.write_text(text.replace('mode: "0600" }', 'mode: "0700" }'), encoding="utf-8")  # only root opens those
+        names, listed = company / "pkgs/roles/samba/vars/main.yml", "samba_published_passwords:\n"
+        text = names.read_text(encoding="utf-8")
+        assert text.count(listed) == 1
+        mark = hashlib.sha256(PUBLISHED.encode()).hexdigest()
+        names.write_text(text.replace(listed, f'{listed}  - "{mark}"\n'), encoding="utf-8")
         packages = company / "utils/roles/pkg_manager/tasks/main.yml"
         packages.parent.mkdir(parents=True)
         packages.write_text('- name: "Stand-in"\n  ansible.builtin.debug:\n    msg: "ok"\n')
@@ -512,13 +520,13 @@ USER = {"username": "example-user", "uid": 5001, "gid": 5100}
     ("settings", "named"),
     [
         (STANDALONE, "samba_admin_password"),
-        ({**STANDALONE, "samba_admin_password": "SecretPassword123"}, "samba_admin_password"),
+        ({**STANDALONE, "samba_admin_password": PUBLISHED}, "samba_admin_password"),
         (LDAPSAM, "samba_ldap_secret"),
-        ({**LDAPSAM, "samba_ldap_secret": "LdapBindSecretPassword"}, "samba_ldap_secret"),
+        ({**LDAPSAM, "samba_ldap_secret": PUBLISHED}, "samba_ldap_secret"),
         ({**ADDC, "samba_admin_password": ""}, "samba_admin_password"),
-        ({**ADDC, "samba_admin_password": "SecretPassword123"}, "samba_admin_password"),
+        ({**ADDC, "samba_admin_password": PUBLISHED}, "samba_admin_password"),
         (
-            {**ADDC, "samba_addc_provision_users": [{**USER, "password": "SamplePassword123!"}]},
+            {**ADDC, "samba_addc_provision_users": [{**USER, "password": PUBLISHED}]},
             "samba_addc_provision_users: example-user",
         ),
         (
@@ -526,16 +534,16 @@ USER = {"username": "example-user", "uid": 5001, "gid": 5100}
             "samba_addc_provision_users: example-user",
         ),
         ({**MEMBER, "samba_admin_password": ""}, "samba_admin_password"),
-        ({**STANDALONE, "samba_admin_password": "SecretPassword123\n"}, "samba_admin_password"),
+        ({**STANDALONE, "samba_admin_password": f"{PUBLISHED}\n"}, "samba_admin_password"),
         ({**STANDALONE, "samba_admin_password": "  "}, "samba_admin_password"),
-        ({**LDAPSAM, "samba_ldap_secret": " LdapBindSecretPassword"}, "samba_ldap_secret"),
+        ({**LDAPSAM, "samba_ldap_secret": f" {PUBLISHED}"}, "samba_ldap_secret"),
         ({**MEMBER, "samba_admin_password": "\n"}, "samba_admin_password"),
         (
             {
                 **ADDC,
-                "samba_admin_password": "SecretPassword123 ",
+                "samba_admin_password": f"{PUBLISHED} ",
                 "samba_addc_provision_users": [
-                    {**USER, "password": "SamplePassword123!\n"},
+                    {**USER, "password": f"{PUBLISHED}\n"},
                     {**USER, "username": "second-user", "password": USER_SECRET},
                     {**USER, "username": "third-user", "password": "\t"},
                 ],
@@ -557,7 +565,8 @@ def test_the_role_has_no_password_of_its_own() -> None:
     published = yaml.safe_load((ROLES / "samba/vars/main.yml").read_text(encoding="utf-8"))["samba_published_passwords"]
     for path in ("defaults/main.yml", "meta/argument_specs.yml", "README.md"):
         text = (ROLES / "samba" / path).read_text(encoding="utf-8")
-        assert not [word for word in published if word in text], path
+        words = re.findall(r"[^\s\"'`|]+", text)
+        assert not [word for word in words if hashlib.sha256(word.encode()).hexdigest() in published], path
 
 
 @pytest.mark.parametrize(

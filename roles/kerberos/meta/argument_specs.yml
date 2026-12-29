@@ -173,8 +173,10 @@ argument_specs:
 
       kerberos_admin_password:
         type: str
-        default: "SecretPassword123"
-        description: "The plaintext credential pairing used to secure the administrative kadmin principal account."
+        default: ""
+        no_log: true
+        description: >-
+          Password of the realm's database. Required on the master when it makes the database; no default.
 
       kerberos_use_stash_file:
         type: bool
@@ -341,7 +343,8 @@ argument_specs:
           password:
             type: "str"
             required: true
-            description: "Passphrase verification security authentication token."
+            no_log: true
+            description: "Password of the account, from your inventory or vault. An empty one is refused."
           groups:
             type: "list"
             elements: "str"

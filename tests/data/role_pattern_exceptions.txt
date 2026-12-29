@@ -79,13 +79,11 @@ i3: no tasks/state/teardown.yml
 i3: no tasks/state/uninstall.yml
 i3: vars/debian.yml name without i3_os_
 i3: vars/redhat.yml name without i3_os_
-jellyfin: no tasks/preflight
 jellyfin: vars/archlinux.yml name without jellyfin_os_
 jellyfin: vars/debian.yml name without jellyfin_os_
 jellyfin: vars/redhat.yml name without jellyfin_os_
 kerberos: kerberos_os_admin_line unused in vars/main.yml
 kerberos: kerberos_os_admin_regexp unused in vars/main.yml
-kerberos: no tasks/preflight
 kerberos: vars/archlinux.yml name without kerberos_os_
 kerberos: vars/redhat.yml name without kerberos_os_
 kicad: no tasks/preflight
@@ -145,7 +143,6 @@ nvidia: vars/debian.yml name without nvidia_os_
 nvidia_container_toolkit: no tasks/preflight
 nvidia_container_toolkit: vars/debian.yml name without nvidia_container_toolkit_os_
 nvm: no tasks/preflight
-openldap: no tasks/preflight
 openldap: vars/archlinux.yml name without openldap_os_
 openvpn: no tasks/preflight
 openvpn: no tasks/state/install.yml
