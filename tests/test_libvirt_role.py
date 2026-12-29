@@ -68,14 +68,19 @@ def test_removal_leaves_guests_and_what_the_system_needs() -> None:
     assert "pkg_manager_remove_level" not in wanted
     assert wanted["pkg_manager_pkgs"] == "{{ libvirt_pkg_names }}"
     names = yaml.safe_load((ROLE / "vars/ubuntu.yml").read_text())
-    # Read by name outside this collection too: the hypervisor stays in the role's own list.
-    assert {
-        "qemu-kvm",
+    # Both lists are read by name outside this collection too. Libvirt is the role's own.
+    assert set(names["libvirt_os_pkg_names"]) == {
         "libvirt-daemon-system",
         "libvirt-clients",
         "virtinst",
-    } <= set(names["libvirt_os_pkg_names"])
+        "osinfo-db",
+        "cloud-image-utils",
+    }
+    # quickemu and other software run on QEMU: a removal of Libvirt never takes it.
+    assert not {"qemu-kvm", "qemu-utils"} & set(names["libvirt_os_pkg_names"])
     assert {
+        "qemu-kvm",
+        "qemu-utils",
         "gpgv",
         "ubuntu-keyring",
         "iproute2",

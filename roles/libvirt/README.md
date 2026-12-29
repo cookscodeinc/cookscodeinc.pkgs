@@ -63,9 +63,10 @@ grant agent access to Libvirt or configure existing guests.
 
 ## Removal
 
-`libvirt_state: absent` and `teardown` uninstall the hypervisor
-(`libvirt_pkg_names`: QEMU, Libvirt and the tools that make a guest). They
-leave the dependencies (`libvirt_dep_pkg_names`) and libguestfs-tools
+`libvirt_state: absent` and `teardown` uninstall Libvirt
+(`libvirt_pkg_names`: Libvirt and the tools that make a guest). They
+leave the dependencies (`libvirt_dep_pkg_names`: QEMU, which quickemu and
+other software run on, and the general tools) and libguestfs-tools
 installed, because other software uses them. Both stop
 before anything changes while Libvirt has guests defined, running or not, and
 name them: remove them first, this role does not remove guests it did not
