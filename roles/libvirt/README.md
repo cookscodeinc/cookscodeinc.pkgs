@@ -63,14 +63,14 @@ grant agent access to Libvirt or configure existing guests.
 
 ## Removal
 
-`libvirt_state: absent` and `teardown` uninstall the packages of the role
-(with `libvirt_image_inspection: true` also libguestfs-tools). Both stop
+`libvirt_state: absent` and `teardown` uninstall Libvirt and leave the
+dependencies (`libvirt_dep_pkg_names`) installed, because other software uses
+them: QEMU, the image tools, libguestfs-tools and tools of the system. Both stop
 before anything changes while Libvirt has guests defined, running or not, and
 name them: remove them first, this role does not remove guests it did not
-make. Guest disks, networks and the settings under `/etc/libvirt` stay.
-Installed stay `gpgv`, `ubuntu-keyring`, `iproute2`, `nftables` and
-`openssh-client`, which the system uses without Libvirt too, and the
-diagnostic packages of the offline installation.
+make. `teardown` also removes the logs and the cache of Libvirt. Networks and
+settings under `/etc/libvirt` and disks under `/var/lib/libvirt` stay, and so
+do the diagnostic packages of the offline installation.
 
 ## Author Information
 

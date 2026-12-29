@@ -10,7 +10,7 @@ argument_specs:
         default: "present"
         choices: ["present", "absent", "teardown"]
         description: "`present` installs and configures; `absent` stops the service and uninstalls; `teardown` also
-          removes the configuration files the role deployed."
+          removes LightDM's settings, state, cache and logs."
       lightdm_desktop_envs:
         type: "list"
         description: "Available desktop environments."

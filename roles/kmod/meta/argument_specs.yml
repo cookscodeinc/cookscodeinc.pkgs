@@ -9,8 +9,8 @@ argument_specs:
         type: "str"
         default: "present"
         choices: ["present", "absent", "teardown"]
-        description: "`present` installs; `absent` and `teardown` uninstall the packages. Both removals carry the tag
-          `never`, because the machine runs on this package: add `--tags all,never`."
+        description: "`present` installs; `absent` uninstalls the package and carries the tag `never`, because the
+          machine runs on it (add `--tags all,never`); `teardown` leaves it installed and only says so."
       kmod_debug:
         type: "bool"
         description: "Display the requested role state without exposing configuration secrets."

@@ -3,6 +3,9 @@
 ---
 i3_pkg_names:
   - i3
+
+# Other software uses these too: uninstall and teardown leave them installed.
+i3_dep_pkg_names:
   - compton
   - nitrogen
   - rofi

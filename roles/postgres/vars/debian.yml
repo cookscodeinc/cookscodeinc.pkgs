@@ -6,4 +6,7 @@ postgres_service: postgresql
 postgres_pkg_names:
   - postgresql
   - postgresql-contrib
+
+# Other software uses these too: uninstall and teardown leave them installed.
+postgres_dep_pkg_names:
   - postgresql-client

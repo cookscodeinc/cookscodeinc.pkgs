@@ -16,3 +16,15 @@
   when:
     - vsftpd_ssl_enable == "YES"
     - vsftpd_ssl_self_signed | bool
+
+- name: Remove the vsftpd log
+  ansible.builtin.file:
+    path: /var/log/vsftpd.log
+    state: absent
+
+# On Debian the configuration is one file in /etc, which uninstall.yml removes.
+- name: Remove the vsftpd configuration folder (Red Hat)
+  ansible.builtin.file:
+    path: /etc/vsftpd
+    state: absent
+  when: ansible_facts['os_family'] == 'RedHat'

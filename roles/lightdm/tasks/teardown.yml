@@ -5,18 +5,30 @@
   ansible.builtin.include_tasks: uninstall.yml
   when: lightdm_pkg_names[0] in ansible_facts.packages
 
+- name: Purge the LightDM packages' configuration (Debian)
+  ansible.builtin.apt:
+    name: "{{ lightdm_pkg_names }}"
+    state: absent
+    purge: true
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
 - name: Collect running user facts
   ansible.builtin.include_role:
     name: cookscodeinc.utils.general
     tasks_from: sudo_user_facts.yml
   when: sudo_user is not defined
 
-- name: Remove the configuration files the role deployed
+- name: Remove the LightDM settings, state, cache and logs
   ansible.builtin.file:
     path: "{{ lightdm_conf }}"
     state: absent
   loop:
-    - "{{ lightdm_file.config }}"
+    - "{{ lightdm_directory.config }}"
+    - "/var/lib/lightdm"
+    - "/var/lib/lightdm-data"
+    - "/var/cache/lightdm"
+    - "/var/log/lightdm"
     - "{{ sudo_user_home }}/{{ lightdm_file.xsession }}"
   loop_control:
     loop_var: lightdm_conf

@@ -34,7 +34,7 @@ def test_preflight_runs_before_every_state() -> None:
 
 
 def test_only_teardown_destroys_vms_and_before_vagrant_goes() -> None:
-    """The decided: teardown removes the machines the role made; absent leaves them."""
+    """Decided: teardown removes the machines the role made; absent leaves them."""
     uninstall = (ROLE / "tasks/state/uninstall.yml").read_text(encoding="utf-8")
     assert "destroy" not in uninstall
     teardown = load("tasks/state/teardown.yml")

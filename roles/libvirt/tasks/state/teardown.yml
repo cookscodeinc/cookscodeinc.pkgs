@@ -1,7 +1,19 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# This role never made a guest: while one is defined uninstall.yml stops before anything changes. Networks and guest
-# disks stay.
+# This role never made a guest: while one is defined uninstall.yml stops before anything changes. /etc/libvirt
+# (the networks) and /var/lib/libvirt (guest disks) stay.
 - name: "Ensure Libvirt packages are uninstalled"
   ansible.builtin.include_tasks: "uninstall.yml"
+
+- name: "Remove the logs and the cache of Libvirt"
+  ansible.builtin.file:
+    path: "{{ libvirt_leftover }}"
+    state: "absent"
+  loop:
+    - "/var/log/libvirt"
+    - "/var/cache/libvirt"
+  loop_control:
+    loop_var: libvirt_leftover
+    label: "Removing: {{ libvirt_leftover }}"
+  become: true

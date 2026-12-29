@@ -3,7 +3,7 @@
 ---
 - name: Install Postgres package and dependencies.
   ansible.builtin.package:
-    name: "{{ postgres_pkg_names }}"
+    name: "{{ postgres_pkg_names + postgres_dep_pkg_names }}"
     state: present
 
 - name: Ensure Postgres service is started and enabled

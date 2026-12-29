@@ -3,10 +3,10 @@
 ---
 pulseaudio_dep_pkg_names:
   - alsa-utils
+  - pulseaudio-utils
 
 pulseaudio_pkg_names:
   - pulseaudio
-  - pulseaudio-utils
 
 pulseaudio_os_directory:
   conf: "/etc/pulse"

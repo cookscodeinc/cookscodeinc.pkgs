@@ -7,7 +7,8 @@ systemd-resolved is a system service in Linux that provides network name resolut
 `systemd_resolved_state` is `present`, `absent` or `teardown`. `absent` stops the service and uninstalls the package (on
 Ubuntu the service is part of the package `systemd`, which stays). `teardown` also removes what the role wrote: its
 drop-in, its link at `/etc/resolv.conf` and its line in `/etc/hosts`; give the machine another way to look names up
-afterwards. Both removals carry the tag `never`: add `--tags all,never`.
+afterwards. Both leave the dependencies
+(`systemd_resolved_dep_pkg_names`) installed. Both removals carry the tag `never`: add `--tags all,never`.
 
 ## Routing your domain and reverse zones to your DNS server
 

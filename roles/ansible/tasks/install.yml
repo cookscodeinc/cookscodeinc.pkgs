@@ -3,5 +3,5 @@
 ---
 - name: Install Ansible package and dependencies.
   ansible.builtin.package:
-    name: "{{ ansible_pkg_names }}"
+    name: "{{ ansible_pkg_names + ansible_dep_pkg_names }}"
     state: present

@@ -22,16 +22,14 @@
     quiet: true
   when: libvirt_guests.start is not none
 
-# What every Ubuntu machine needs without Libvirt too stays installed: gpgv and ubuntu-keyring (apt itself), iproute2,
-# nftables and openssh-client.
-- name: "Uninstall Libvirt and cloud image preparation packages"
+# QEMU, the image tools (libguestfs-tools too) and the system's own tools (libvirt_dep_pkg_names) stay: other software
+# uses them.
+- name: "Uninstall Libvirt"
   ansible.builtin.include_role:
     name: "cookscodeinc.utils.pkg_manager"
     apply:
       become: true
   vars:
-    pkg_manager_pkgs: >-
-      {{ (libvirt_pkg_names + (["libguestfs-tools"] if libvirt_image_inspection | bool else []))
-         | difference(["gpgv", "ubuntu-keyring", "iproute2", "nftables", "openssh-client"]) }}
+    pkg_manager_pkgs: "{{ libvirt_pkg_names }}"
     pkg_manager_state: "absent"
     pkg_manager_verbose: "{{ libvirt_debug | bool }}"

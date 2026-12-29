@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Every role has install, uninstall and teardown (the decided). There is no list of exceptions.
+"""Every role has install, uninstall and teardown. There is no list of exceptions.
 
 The three files lie in tasks/state/ (the role pattern, tests/test_role_pattern.py) or, in roles older than that pattern,
 beside tasks/main.yml. Each holds tasks, tasks/main.yml includes each for its own state, and the role's argument
@@ -73,6 +73,41 @@ def problems(role: Path) -> list[str]:
 @pytest.mark.parametrize("name", ROLES)
 def test_every_role_has_install_uninstall_and_teardown(name: str) -> None:
     assert problems(ROOT / "roles" / name) == []
+
+
+DEPENDENCIES = re.compile(r"\w*(?:_dep_pkg_names|_pkg_deps|_pkgs_deps)\b")
+
+
+def dependencies_removed(tasks: list[dict[str, Any]]) -> list[str]:
+    """The dependency lists that these tasks work on; a condition may read one."""
+    found: list[str] = []
+    for task in tasks:
+        for part in ("block", "rescue", "always"):
+            found += dependencies_removed(task.get(part) or [])
+        steps = {
+            k: v
+            for k, v in task.items()
+            if k not in ("name", "when", "block", "rescue", "always")
+        }
+        found += DEPENDENCIES.findall(yaml.safe_dump(steps))
+    return found
+
+
+@pytest.mark.parametrize("name", ROLES)
+def test_uninstall_and_teardown_leave_the_dependencies(name: str) -> None:
+    """Decided: removing a role never takes packages that other software uses."""
+    for state in ("uninstall", "teardown"):
+        for file in (f"tasks/state/{state}.yml", f"tasks/{state}.yml"):
+            tasks = load(ROOT / "roles" / name / file) or []
+            assert dependencies_removed(tasks) == [], file
+
+
+def test_a_removed_dependency_list_is_found() -> None:
+    lists = "{{ example_pkg_names + example_dep_pkg_names }}"
+    task = {"ansible.builtin.package": {"name": lists, "state": "absent"}}
+    assert dependencies_removed([{"block": [task]}]) == ["example_dep_pkg_names"]
+    task = {"ansible.builtin.package": {"name": "{{ example_pkg_names }}"}}
+    assert dependencies_removed([task | {"when": "example_dep_pkg_names"}]) == []
 
 
 def test_the_check_finds_what_is_missing(tmp_path: Path) -> None:

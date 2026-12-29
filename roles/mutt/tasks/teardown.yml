@@ -14,3 +14,11 @@
   loop_control:
     loop_var: mutt_account
     label: "{{ mutt_account.name }}"
+
+- name: Purge the Mutt packages' configuration (Debian)
+  ansible.builtin.apt:
+    name: "{{ mutt_pkg_names }}"
+    state: absent
+    purge: true
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'

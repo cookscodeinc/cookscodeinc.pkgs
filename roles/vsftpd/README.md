@@ -10,7 +10,7 @@
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `vsftpd_state` | str | `present` installs; `absent` stops the service, removes the configuration file and uninstalls; `teardown` also deletes the self-signed certificate the role made. The served files stay. Choices: `present`, `absent`, `teardown`. | `"present"` |
+| `vsftpd_state` | str | `present` installs; `absent` stops the service, removes the configuration file and uninstalls; `teardown` also deletes the self-signed certificate the role made and the log. The served files stay. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `vsftpd_port` | str | Service port; retains the existing default value type. | `"21"` |
 | `vsftpd_data_port` | str | FTP data port. | `"20"` |
 | `vsftpd_anonymous_enable` | str | Existing vsftpd anonymous enable configuration setting. | `"NO"` |

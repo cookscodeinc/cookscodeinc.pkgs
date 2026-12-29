@@ -9,8 +9,8 @@ argument_specs:
         type: "str"
         default: "present"
         choices: ["present", "absent", "teardown"]
-        description: "`present` installs the packages; `absent` and `teardown` uninstall them, except
-          `python3-cffi-backend`, which other Python programs of the machine use."
+        description: "`present` installs the packages; `absent` and `teardown` uninstall `ansible_pkg_names`, which is
+          empty today. Both leave the dependencies (`ansible_dep_pkg_names`) installed."
       ansible_debug:
         type: "bool"
         description: "Display the requested role state without exposing configuration secrets."

@@ -16,3 +16,16 @@
     loop_var: grafana_repo_path
     label: "Removing: {{ grafana_repo_path }}"
   when: ansible_facts['os_family'] == 'Debian'
+
+# /var/lib/grafana stays: it holds the dashboards and users people made. For the same reason nothing is purged.
+- name: Remove the Grafana settings and logs
+  ansible.builtin.file:
+    path: "{{ grafana_leftover }}"
+    state: absent
+  loop:
+    - "/etc/grafana"
+    - "/var/log/grafana"
+  loop_control:
+    loop_var: grafana_leftover
+    label: "Removing: {{ grafana_leftover }}"
+  become: true

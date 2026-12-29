@@ -6,7 +6,7 @@
 
 | Variable | Default Value | Type | Choices | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `cockpit_state` | `present` | String | `present`, `absent`, `teardown` | Controls the lifecycle state of Cockpit services and packages. |
+| `cockpit_state` | `present` | String | `present`, `absent`, `teardown` | `present` installs; `absent` stops the service and uninstalls; `teardown` also removes `/etc/cockpit`. |
 | `cockpit_node_type` | Controls the operational profile of the Cockpit deployment layout. <br>Choices: `master`, `client` | `"client"` |
 
 ## Configuration Examples

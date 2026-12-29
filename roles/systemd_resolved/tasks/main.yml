@@ -20,7 +20,7 @@
   when:
     - systemd_resolved_state | default('present') == 'absent'
     - ansible_facts.packages is defined
-    - systemd_resolved_pkg_names[0] in ansible_facts.packages
+    - (systemd_resolved_pkg_names + systemd_resolved_dep_pkg_names)[0] in ansible_facts.packages
   tags:
     - never
 

@@ -6,7 +6,7 @@
 
 | Variable | Default Value | Type | Description |
 | :--- | :--- | :--- | :--- |
-| `webmin_state` | `present` | String | `present` installs; `absent` stops the service and uninstalls the packages; `teardown` also deletes the downloaded setup script. The package repository that script added stays. |
+| `webmin_state` | `present` | String | `present` installs; `absent` stops the service and uninstalls; `teardown` also deletes Webmin's settings, state and logs, its repository and its key. Both leave the dependencies (`webmin_dep_pkg_names`) installed. |
 | `webmin_repo_url` | `https://raw.githubusercontent.com/webmin/webmin/master/webmin-setup-repos.sh` | String | The remote endpoint used to download the official Webmin repository configuration script. |
 
 ## Author Information

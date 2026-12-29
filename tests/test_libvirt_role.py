@@ -9,6 +9,11 @@ import yaml
 ROLE = Path(__file__).resolve().parents[1] / "roles/libvirt"
 
 
+def every_package() -> list[str]:
+    names = yaml.safe_load((ROLE / "vars/ubuntu.yml").read_text())
+    return names["libvirt_os_pkg_names"] + names["libvirt_os_dep_pkg_names"]
+
+
 def test_installation_uses_shared_package_manager() -> None:
     tasks = yaml.safe_load((ROLE / "tasks/state/install.yml").read_text())
     assert len(tasks) == 2
@@ -17,7 +22,8 @@ def test_installation_uses_shared_package_manager() -> None:
     )
     assert tasks[0]["vars"]["pkg_manager_state"] == "present"
     assert tasks[0]["vars"]["pkg_manager_pkgs"] == (
-        '{{ libvirt_pkg_names + (["libguestfs-tools"] if libvirt_image_inspection | bool else []) }}'
+        "{{ libvirt_pkg_names + libvirt_dep_pkg_names\n"
+        '   + (["libguestfs-tools"] if libvirt_image_inspection | bool else []) }}'
     )
     assert tasks[0]["when"] == "not libvirt_offline | bool"
     assert tasks[1]["when"] == "libvirt_offline | bool"
@@ -25,9 +31,7 @@ def test_installation_uses_shared_package_manager() -> None:
 
 
 def test_ubuntu_packages_include_cloud_image_prerequisites() -> None:
-    packages = yaml.safe_load((ROLE / "vars/ubuntu.yml").read_text())[
-        "libvirt_os_pkg_names"
-    ]
+    packages = every_package()
     assert len(packages) == len(set(packages))
     assert {
         "qemu-kvm",
@@ -48,7 +52,7 @@ def test_ubuntu_packages_include_cloud_image_prerequisites() -> None:
 
 
 def test_removal_leaves_guests_and_what_the_system_needs() -> None:
-    """The decided: every role has install, uninstall and teardown, this one too."""
+    """Decided: every role has install, uninstall and teardown, this one too."""
     spec = yaml.safe_load((ROLE / "meta/argument_specs.yml").read_text())
     state = spec["argument_specs"]["main"]["options"]["libvirt_state"]
     assert state["choices"] == ["present", "absent", "teardown"]
@@ -60,12 +64,16 @@ def test_removal_leaves_guests_and_what_the_system_needs() -> None:
     ]
     wanted = packages[0]["vars"]
     assert wanted["pkg_manager_state"] == "absent"
-    # Not purged: guests and networks are defined under /etc/libvirt.
+    # Not purged: networks are defined under /etc/libvirt.
     assert "pkg_manager_remove_level" not in wanted
-    for name in ("gpgv", "ubuntu-keyring", "iproute2", "nftables", "openssh-client"):
-        assert f'"{name}"' in wanted["pkg_manager_pkgs"].split("difference")[1]
+    assert wanted["pkg_manager_pkgs"] == "{{ libvirt_pkg_names }}"
+    names = yaml.safe_load((ROLE / "vars/ubuntu.yml").read_text())
+    assert names["libvirt_os_pkg_names"] == ["libvirt-daemon-system", "libvirt-clients"]
     teardown = yaml.safe_load((ROLE / "tasks/state/teardown.yml").read_text())
-    assert [t["ansible.builtin.include_tasks"] for t in teardown] == ["uninstall.yml"]
+    assert teardown[0]["ansible.builtin.include_tasks"] == "uninstall.yml"
+    assert [t["loop"] for t in teardown[1:]] == [
+        ["/var/log/libvirt", "/var/cache/libvirt"]
+    ]
 
 
 def test_uninstall_stops_while_guests_are_defined() -> None:
@@ -99,9 +107,7 @@ def test_uninstall_stops_while_guests_are_defined() -> None:
 def test_optional_image_inspection_does_not_expand_offline_packages() -> None:
     defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
     assert defaults["libvirt_image_inspection"] is False
-    packages = yaml.safe_load((ROLE / "vars/ubuntu.yml").read_text())[
-        "libvirt_os_pkg_names"
-    ]
+    packages = every_package()
     assert "libguestfs-tools" not in packages
     tasks = yaml.safe_load((ROLE / "tasks/preflight/02_platform.yml").read_text())
     assert (

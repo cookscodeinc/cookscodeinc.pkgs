@@ -3,10 +3,13 @@
 ---
 # Host virtualization and cloud image preparation packages
 libvirt_os_pkg_names:
-  - "qemu-kvm"
-  - "qemu-utils"
   - "libvirt-daemon-system"
   - "libvirt-clients"
+
+# Other software uses these too: uninstall and teardown leave them installed.
+libvirt_os_dep_pkg_names:
+  - "qemu-kvm"
+  - "qemu-utils"
   - "libxml2-utils"
   - "virtinst"
   - "osinfo-db"

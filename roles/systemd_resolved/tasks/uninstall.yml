@@ -11,5 +11,5 @@
   ansible.builtin.package:
     name: "{{ systemd_resolved_pkg_names }}"
     state: absent
-  # On Ubuntu the service is part of the package systemd, which the machine runs on: there it is only stopped.
-  when: "'systemd' not in systemd_resolved_pkg_names"
+  # Empty on Ubuntu, where the service is part of the package systemd and is only stopped.
+  when: systemd_resolved_pkg_names | length > 0

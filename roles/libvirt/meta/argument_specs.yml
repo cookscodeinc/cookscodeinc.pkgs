@@ -7,8 +7,8 @@ argument_specs:
     options:
       libvirt_state:
         type: "str"
-        description: "`present` installs the packages; `absent` and `teardown` uninstall them, except those the system
-          itself needs, and stop while guests are defined."
+        description: "`present` installs the packages; `absent` and `teardown` uninstall Libvirt, leave the dependencies
+          installed and stop while guests are defined."
         choices: ["present", "absent", "teardown"]
         default: "present"
       libvirt_debug:

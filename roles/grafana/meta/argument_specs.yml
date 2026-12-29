@@ -10,7 +10,8 @@ argument_specs:
         default: "present"
         choices: ["present", "absent", "teardown"]
         description: "`present` adds the repository and installs; `absent` stops the service and uninstalls;
-          `teardown` also removes the repository and its key. Dashboards and settings stay."
+          `teardown` also removes the repository, its key, `/etc/grafana` and the logs. The dashboards
+          (`/var/lib/grafana`) stay."
       grafana_user:
         type: "str"
         description: "Account or application user name."

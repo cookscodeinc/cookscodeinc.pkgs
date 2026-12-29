@@ -6,7 +6,7 @@ Chrome is the official web browser from Google, built to be fast, secure, and cu
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| **`google_chrome_state`** | `str` | The desired lifecycle state of Google Chrome on the managed system.<br>• `present`<br>• `absent`<br>• `teardown`: also deletes the downloaded package file<br>• `latest` | `"present"` |
+| **`google_chrome_state`** | `str` | The desired lifecycle state of Google Chrome on the managed system.<br>• `present`<br>• `absent`<br>• `teardown`: also deletes the downloaded package file and the repository and key the package added<br>• `latest` | `"present"` |
 | **`google_chrome_base_repo_url`** | `str` | The base URL for the official Google Chrome package repository. | `"https://google.com"` |
 
 ## Author Information

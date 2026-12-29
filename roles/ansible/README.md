@@ -4,7 +4,7 @@
 
 | Variable | Type | Description / Choices | Default |
 | :--- | :--- | :--- | :--- |
-| `ansible_state` | str | `present` installs the packages; `absent` and `teardown` uninstall them, except `python3-cffi-backend`, which other Python programs of the machine use. Choices: `present`, `absent`, `teardown`. | `"present"` |
+| `ansible_state` | str | `present` installs the packages; `absent` and `teardown` uninstall `ansible_pkg_names`, which is empty today. Both leave the dependencies (`ansible_dep_pkg_names`) installed. Choices: `present`, `absent`, `teardown`. | `"present"` |
 | `ansible_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
 
 ## Author Information

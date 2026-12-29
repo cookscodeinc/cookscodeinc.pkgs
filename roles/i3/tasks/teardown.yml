@@ -4,9 +4,9 @@
 - name: Ensure i3 is uninstalled
   ansible.builtin.include_tasks: uninstall.yml
 
-- name: Remove each account's generated i3 configuration
+- name: Remove each account's i3 configuration folder
   ansible.builtin.file:
-    path: "{{ ansible_facts.getent_passwd[i3_account.name][4] }}/.config/i3/config"
+    path: "{{ ansible_facts.getent_passwd[i3_account.name][4] }}/.config/i3"
     state: absent
   become: true
   loop: "{{ i3_accounts }}"
