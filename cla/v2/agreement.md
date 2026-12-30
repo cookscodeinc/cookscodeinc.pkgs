@@ -49,7 +49,8 @@ The Project records electronic acceptance by GitHub account. See the
 [CLA Privacy Policy](https://github.com/cookscodeinc/cookscodeinc.pkgs/blob/main/cla/v2/privacy.md)
 for details of the public signature record.
 
-The [historical V1 agreement](https://github.com/cookscodeinc/cookscodeinc.pkgs/blob/2748d8c16e921e2fb364eb2476459981d3aaf94f/docs/jekyll/_manual/developer-resources/cla.md) and earlier signature records remain in repository history. Acceptance of V1.0 does not constitute acceptance of V2.0.
+Earlier agreements and signature records remain in repository history where
+applicable. Acceptance of V1.0 does not constitute acceptance of V2.0.
 Existing contributions and previously granted rights are not retroactively
 reassigned by this revision.
 

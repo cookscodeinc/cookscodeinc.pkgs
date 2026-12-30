@@ -62,7 +62,7 @@ jobs:
           set -euo pipefail
           actual=$(gh api --method GET "repos/$GITHUB_REPOSITORY/contents/cla/v2/agreement.md" \
             -f ref="$AGREEMENT_BRANCH" --jq .sha)
-          if [[ "$actual" != "f7fa419c7ca509ef21e5ddc2a149ab2c6b890dd3" ]]; then
+          if [[ "$actual" != "c2687a9b93bd20ab988e4a492c37f29cd485fb51" ]]; then
             echo "CLA V2 agreement is not the reviewed version." >&2
             exit 1
           fi
@@ -123,7 +123,7 @@ jobs:
           # New agreement versions require separate signature records.
           path-to-signatures: "cla/v2/signatures.json"
           path-to-document: "https://github.com/${{ github.repository }}/blob/\
-            ${{ github.event.repository.default_branch }}/cla/v2/agreement.md"
+${{ github.event.repository.default_branch }}/cla/v2/agreement.md"
           # This branch must allow signature commits from GITHUB_TOKEN.
           branch: "cla-signatures"
           # Exact account names only; do not exempt arbitrary usernames containing "bot".
