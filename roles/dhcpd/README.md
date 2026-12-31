@@ -26,9 +26,9 @@ clients two answers. Switch the other one off at the same time.
 | :--- | :--- | :--- |
 | `dhcpd_state` | `present` | `present`, `absent` (remove packages) or `teardown` (also configuration and leases). |
 | `dhcpd_interfaces` | `[]` | Interfaces to serve. Empty: the default interface. |
-| `dhcpd_ip_address_space` / `dhcpd_prefix_length` / `dhcpd_subnet` | `192.168.0` / `24` / `""` | The network. `dhcpd_subnet` (CIDR) overrides the other two. |
-| `dhcpd_router_ip_address` | `192.168.0.1` | Default gateway. |
-| `dhcpd_pool_start` / `dhcpd_pool_end` | `192.168.0.100` / `.200` | Pool for machines without a fixed address. |
+| `dhcpd_ip_address_space` / `dhcpd_prefix_length` / `dhcpd_subnet` | `192.0.2` / `24` / `""` | The network. `dhcpd_subnet` (CIDR) overrides the other two. |
+| `dhcpd_router_ip_address` | `192.0.2.1` | Default gateway. |
+| `dhcpd_pool_start` / `dhcpd_pool_end` | `192.0.2.100` / `.200` | Pool for machines without a fixed address. |
 | `dhcpd_default_lease_time` / `dhcpd_max_lease_time` | `600` / `7200` | Lease lengths in seconds. |
 | `dhcpd_domain_name` | `example.com` | Domain name; also the suffix of dynamic DNS names. |
 | `dhcpd_domain_search` | `[]` | Search domains. Empty: the domain name. |
