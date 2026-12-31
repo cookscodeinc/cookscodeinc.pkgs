@@ -66,8 +66,8 @@ Configures VirtualBox 7.0 on an unheaded headless compute cluster, rerouting gue
         virtualbox_headless_enabled: true
         virtualbox_default_machine_folder: "/mnt/nvme-pool/virtualbox-vms"
         virtualbox_hostonly_allowed_subnets:
-          - "10.10.56.0/24"
-          - "192.168.100.0/22"
+          - "192.168.100.0/25"
+          - "192.168.100.128/25"
 ```
 
 ### 3. Hypervisor Tear Down / Decommissioning

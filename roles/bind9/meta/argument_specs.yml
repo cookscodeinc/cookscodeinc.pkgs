@@ -127,7 +127,7 @@ argument_specs:
           symmetric TSIG communication keys."
       bind9_ip_address_space:
         type: str
-        default: "192.168.0"
+        default: "192.0.2"
         required: false
         description: "The primary 3-octet IPv4 network subnet string used to calculate
           local client access control list (ACL) spaces."

@@ -195,7 +195,7 @@ WebInterface Yes
 <Location />
   Order allow,deny
   {% if cups_share_printers | default(false) | bool %}
-  {% for network in cups_allowed_networks | default(['192.168.1.0/24']) %}
+  {% for network in cups_allowed_networks | default(['192.0.2.0/24']) %}
   Allow from {{ network }}
   {% endfor %}
   {% else %}
@@ -207,7 +207,7 @@ WebInterface Yes
 <Location /admin>
   Order allow,deny
   {% if cups_share_printers | default(false) | bool %}
-  {% for network in cups_allowed_networks | default(['192.168.1.0/24']) %}
+  {% for network in cups_allowed_networks | default(['192.0.2.0/24']) %}
   Allow from {{ network }}
   {% endfor %}
   {% else %}

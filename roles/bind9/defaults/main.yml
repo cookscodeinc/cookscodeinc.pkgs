@@ -48,8 +48,8 @@ bind9_zsk_algorithm: "ECDSAP256SHA256"
 bind9_tsig_algorithm: "hmac-sha256"
 
 ### Network IP Layout ###
-# ip_address_space - Standard Options 10.0.0 and 192.168.0
-bind9_ip_address_space: "192.168.0"
+# ip_address_space - the first three octets of the network, for example 192.0.2
+bind9_ip_address_space: "192.0.2"
 bind9_reverse_ip_address_space: "0.168.192"
 
 # prefix_length - Standard Options: 8, 12, 16, 24
