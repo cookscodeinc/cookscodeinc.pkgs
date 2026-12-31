@@ -16,7 +16,7 @@ fail2ban_jail_conf:
   DEFAULT:
     backend: systemd
     ignore_ips:
-    - "192.168.1.50"
+    - "192.0.2.50"
     bantime: "4h"
     findtime: "15m"
     maxretry: 3

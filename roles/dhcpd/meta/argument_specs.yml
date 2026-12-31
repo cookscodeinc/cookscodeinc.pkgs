@@ -24,7 +24,7 @@ argument_specs:
         elements: "str"
       dhcpd_ip_address_space:
         type: "str"
-        default: "192.168.0"
+        default: "192.0.2"
         description: "First three octets of the network, e.g. 10.0.0."
       dhcpd_prefix_length:
         type: "int"
@@ -36,15 +36,15 @@ argument_specs:
         description: "Subnet in CIDR form. Empty: <ip_address_space>.0/<prefix_length>."
       dhcpd_router_ip_address:
         type: "str"
-        default: "192.168.0.1"
+        default: "192.0.2.1"
         description: "Default gateway handed to clients."
       dhcpd_pool_start:
         type: "str"
-        default: "192.168.0.100"
+        default: "192.0.2.100"
         description: "First address of the pool for machines without a fixed address."
       dhcpd_pool_end:
         type: "str"
-        default: "192.168.0.200"
+        default: "192.0.2.200"
         description: "Last address of the pool."
       dhcpd_default_lease_time:
         type: "int"
@@ -66,8 +66,8 @@ argument_specs:
       dhcpd_dns_servers:
         type: "list"
         default:
-        - "192.168.0.2"
-        - "192.168.0.4"
+        - "192.0.2.2"
+        - "192.0.2.4"
         description: "DNS servers handed to clients."
         elements: "str"
       dhcpd_ntp_servers:
