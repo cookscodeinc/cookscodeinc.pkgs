@@ -85,8 +85,8 @@ tailscale_auth_key: "tskey-auth-k123456CNTRL-abcdefg"
 tailscale_hostname: "prod-us-east-gateway"
 tailscale_enable_ssh: true
 tailscale_advertise_routes:
-  - "10.100.0.0/16"
-  - "192.168.50.0/24"
+  - "192.0.2.0/24"
+  - "198.51.100.0/24"
 ```
 
 #### Example 3: Disables MagicDNS handling explicitly so target machines don't lose local domain controller record tracking
@@ -115,7 +115,7 @@ Authors Notes:
     tailscale up
     --auth-key={{ tailscale_authkey }}
     --advertise-exit-node
-    --advertise-routes=192.168.1.0/24
+    --advertise-routes=192.0.2.0/24
     --reset
     when: "'servers' in group_names"
     notify: Save tailscale state

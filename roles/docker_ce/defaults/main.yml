@@ -64,8 +64,8 @@ docker_ce_userland_proxy: false
 docker_ce_default_address_pools: []
 # Example default address pool:
 # docker_ce_default_address_pools:
-#   - base: "172.20.0.0/16"
-#     size: 24
+#   - base: "192.168.100.0/24"
+#     size: 28
 
 # DNS and Network Resolvers
 docker_ce_dns_servers: []

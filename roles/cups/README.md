@@ -36,7 +36,7 @@ $ ansible-playbook cookscodeinc.pkgs.cups.yml -K -e "cups_state=absent"
 | `cups_server` | bool | Enable server configuration. | `false` |
 | `cups_port` | str | Service port; retains the existing default value type. | `"631"` |
 | `cups_share_printers` | bool | Share printers via CUPS. | `false` |
-| `cups_allowed_networks` | list | Networks allowed to access CUPS. | `["192.168.1.0/24"]` |
+| `cups_allowed_networks` | list | Networks allowed to access CUPS. | `["192.0.2.0/24"]` |
 | `cups_servers` | list | CUPS print server addresses. | `["192.0.2.50"]` |
 | `cups_debug` | bool | Display the requested role state without exposing configuration secrets. | `false` |
 
