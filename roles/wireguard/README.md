@@ -24,7 +24,7 @@ This setup configures the target machine as a central VPN server. It enables ker
 ```yaml
 wireguard_state: present
 wireguard_interface: wg0
-wireguard_address: 10.8.0.1/24
+wireguard_address: 192.168.100.1/24
 wireguard_port: 51820
 wireguard_ip_forward: true
 
@@ -39,11 +39,11 @@ wireguard_peers:
   - name: "site-b-router"
     public_key: "base64_encoded_public_key_string_for_site_b="
     allowed_ips:
-      - "10.8.0.2/32"
+      - "192.168.100.2/32"
   - name: "ops-laptop"
     public_key: "base64_encoded_public_key_string_for_laptop="
     allowed_ips:
-      - "10.8.0.3/32"
+      - "192.168.100.3/32"
 ```
 
 ### Example 2: Client Node Configuration (Spoke)
@@ -52,7 +52,7 @@ This setup configures a remote node or branch gateway connecting back to the cen
 ```yaml
 wireguard_state: present
 wireguard_interface: wg0
-wireguard_address: 10.8.0.2/24
+wireguard_address: 192.168.100.2/24
 
 wireguard_peers:
   - name: "primary-hq-server"

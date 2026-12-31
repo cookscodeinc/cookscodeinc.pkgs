@@ -12,7 +12,7 @@ cups_share_printers: false
 
 # The local subnets allowed to communicate with port 631 when sharing is true
 cups_allowed_networks:
-  - "192.168.1.0/24"
+  - "192.0.2.0/24"
 
 cups_servers:
   - "192.0.2.50"

@@ -4,8 +4,8 @@
 systemd_resolved_state: present
 
 systemd_resolved_dns_servers:
-  - "192.168.0.2"
-  - "192.168.0.3"
+  - "192.0.2.2"
+  - "192.0.2.3"
 
 # Domain Configurations
 systemd_resolved_top_level_domain: "com"

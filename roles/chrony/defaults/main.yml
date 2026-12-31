@@ -11,4 +11,4 @@ chrony_upstream_servers:
   - nts.time.nl
 
 chrony_allow_networks:
-  - 192.168.1.0/24
+  - 192.0.2.0/24
