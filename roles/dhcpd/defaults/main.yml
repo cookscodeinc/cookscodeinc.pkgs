@@ -7,13 +7,13 @@ dhcpd_state: present
 # --- Network and address pool --------------------------------------------------------------------------------------
 # The interfaces Kea serves. Empty: the host's default interface.
 dhcpd_interfaces: []
-dhcpd_ip_address_space: "192.168.0"
+dhcpd_ip_address_space: "192.0.2"
 dhcpd_prefix_length: 24
 # The subnet Kea serves (CIDR). Empty: <dhcpd_ip_address_space>.0/<dhcpd_prefix_length>.
 dhcpd_subnet: ""
-dhcpd_router_ip_address: "192.168.0.1"
-dhcpd_pool_start: "192.168.0.100"
-dhcpd_pool_end: "192.168.0.200"
+dhcpd_router_ip_address: "192.0.2.1"
+dhcpd_pool_start: "192.0.2.100"
+dhcpd_pool_end: "192.0.2.200"
 dhcpd_default_lease_time: 600        # 10 minutes
 dhcpd_max_lease_time: 7200           # 2 hours
 
@@ -22,8 +22,8 @@ dhcpd_domain_name: "example.com"
 # Search domains. Empty: just dhcpd_domain_name.
 dhcpd_domain_search: []
 dhcpd_dns_servers:
-  - "192.168.0.2"                    # BIND primary
-  - "192.168.0.4"                    # BIND secondary
+  - "192.0.2.2"                    # BIND primary
+  - "192.0.2.4"                    # BIND secondary
 dhcpd_ntp_servers: []
 # Anything else, in Kea's option-data form: {name, data} or {code, data}, optional space and always-send.
 # For example a boot server: {name: "tftp-server-name", data: "192.0.2.25"}.
