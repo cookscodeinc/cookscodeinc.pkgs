@@ -1,0 +1,143 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require an explicitly approved dedicated image import
+  ansible.builtin.assert:
+    that:
+      - not ansible_check_mode
+      - kubernetes_offline_cilium_import_approved | bool
+      - ansible_facts.distribution == "Ubuntu"
+      - ansible_facts.distribution_version == "22.04"
+      - ansible_facts.architecture == "x86_64"
+      - kubernetes_offline_guest_uuid is match("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
+      - kubernetes_offline_cilium_archive is match("^/[A-Za-z0-9_./-]+$")
+      - kubernetes_offline_cilium_archive_sha256 is match("^[a-f0-9]{64}$")
+      - kubernetes_preloaded_image_digests is mapping
+      - kubernetes_preloaded_image_digests | length == 7
+      - kubernetes_offline_cilium_image_digests is mapping
+      - kubernetes_offline_cilium_image_digests | length == 2
+      - kubernetes_offline_images_archive is match("^/[A-Za-z0-9_./-]+$")
+      - kubernetes_offline_images_archive_sha256 is match("^[a-f0-9]{64}$")
+
+- name: Verify exact guest identity before transferring image bytes
+  ansible.builtin.command:
+    argv: ["/usr/bin/cat", "/sys/class/dmi/id/product_uuid"]
+  become: true
+  changed_when: false
+  register: kubernetes_offline_images_guest_identity
+
+- name: Require the reviewed guest UUID
+  ansible.builtin.assert:
+    that:
+      - kubernetes_offline_images_guest_identity.stdout | trim | lower == kubernetes_offline_guest_uuid
+
+- name: Inspect the approved controller archive
+  ansible.builtin.stat:
+    path: "{{ kubernetes_offline_cilium_archive }}"
+    follow: false
+    checksum_algorithm: "sha256"
+  delegate_to: localhost
+  become: false
+  register: kubernetes_offline_images_controller_archive
+
+- name: Require exact archive identity before transfer
+  ansible.builtin.assert:
+    that:
+      - kubernetes_offline_images_controller_archive.stat.isreg | default(false)
+      - kubernetes_offline_images_controller_archive.stat.checksum == kubernetes_offline_cilium_archive_sha256
+      - kubernetes_offline_images_controller_archive.stat.size <= 536870912
+
+- name: Inspect the independently reviewed control-plane archive
+  ansible.builtin.stat:
+    path: "{{ kubernetes_offline_images_archive }}"
+    follow: false
+    checksum_algorithm: "sha256"
+  delegate_to: localhost
+  become: false
+  register: kubernetes_offline_cilium_baseline
+
+- name: Require exact baseline archive identity
+  ansible.builtin.assert:
+    that:
+      - kubernetes_offline_cilium_baseline.stat.isreg | default(false)
+      - kubernetes_offline_cilium_baseline.stat.checksum == kubernetes_offline_images_archive_sha256
+      - kubernetes_offline_cilium_baseline.stat.size <= 536870912
+
+- name: Check guest disk staging capacity before transferring archives
+  ansible.builtin.command:
+    argv:
+      - "/usr/bin/python3"
+      - "-c"
+      - "import os; s = os.statvfs('/var/tmp'); print(s.f_bavail * s.f_frsize)"
+  become: true
+  register: kubernetes_offline_cilium_staging_capacity
+  changed_when: false
+
+- name: Require sufficient guest staging capacity
+  ansible.builtin.assert:
+    that:
+      - kubernetes_offline_cilium_staging_capacity.stdout is match("^[0-9]+$")
+      - >-
+        kubernetes_offline_cilium_staging_capacity.stdout | int >
+        (kubernetes_offline_images_controller_archive.stat.size | int +
+        kubernetes_offline_cilium_baseline.stat.size | int) * 2
+    fail_msg: "Insufficient guest disk staging capacity; no image transfer attempted."
+
+- name: Verify and import only the exact reviewed Cilium images
+  become: true
+  block:
+    - name: Reserve private guest image staging
+      ansible.builtin.tempfile:
+        state: "directory"
+        path: "/var/tmp"
+        prefix: "kubernetes-images-"
+      register: kubernetes_offline_images_stage
+      changed_when: false
+
+    - name: Transfer the reviewed archive to private guest staging
+      ansible.builtin.copy:
+        src: "{{ kubernetes_offline_cilium_archive }}"
+        dest: "{{ kubernetes_offline_images_stage.path }}/images.tar"
+        owner: "root"
+        group: "root"
+        mode: "0600"
+      changed_when: false
+
+    - name: Transfer the exact control-plane baseline archive
+      ansible.builtin.copy:
+        src: "{{ kubernetes_offline_images_archive }}"
+        dest: "{{ kubernetes_offline_images_stage.path }}/baseline.tar"
+        owner: "root"
+        group: "root"
+        mode: "0600"
+      changed_when: false
+
+    - name: Verify and import local image content without a registry pull
+      ansible.builtin.script:
+        cmd: >-
+          kubernetes_offline_images.py import-cilium
+          {{ (kubernetes_offline_images_stage.path + '/images.tar') | quote }}
+          {{ kubernetes_offline_cilium_archive_sha256 | quote }}
+          {{ kubernetes_offline_cilium_image_digests | to_json | quote }}
+          {{ (kubernetes_offline_images_stage.path + '/baseline.tar') | quote }}
+          {{ kubernetes_offline_images_archive_sha256 | quote }}
+          {{ kubernetes_preloaded_image_digests | to_json | quote }}
+          {{ kubernetes_offline_guest_uuid | quote }}
+          {{ kubernetes_kubernetes_version | quote }}
+        executable: "/usr/bin/python3"
+      register: kubernetes_offline_cilium_import_result
+      changed_when: "'IMPORTED: ' in kubernetes_offline_cilium_import_result.stdout"
+
+    - name: Remove successfully consumed private guest image staging
+      ansible.builtin.file:
+        path: "{{ kubernetes_offline_images_stage.path }}"
+        state: "absent"
+      changed_when: false
+
+  rescue:
+    - name: Stop after an incomplete or rejected image import
+      ansible.builtin.fail:
+        msg: >-
+          Offline image verification or import failed. Preserve staging
+          {{ kubernetes_offline_images_stage.path | default("not created") }}
+          for investigation. Do not automatically retry a partial import.

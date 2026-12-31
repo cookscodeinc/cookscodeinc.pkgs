@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Check the AWX lifecycle state"
+  ansible.builtin.include_tasks: "01_state.yml"
+
+- name: "Check the settings"
+  ansible.builtin.include_tasks: "02_settings.yml"
+  when: awx_state == "present" or awx_look_only | bool
+
+- name: "Check the machine, and name everything in the way"
+  ansible.builtin.include_tasks: "03_look.yml"
+  when: not awx_look_only | bool

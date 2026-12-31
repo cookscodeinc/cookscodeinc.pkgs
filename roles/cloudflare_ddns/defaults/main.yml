@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Keeps DNS-only (not proxied) A records on Cloudflare pointed at this network's current public IPv4 address.
+cloudflare_ddns_state: "present"
+# The Cloudflare zone and the full names to keep, e.g. zone example.com, records [headscale.example.com].
+cloudflare_ddns_zone: ""
+cloudflare_ddns_records: []
+# API token with only Zone > DNS > Edit on that one zone (supply through encrypted inventory). Never logged.
+cloudflare_ddns_api_token: ""
+# How often to check the public address (systemd OnUnitActiveSec).
+cloudflare_ddns_interval: "5min"
+cloudflare_ddns_ttl: 300

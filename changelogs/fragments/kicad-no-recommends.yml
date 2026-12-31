@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+minor_changes:
+  - >-
+    kicad - Install without the packages kicad recommends (new kicad_install_recommends, default false, passed
+    to cookscodeinc.utils.pkg_manager_install_recommends), so kicad_libraries and kicad_packages3d decide what
+    is installed on Debian and Ubuntu; apt no longer pulls in kicad-libraries with the 3D models.

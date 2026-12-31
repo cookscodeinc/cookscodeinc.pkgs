@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Deploy the CUPS daemon configuration
+  ansible.builtin.template:
+    src: cupsd.conf.j2
+    dest: "{{ cups_conf_dir }}/cupsd.conf"
+    owner: root
+    group: lp
+    mode: "0644"
+  become: true
+  notify: Restart CUPS Daemon
+
+- name: Start and enable the CUPS daemon
+  ansible.builtin.systemd:
+    name: "{{ cups_service }}"
+    state: started
+    enabled: true
+  become: true

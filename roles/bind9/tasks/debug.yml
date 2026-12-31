@@ -1,0 +1,61 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# bind9_debug_mode: show what the role built and let BIND check it. Changes nothing.
+- name: "DEBUG: Bind9 role settings"
+  ansible.builtin.debug:
+    msg:
+      - >-
+        Domain: {{ bind9_domain_name }}
+        (this server is the {{ 'primary' if bind9_is_primary | bool else 'secondary' }})
+      - "Primary: {{ bind9_primary_hostname | default('') }} {{ bind9_primary_ip }}"
+      - "Secondary: {{ bind9_secondary_hostname | default('') }} {{ bind9_secondary_ip }}"
+      - "Clients allowed to query: {{ bind9_acl_clients | join(', ') }}"
+      - "Forwarders: {{ bind9_forwarders | join(', ') }}"
+      - "DNSSEC: {{ bind9_enable_dnssec }}, dynamic DNS: {{ bind9_enable_dydns }}, TSIG: {{ bind9_generate_tsig_keys }}"
+
+- name: "DEBUG: Bind9 zones"
+  ansible.builtin.debug:
+    msg: "{{ zone.name }}: {{ zone.type }}, file {{ zone.path }}/{{ zone.filename }}, signed {{ zone.inline_signing }}"
+  loop: "{{ bind9_zones }}"
+  loop_control:
+    loop_var: zone
+    label: "{{ zone.name }}"
+
+- name: "DEBUG: Bind9 zone records"
+  ansible.builtin.debug:
+    msg: >-
+      {{ record.hostname }} -> {{ record.ip }}{{ (' (aliases: ' ~ (record.aliases | join(', ')) ~ ')')
+      if record.aliases | default([]) | length > 0 else '' }}
+  loop: "{{ bind9_zone_records }}"
+  loop_control:
+    loop_var: record
+    label: "{{ record.hostname | default('?') }}"
+  when: bind9_is_primary | bool
+
+- name: "DEBUG: Check the BIND configuration"
+  ansible.builtin.command:
+    argv: ["named-checkconf", "{{ bind9_file.named_conf }}"]
+  register: __bind9_debug_checkconf
+  changed_when: false
+  failed_when: false
+
+- name: "DEBUG: Check the zone files"
+  ansible.builtin.command:
+    argv: ["named-checkzone", "-k", "fail", "{{ zone.name }}", "{{ zone.path }}/{{ zone.filename }}"]
+  register: __bind9_debug_checkzone
+  changed_when: false
+  failed_when: false
+  loop: "{{ bind9_zones }}"
+  loop_control:
+    loop_var: zone
+    label: "{{ zone.name }}"
+  when: bind9_is_primary | bool
+
+- name: "DEBUG: BIND's checks"
+  ansible.builtin.debug:
+    msg: >-
+      {{ ['named-checkconf: ' ~ ('OK' if __bind9_debug_checkconf.rc == 0
+          else (__bind9_debug_checkconf.stdout ~ __bind9_debug_checkconf.stderr) | trim)]
+         + (__bind9_debug_checkzone.results | default([]) | selectattr('rc', 'defined')
+            | map(attribute='stdout_lines') | map('last') | list) }}

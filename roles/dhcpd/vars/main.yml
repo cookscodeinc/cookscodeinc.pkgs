@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The names the tasks use, from the dhcpd_os_* names in vars/<os_family>.yml.
+dhcpd_kea_user: "{{ dhcpd_os_kea_user }}"
+dhcpd_kea_pkg_names: "{{ dhcpd_os_kea_pkg_names }}"
+dhcpd_kea_services: "{{ dhcpd_os_kea_services }}"
+dhcpd_kea_hooks_dir: "{{ dhcpd_os_kea_hooks_dir }}"
+dhcpd_legacy_pkg_names: "{{ dhcpd_os_legacy_pkg_names | default([]) }}"
+
+dhcpd_directory:
+  conf: "/etc/kea"
+  leases: "/var/lib/kea"
+  run: "/run/kea"
+
+dhcpd_file:
+  dhcp4: "{{ dhcpd_directory.conf }}/kea-dhcp4.conf"
+  ddns: "{{ dhcpd_directory.conf }}/kea-dhcp-ddns.conf"
+  ctrl_agent: "{{ dhcpd_directory.conf }}/kea-ctrl-agent.conf"
+  leases: "{{ dhcpd_directory.leases }}/kea-leases4.csv"
+  dhcp4_socket: "{{ dhcpd_directory.run }}/kea4-ctrl-socket"
+  ddns_socket: "{{ dhcpd_directory.run }}/kea-ddns-ctrl-socket"
+
+# Port the DHCP server sends DNS update requests to (kea-dhcp-ddns on the loopback address).
+dhcpd_ddns_port: 53001
+
+__dhcpd_subnet: >-
+  {{ dhcpd_subnet if dhcpd_subnet | length > 0
+     else dhcpd_ip_address_space ~ '.0/' ~ (dhcpd_prefix_length | string) }}
+__dhcpd_interfaces: >-
+  {{ dhcpd_interfaces if dhcpd_interfaces | length > 0
+     else [ansible_facts['default_ipv4']['interface'] | default('eth0')] }}
+# Two servers when a peer is set (Kea high availability, hot standby, through kea-ctrl-agent).
+__dhcpd_ha: "{{ dhcpd_peer_server_ip | length > 0 }}"
+__dhcpd_search: "{{ dhcpd_domain_search if dhcpd_domain_search | length > 0 else [dhcpd_domain_name] }}"
+# Reverse zone of the address space, e.g. 192.0.2 -> 2.0.192.in-addr.arpa.
+__dhcpd_reverse_zone: "{{ (dhcpd_ip_address_space.split('.') | reverse | join('.')) ~ '.in-addr.arpa' }}"
+__dhcpd_zones: >-
+  {{ dhcpd_dydns_zones if dhcpd_dydns_zones | length > 0 else [dhcpd_domain_name, __dhcpd_reverse_zone] }}
+
+# Fingerprints (sha256) of secrets this collection once shipped as defaults. The preflight checks
+# refuse them.
+dhcpd_published_secrets:
+  - "c0e7079e3c1d78c861dd40d0c97c47a39c757a4b32712f2840f8013f62f2d45f"

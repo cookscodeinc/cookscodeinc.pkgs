@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Gather the service list
+  ansible.builtin.service_facts:
+  become: true
+
+- name: Stop and disable the Kea services
+  ansible.builtin.service:
+    name: "{{ dhcpd_kea_services[service] }}"
+    state: stopped
+    enabled: false
+  loop: ["ctrl_agent", "ddns", "dhcp4"]
+  loop_control:
+    loop_var: service
+  when: (dhcpd_kea_services[service] ~ '.service') in ansible_facts.services
+  become: true
+
+- name: Remove the Kea packages
+  ansible.builtin.package:
+    name: "{{ dhcpd_kea_pkg_names.values() | list | unique }}"
+    state: absent
+  become: true

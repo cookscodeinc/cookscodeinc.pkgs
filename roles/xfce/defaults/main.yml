@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Lifecycle state: present, absent or teardown
+xfce_state: present
+
+xfce_user: "{{ sudo_user | default(ansible_env.SUDO_USER | default(ansible_user_id, true)) }}"
+xfce_theme: "Arc-Dark"
+xfce_icon_theme: "Papirus-Dark"
+xfce_button_layout: "O|SHMC"
+xfce_interface_font: "Noto Sans 10"
+xfce_mono_font: "JetBrains Mono 10"
+
+xfce_autostart_apps:
+  - { name: "ctrl:nocaps", exec: "/usr/bin/setxkbmap -option ctrl:nocaps" }
+
+# Screen locker: "" leaves the installed locker alone; "xfce4-screensaver" installs Xfce's in-session locker and
+# removes light-locker, which locks on a separate display (VT) and can return to a black screen on NVIDIA.
+xfce_screen_locker: ""
+
+xfce_debug: false

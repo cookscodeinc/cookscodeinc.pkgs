@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ====================================================================
+# PHASE 1: PACKAGE REPOSITORY AND PACKAGE
+# ====================================================================
+- name: Add the Plex package repository
+  ansible.builtin.include_tasks: ../configure/01_repository.yml
+  vars:
+    plex_repo_state: present
+
+- name: Install Plex Media Server
+  ansible.builtin.package:
+    name: "{{ plex_pkg_names }}"
+    state: present
+  become: true
+
+# ====================================================================
+# PHASE 2: ACCOUNT, DATA DIRECTORY AND SERVICE
+# ====================================================================
+- name: Configure Plex Media Server
+  ansible.builtin.include_tasks: ../configure/main.yml

@@ -1,0 +1,8 @@
+[Unit]
+Description=Check the public address for {{ cloudflare_ddns_records | join(', ') }}
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec={{ cloudflare_ddns_interval }}
+RandomizedDelaySec=30
+[Install]
+WantedBy=timers.target

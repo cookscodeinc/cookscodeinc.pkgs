@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Lifecycle Management
+bind9_state: present
+
+# Show the role's settings, zones and zone records, and BIND's own checks (named-checkconf, named-checkzone).
+bind9_debug_mode: false
+
+# Architecture & Cluster Topology
+bind9_is_primary: true
+bind9_primary_servers: []
+bind9_secondary_servers: []
+bind9_zone_records: []
+
+# Domain Configurations
+bind9_top_level_domain: "com"
+bind9_second_level_domain: "example"
+bind9_domain_name: "{{ bind9_second_level_domain }}.{{ bind9_top_level_domain }}"
+
+# Remove the dated backup copies (<file>.<pid>.<date>@<time>~) that earlier versions of this role left next to the
+# files it writes. The role no longer makes them; Git holds the history of the generated files.
+bind9_remove_old_backups: true
+
+# How many seconds a zone may take until named has loaded it, and then until every other name server has fetched it from
+# the primary. Both normally take a few seconds. After that the run ends red.
+bind9_zone_timeout: 60
+
+# Feature Switches
+bind9_enable_dnssec: true
+bind9_enable_public_access: false
+
+# Dynamic DNS (DyDNS) Settings
+bind9_enable_dydns: false
+bind9_dydns_update_servers: []
+
+# Transaction Signatures (TSIG) Settings
+bind9_enable_tsig: false
+bind9_tsig_clients: []
+
+# Network & Listening Ports
+bind9_dns_port: 53
+bind9_rndc_port: 953
+
+# Cryptographic Key Specifications
+bind9_ksk_algorithm: "ECDSAP256SHA256"
+bind9_zsk_algorithm: "ECDSAP256SHA256"
+bind9_tsig_algorithm: "hmac-sha256"
+
+### Network IP Layout ###
+# ip_address_space - Standard Options 10.0.0 and 192.168.0
+bind9_ip_address_space: "192.168.0"
+bind9_reverse_ip_address_space: "0.168.192"
+
+# prefix_length - Standard Options: 8, 12, 16, 24
+bind9_prefix_length: "24"
+
+# Who may ask this server (BIND's allow-query): networks and addresses. They may ask for every name on the internet
+# too, not only for the names of the zones. Everybody else is refused. A site that sets this list writes the whole of
+# it: this host itself (127.0.0.0/8), its network with every name server, and what else may ask, such as the networks
+# of containers on a name server's host. A list that leaves out one of the first two, or is open to everybody, stops
+# the run.
+bind9_acl_clients:
+  - "127.0.0.0/8"
+  - "{{ bind9_ip_address_space }}.0/{{ bind9_prefix_length }}"
+
+# Upstream DNS Forwarders
+bind9_forwarders:
+  - 1.1.1.1
+  - 8.8.8.8
+
+# Opt-in: more reverse zones, one per /24 network, given as its first three octets (for example "192.168.100").
+# Each gets a <c>.<b>.<a>.in-addr.arpa zone with PTR records for the bind9_zone_records whose address is in it.
+bind9_extra_reverse_networks: []

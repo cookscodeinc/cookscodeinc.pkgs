@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "DEBUG: DHCP settings"
+  ansible.builtin.debug:
+    msg:
+      - >-
+        Subnet {{ __dhcpd_subnet }} on {{ __dhcpd_interfaces | join(', ') }},
+        pool {{ dhcpd_pool_start }} - {{ dhcpd_pool_end }}
+      - >-
+        Router {{ dhcpd_router_ip_address }}, DNS {{ dhcpd_dns_servers | join(', ') }},
+        NTP {{ dhcpd_ntp_servers | join(', ') }}
+      - "Domain {{ dhcpd_domain_name }}, search {{ __dhcpd_search | join(', ') }}"
+      - "Fixed addresses: {{ dhcpd_reservations | length }}, extra options: {{ dhcpd_extra_options | length }}"
+      - "Dynamic DNS: {{ dhcpd_enable_dydns }} (zones {{ __dhcpd_zones | join(', ') }} via {{ dhcpd_dydns_server_ip }})"
+      - >-
+        High availability: {{ ('hot standby, this server ' ~ ('primary' if dhcpd_is_primary | bool else 'standby')
+        ~ ', peer ' ~ dhcpd_peer_server_ip) if __dhcpd_ha | bool else 'off (single server)' }}
+
+- name: "DEBUG: Fixed addresses"
+  ansible.builtin.debug:
+    msg: "{{ host.hostname }} {{ host.mac | lower }} -> {{ host.ip }}"
+  loop: "{{ dhcpd_reservations }}"
+  loop_control:
+    loop_var: host
+    label: "{{ host.hostname }}"

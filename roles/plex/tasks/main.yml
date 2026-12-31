@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display plex role state
+  ansible.builtin.debug:
+    msg: "{{ plex_state }}"
+  when: plex_debug | bool
+
+- name: Load Plex OS-specific variables
+  ansible.builtin.include_vars: "{{ plex_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: plex_vars_file
+    label: "Loading variables file: {{ plex_vars_file }}"
+
+- name: Run the plex preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
+
+- name: Install Plex Media Server
+  ansible.builtin.include_tasks: state/install.yml
+  when: plex_state == 'present'
+
+- name: Uninstall Plex Media Server
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: plex_state == 'absent'
+
+- name: Teardown Plex Media Server
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: plex_state == 'teardown'

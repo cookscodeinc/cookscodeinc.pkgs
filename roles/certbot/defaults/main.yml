@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Trusted Let's Encrypt certificates obtained with the DNS-01 challenge on Cloudflare, so a server that is not
+# reachable from the internet (or one behind a locked-down front) still gets a certificate phones and browsers trust.
+# present: install certbot and its Cloudflare plugin, store the token root-only, get each certificate, renew on the
+# distro's timer. absent: stop renewing (token and deploy hook removed; certificates and packages stay).
+# teardown: absent, then delete the listed certificates and remove the packages.
+certbot_state: "present"
+
+# The ACME account contact (expiry warnings go here).
+certbot_email: ""
+
+# The certificates to keep, each {name: <certificate name>, domains: [<full names>, ...]}. A name becomes
+# /etc/letsencrypt/live/<name>/fullchain.pem and privkey.pem. Wildcards (*.example.com) work with DNS-01.
+certbot_certificates: []
+
+# Cloudflare API token with only Zone > DNS > Edit (and Zone > Zone > Read) on the zones of those names. Supply it
+# from encrypted inventory. Stored root-only for the plugin; never logged.
+certbot_dns_cloudflare_api_token: ""
+
+# Seconds to wait for the TXT record to reach Cloudflare's name servers before Let's Encrypt checks it.
+certbot_dns_propagation_seconds: 30
+
+# Use Let's Encrypt's staging service (untrusted test certificates, generous limits) while trying a setup.
+certbot_staging: false
+
+# Key type of new certificates: ecdsa or rsa.
+certbot_key_type: "ecdsa"
+
+# A shell command run after a certificate is issued or renewed (for example reloading the web server), or "".
+certbot_deploy_hook: ""

@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display mkchromecast role state
+  ansible.builtin.debug:
+    msg: "{{ mkchromecast_state }}"
+  when: mkchromecast_debug | bool
+
+- name: Load Mkchromecast OS-specific variables
+  ansible.builtin.include_vars: "{{ mkchromecast_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: mkchromecast_vars_file
+    label: "Loading variables file: {{ mkchromecast_vars_file }}"
+
+- name: Run the mkchromecast preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
+
+- name: Install Mkchromecast
+  ansible.builtin.include_tasks: state/install.yml
+  when: mkchromecast_state == 'present'
+
+- name: Uninstall Mkchromecast
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: mkchromecast_state == 'absent'
+
+- name: Teardown Mkchromecast
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: mkchromecast_state == 'teardown'

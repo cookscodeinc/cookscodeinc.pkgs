@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# SHA-256 of the official Linux AppImages, as GitHub lists them on each release page
+# (https://github.com/FreeCAD/FreeCAD/releases/tag/<version>). Upgrading is a new entry here plus freecad_version.
+freecad_known_checksums:
+  "26.3":
+    x86_64: "sha256:e2028091b1e4168ce75f62f49e9a6694932f7865911a712efed1368ee96c39b2"
+    aarch64: "sha256:6615a77b55c613bb5b9faeff87c37ef74cd6c67458b3c2af619fa1ebdfe8c181"
+
+# Architectures FreeCAD publishes Linux AppImages for (named as Ansible's architecture fact).
+freecad_supported_architectures:
+  - "x86_64"
+  - "aarch64"
+
+freecad_appimage_name: "FreeCAD_{{ freecad_version }}-Linux-{{ ansible_facts['architecture'] }}.AppImage"
+freecad_release_url: "{{ freecad_download_url | regex_replace('/+$', '') }}/{{ freecad_version }}"
+freecad_appimage_url: "{{ freecad_release_url }}/{{ freecad_appimage_name }}"
+freecad_checksum: >-
+  {{ freecad_appimage_checksum
+     if freecad_appimage_checksum | default('') | length > 0
+     else (freecad_known_checksums.get(freecad_version | string, {}).get(ansible_facts['architecture'], '')) }}
+
+# The extracted AppImage of the installed version and the role's files inside freecad_install_dir.
+freecad_version_dir: "{{ freecad_install_dir }}/{{ freecad_version }}"
+freecad_apprun: "{{ freecad_version_dir }}/AppRun"
+freecad_stamp_file: "{{ freecad_version_dir }}/.installed.json"
+freecad_record_file: "{{ freecad_install_dir }}/role.json"
+freecad_staging_dir: "{{ freecad_install_dir }}/.staging"
+
+# Every file the role writes outside freecad_install_dir carries this line; the role never replaces or removes
+# a file without it.
+freecad_marker: "Managed by cookscodeinc.pkgs.freecad"
+
+# Commands placed in freecad_bin_dir: name -> program inside the AppImage (AppRun <program> <arguments>).
+freecad_launchers:
+  - name: "freecad"
+    program: "freecad"
+  - name: "FreeCAD"
+    program: "freecad"
+  - name: "freecadcmd"
+    program: "freecadcmd"
+  - name: "FreeCADCmd"
+    program: "freecadcmd"
+
+freecad_applications_dir: "{{ freecad_os_applications_dir | default('/usr/local/share/applications') }}"
+freecad_desktop_file: "{{ freecad_applications_dir }}/org.freecad.FreeCAD.desktop"
+
+# Files the role writes outside freecad_install_dir (checked for freecad_marker before any change).
+freecad_managed_paths: >-
+  {{ freecad_launchers | map(attribute='name') | map('regex_replace', '^', freecad_bin_dir ~ '/') | list
+     + [freecad_desktop_file] }}
+
+# Distribution packages purged when freecad_remove_distro_package is true (full-name regular expressions).
+freecad_distro_pkg_patterns: "{{ freecad_os_distro_pkg_patterns | default(['^freecad$']) }}"

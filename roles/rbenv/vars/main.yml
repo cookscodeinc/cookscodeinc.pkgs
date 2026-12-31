@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+rbenv_plugins:
+  - "{{ rbenv_ruby_build_plugin }}"
+  - "{{ rbenv_rbenv_vars_plugin }}"
+  - "{{ rbenv_rbenv_default_gems_plugin }}"
+
+rbenv_marker: "# {mark} Ansible - rbenv initialization"
+rbenv_bashrc: |
+  # rbenv initialization
+  export PATH="$HOME/.rbenv/bin:$PATH"
+  eval "$(rbenv init -)"
+
+rbenv_repo_url: "https://github.com/rbenv/rbenv.git"
+rbenv_version: master
+# The names the tasks use, from the rbenv_os_* names in vars/<os_family>.yml, and the desktop user's paths.
+rbenv_dep_pkg_names: "{{ rbenv_os_dep_pkg_names | default([]) }}"
+rbenv_root: "{{ sudo_user_home }}/.rbenv"

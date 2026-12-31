@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display i3 role state
+  ansible.builtin.debug:
+    msg:
+      state: "{{ i3_state }}"
+      users: "{{ i3_users | default([]) | map(attribute='name') | list }}"
+  when: i3_debug | bool
+
+- name: Load i3 OS-specific variables
+  ansible.builtin.include_vars: "{{ i3_vars_file }}"
+  with_first_found:
+    - "{{ ansible_os_family | lower }}.yml"
+  loop_control:
+    loop_var: i3_vars_file
+    label: "{{ i3_vars_file }}"
+
+- name: Resolve i3 accounts
+  ansible.builtin.include_tasks: users.yml
+
+- name: Install i3
+  ansible.builtin.include_tasks: install.yml
+  when: i3_state | default('present') == 'present'
+
+- name: Uninstall i3
+  ansible.builtin.include_tasks: uninstall.yml
+  when: i3_state | default('present') == 'absent'
+
+- name: Teardown i3
+  ansible.builtin.include_tasks: teardown.yml
+  when: i3_state | default('present') == 'teardown'

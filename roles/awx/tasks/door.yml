@@ -1,0 +1,153 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# A socket on the machine with the proxy, when AWX runs somewhere else, in a VM for example. ssh listens on
+# <awx_door_folder>/http.sock there and leads to awx_door_upstream, with a key of its own that can reach that one port
+# and nothing else. No port is opened, and AWX's machine has to let in SSH only.
+- name: "Door: require usable settings"
+  ansible.builtin.assert:
+    that:
+      - awx_door_host in groups["all"]
+      - awx_state != "present" or awx_door_upstream is match("^[0-9]{1,3}([.][0-9]{1,3}){3}:[0-9]{1,5}$")
+      - awx_door_folder is match("^/run/[A-Za-z0-9][A-Za-z0-9._-]*$")
+      - awx_door_group is match("^[a-z_][a-z0-9_-]{0,31}$")
+      - awx_door_unit is match("^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$")
+    fail_msg: >-
+      awx_door_host is a host of the inventory, awx_door_upstream an IPv4 address and a port, awx_door_folder one level
+      under /run; the group and the unit are plain names.
+    quiet: true
+
+- name: "Door: keep the socket"
+  when: awx_state == "present"
+  become: true
+  block:
+    - name: "Door: the group that may open the socket"
+      ansible.builtin.group:
+        name: "{{ awx_door_group }}"
+        system: true
+      delegate_to: "{{ awx_door_host }}"
+
+    - name: "Door: the folder for the key"
+      ansible.builtin.file:
+        path: "{{ awx_door_etc }}"
+        state: "directory"
+        owner: "root"
+        group: "root"
+        mode: "0700"
+      delegate_to: "{{ awx_door_host }}"
+
+    - name: "Door: make the key once"
+      ansible.builtin.command:
+        argv: ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "awx-door", "-f", "{{ awx_door_etc }}/key"]
+        creates: "{{ awx_door_etc }}/key"
+      delegate_to: "{{ awx_door_host }}"
+
+    - name: "Door: read its public half"
+      ansible.builtin.slurp:
+        src: "{{ awx_door_etc }}/key.pub"
+      register: __awx_door_key
+      delegate_to: "{{ awx_door_host }}"
+      when: not ansible_check_mode
+
+    - name: "Door: read how this machine proves itself"
+      ansible.builtin.slurp:
+        src: "/etc/ssh/ssh_host_ed25519_key.pub"
+      register: __awx_door_proof
+
+    - name: "Door: the key may reach AWX's port and nothing else"
+      ansible.builtin.include_tasks: "account.yml"
+      vars:
+        awx_account: "{{ awx_door_account }}"
+        awx_account_line: >-
+          restrict,port-forwarding,permitopen="{{ awx_door_upstream }}",command="/bin/false"
+          {{ __awx_door_key.content | b64decode | trim if __awx_door_key.content is defined else '' }}
+
+    - name: "Door: the folder at every start, and the unit"
+      ansible.builtin.template:
+        src: "door/{{ item.src }}.j2"
+        dest: "{{ item.dest }}"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+      loop:
+        - {src: "folder.conf", dest: "/etc/tmpfiles.d/{{ awx_door_unit }}.conf"}
+        - {src: "known_hosts", dest: "{{ awx_door_etc }}/known_hosts"}
+        - {src: "service", dest: "/etc/systemd/system/{{ awx_door_unit }}.service"}
+      loop_control:
+        label: "{{ item.dest }}"
+      register: __awx_door
+      delegate_to: "{{ awx_door_host }}"
+
+    - name: "Door: look for the folder"
+      ansible.builtin.stat:
+        path: "{{ awx_door_folder }}"
+      register: __awx_door_folder
+      delegate_to: "{{ awx_door_host }}"
+
+    - name: "Door: make the folder now"
+      ansible.builtin.command:
+        argv: ["systemd-tmpfiles", "--create", "/etc/tmpfiles.d/{{ awx_door_unit }}.conf"]
+      changed_when: true
+      when: __awx_door is changed or not __awx_door_folder.stat.exists
+      delegate_to: "{{ awx_door_host }}"
+
+    - name: "Door: listen now and at every start"
+      ansible.builtin.systemd_service:
+        name: "{{ awx_door_unit }}.service"
+        daemon_reload: "{{ __awx_door is changed }}"
+        enabled: true
+        state: "{{ 'restarted' if __awx_door is changed else 'started' }}"
+      when: not ansible_check_mode
+      delegate_to: "{{ awx_door_host }}"
+
+    - name: "Door: AWX answers through the socket"
+      ansible.builtin.uri:
+        url: "http://localhost/api/v2/ping/"
+        unix_socket: "{{ awx_door_folder }}/http.sock"
+        timeout: 10
+      register: __awx_door_answer
+      until: __awx_door_answer.status | default(0) == 200
+      retries: 12
+      delay: 5
+      when: not ansible_check_mode
+      delegate_to: "{{ awx_door_host }}"
+
+- name: "Door: remove the socket"
+  when: awx_state != "present"
+  become: true
+  delegate_to: "{{ awx_door_host }}"
+  block:
+    - name: "Door: look for the unit"
+      ansible.builtin.stat:
+        path: "/etc/systemd/system/{{ awx_door_unit }}.service"
+      register: __awx_door_there
+
+    - name: "Door: stop listening"
+      ansible.builtin.systemd_service:
+        name: "{{ awx_door_unit }}.service"
+        state: "stopped"
+        enabled: false
+      when: __awx_door_there.stat.exists
+
+    # The empty folder stays until the next start: a proxy's container may have it mounted.
+    - name: "Door: remove the unit, the key, the socket and the folder's entry"
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: "absent"
+      loop:
+        - "/etc/systemd/system/{{ awx_door_unit }}.service"
+        - "/etc/tmpfiles.d/{{ awx_door_unit }}.conf"
+        - "{{ awx_door_etc }}"
+        - "{{ awx_door_folder }}/http.sock"
+      register: __awx_door_removed
+
+    - name: "Door: reload systemd after the removal"  # noqa: no-handler
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+      when: __awx_door_removed is changed
+
+- name: "Door: take its account away on this machine"
+  ansible.builtin.include_tasks: "account_gone.yml"
+  vars:
+    awx_account: "{{ awx_door_account }}"
+  when: awx_state != "present"

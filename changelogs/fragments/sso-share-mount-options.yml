@@ -1,0 +1,5 @@
+---
+bugfixes:
+  - >-
+    systemd_resolved - the Samba domain controller's DNS step used ``samba_addc_realm``, which no role defines, so
+    ``samba_deployment_mode: addc`` stopped there. It uses the samba role's ``samba_realm``.

@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Manage kvm group membership for Cowork users
+  ansible.builtin.include_tasks: "01_kvm_group.yml"
+  when: >-
+    claude_desktop_cowork_users | length > 0
+    or claude_desktop_record.kvm_members_added | length > 0
+
+- name: Manage the vhost_vsock kernel module for Cowork
+  ansible.builtin.include_tasks: "02_vhost_vsock.yml"
+  when: >-
+    claude_desktop_load_vhost_vsock | bool
+    or claude_desktop_record.modules_load_file_created | bool

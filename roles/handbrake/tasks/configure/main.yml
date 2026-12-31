@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ── PHASE 1: libdvdcss2 (Debian builds it from source through libdvd-pkg) ─────
+- name: Build and install libdvdcss2
+  ansible.builtin.include_tasks: 01_dvdcss.yml
+  when: handbrake_dvdcss_build | bool

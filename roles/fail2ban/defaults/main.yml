@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+fail2ban_state: present
+
+fail2ban_core_conf:
+  DEFAULT:
+    loglevel: "INFO"
+    logtarget: "SYSLOG"
+    dbpurgeage: "7d"
+
+  Thread:
+    stacksize: 0
+
+fail2ban_jail_conf:
+  DEFAULT:
+    backend: systemd
+    ignore_ips:
+    - "192.168.1.50"
+    bantime: "4h"
+    findtime: "15m"
+    maxretry: 3
+  # sshd counts every refused key the client offers as a failure, as well as each wrong password. Five failures in
+  # ten minutes leaves room for at least three real tries; failures older than findtime are forgotten.
+  sshd:
+    enabled: "true"
+    maxretry: 5
+    findtime: "10m"
+    level: 10
+  nginx-http-auth:
+    enabled: "true"
+    port: "http,https"
+
+# Jails added to fail2ban_jail_conf for one host or group, so the shared jail settings need not be repeated.
+fail2ban_extra_jails: {}
+
+# Extra filters written to filter.d/<name>.conf. fail2ban cuts the date out of the line before matching, so an
+# nginx access-log line reaches the filter with "[]" where the date was:
+#   headscale-public:
+#     failregex: '^<HOST> \S+ \S+ \[\] "[^"]*" (400|401|403|404|429|444) '
+#     ignoreregex: ''
+fail2ban_filters: {}

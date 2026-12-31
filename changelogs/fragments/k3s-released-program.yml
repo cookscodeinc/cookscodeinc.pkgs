@@ -1,0 +1,5 @@
+---
+minor_changes:
+  - >-
+    k3s - can install the program K3s releases, pinned by ``k3s_version`` and ``k3s_sha256``, beside the packages it took so far. The checks
+    run before every state (``tasks/preflight``). ``absent`` and ``teardown`` end no container and delete no data where K3s is not installed.

@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Keeps port-forward rules on a UniFi OS gateway (UCG, UDM, UXG) through its local Network API. Runs on the control
+# machine; nothing is installed on the gateway.
+# present: create or update each rule in unifi_port_forward_rules; absent, teardown: delete them (by name).
+unifi_port_forward_state: "present"
+# Gateway address, e.g. "https://192.0.2.1".
+unifi_port_forward_controller: ""
+unifi_port_forward_site: "default"
+# A local-only UniFi admin (Network: Site Admin). Supply through encrypted inventory. Never logged.
+unifi_port_forward_username: ""
+unifi_port_forward_password: ""
+# UniFi gateways ship a self-signed certificate. Keep true when the gateway has a trusted one; set false only on a
+# LAN you trust (the admin password crosses this connection).
+unifi_port_forward_validate_certs: true
+# Each rule: name (unique key), dst_port, fwd (LAN address), fwd_port, proto (tcp|udp|tcp_udp), src ("any" or an
+# address/CIDR), enabled, log, interface (wan|wan2|both).
+unifi_port_forward_rules: []

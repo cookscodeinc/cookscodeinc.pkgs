@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require usable settings
+  ansible.builtin.assert:
+    that:
+      - cloudflare_ddns_state in ['present', 'absent', 'teardown']
+      - cloudflare_ddns_state != 'present' or cloudflare_ddns_zone is match('^[a-z0-9.-]+\.[a-z]{2,}$')
+      - cloudflare_ddns_state != 'present' or cloudflare_ddns_records | length > 0
+      - >-
+        cloudflare_ddns_state != 'present' or cloudflare_ddns_records
+        | reject('match', '^([a-z0-9-]+\.)*' ~ (cloudflare_ddns_zone | regex_escape) ~ '$') | list | length == 0
+    fail_msg: "Give the zone and records inside it (full names)."
+    quiet: true
+
+- name: Require the API token
+  ansible.builtin.assert:
+    that:
+      - cloudflare_ddns_api_token | length >= 20
+      - cloudflare_ddns_api_token is not search('\s')
+    fail_msg: "cloudflare_ddns_api_token is missing (Zone DNS Edit on the zone, from encrypted inventory)."
+    quiet: true
+  no_log: true
+  when: cloudflare_ddns_state == 'present'
+
+- name: Install the DNS updater
+  ansible.builtin.include_tasks: install.yml
+  when: cloudflare_ddns_state == 'present'
+
+- name: Remove the DNS updater
+  ansible.builtin.include_tasks: uninstall.yml
+  when: cloudflare_ddns_state == 'absent'
+
+- name: Teardown the DNS updater
+  ansible.builtin.include_tasks: teardown.yml
+  when: cloudflare_ddns_state == 'teardown'

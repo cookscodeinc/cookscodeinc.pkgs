@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Execute baseline software uninstallation routine
+  ansible.builtin.include_tasks: uninstall.yml
+  when: pulseaudio_pkg_names[0] in ansible_facts.packages
+
+- name: Purge the PulseAudio packages' configuration (Debian)
+  ansible.builtin.apt:
+    name: "{{ pulseaudio_pkg_names }}"
+    state: absent
+    purge: true
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+# Accounts stay in the audio groups: other programs may rely on them.
+- name: Remove the configuration files the role deployed
+  ansible.builtin.file:
+    path: "{{ pulseaudio_conf }}"
+    state: absent
+  loop:
+    - "{{ pulseaudio_file.daemon }}"
+    - "{{ pulseaudio_file.conf }}"
+    - "{{ pulseaudio_file.cookie }}"
+  loop_control:
+    loop_var: pulseaudio_conf
+    label: "Removing: {{ pulseaudio_conf }}"
+  become: "{{ pulseaudio_system_wide }}"
+
+# /etc/pulse also holds client.conf, which belongs to the library other programs use: only the account's folder goes.
+- name: Remove the account's PulseAudio folder
+  ansible.builtin.file:
+    path: "{{ pulseaudio_directory.conf }}"
+    state: absent
+  when: not pulseaudio_system_wide
+
+- name: Remove the state of the system-wide PulseAudio
+  ansible.builtin.file:
+    path: /var/lib/pulse
+    state: absent
+  become: true
+  when: pulseaudio_system_wide
+
+- name: Remove the system-wide PulseAudio systemd unit
+  ansible.builtin.file:
+    path: "{{ pulseaudio_file.service }}"
+    state: absent
+  become: true
+  when: pulseaudio_system_wide
+  notify: Reload systemd daemon
+
+- name: Remove the authentication cookie from the Ansible controller
+  ansible.builtin.file:
+    path: "/tmp/pulse_cookie"
+    state: absent
+  delegate_to: localhost
+  become: false

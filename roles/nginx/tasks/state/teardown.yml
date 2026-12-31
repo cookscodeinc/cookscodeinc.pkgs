@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Removes the program with the packages that came with it, and the role's own site files and links
+# (preflight/03_site_files.yml found them). Site files and links someone else made and web content (site roots such as
+# /var/www) are never touched, so this is never a purge: on Debian and Ubuntu, purging nginx-common may delete all of
+# /etc/nginx. nginx.conf stays too: the package manager does not put back a deleted one, and the next install could not
+# start nginx.
+- name: Stop and disable nginx
+  ansible.builtin.service:
+    name: "{{ nginx_service }}"
+    state: stopped
+    enabled: false
+  become: true
+  failed_when: false
+
+- name: Remove the role's site files and the links that enable them
+  ansible.builtin.file:
+    path: "{{ nginx_own_path }}"
+    state: absent
+  become: true
+  loop: "{{ nginx_own_links + nginx_own_sites }}"
+  loop_control:
+    loop_var: nginx_own_path
+    label: "{{ nginx_own_path }}"
+
+- name: Remove the role's note about a run that stopped
+  ansible.builtin.file:
+    path: "{{ nginx_reload_pending_file }}"
+    state: absent
+  become: true
+
+- name: Remove the nginx packages
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ nginx_removal_pkg_names }}"
+    pkg_manager_state: absent
+    pkg_manager_update_cache: false

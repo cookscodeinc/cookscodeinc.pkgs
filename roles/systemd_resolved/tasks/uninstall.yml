@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure systemd-resolved service is stopped and disabled
+  ansible.builtin.systemd:
+    name: "{{ systemd_resolved_service }}"
+    state: stopped
+    enabled: false
+
+- name: Uninstall systemd-resolved package and dependencies
+  ansible.builtin.package:
+    name: "{{ systemd_resolved_pkg_names }}"
+    state: absent
+  # Empty on Ubuntu, where the service is part of the package systemd and is only stopped.
+  when: systemd_resolved_pkg_names | length > 0

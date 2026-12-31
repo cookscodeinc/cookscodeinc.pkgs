@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Resolve the configured Rollo accounts from the system account database.
+# Present requires every non-root account to exist; removal skips accounts that
+# are already gone.
+- name: Resolve Rollo account details
+  ansible.builtin.getent:
+    database: passwd
+  become: true
+  when: rollo_users | default([]) | length > 0
+
+- name: Validate configured Rollo accounts
+  ansible.builtin.assert:
+    that:
+      - rollo_user.name is defined
+      - rollo_user.name | length > 0
+      - >-
+        rollo_state | default('present') != 'present'
+        or rollo_user.name == 'root'
+        or rollo_user.name in ansible_facts.getent_passwd
+    fail_msg: "Each rollo_users entry needs a 'name' that is an existing local account."
+    quiet: true
+  loop: "{{ rollo_users | default([]) }}"
+  loop_control:
+    loop_var: rollo_user
+    label: "{{ rollo_user.name | default('undefined') }}"
+
+- name: Select the Rollo accounts to manage
+  ansible.builtin.set_fact:
+    rollo_accounts: >-
+      {{ rollo_users | default([])
+         | rejectattr('name', 'equalto', 'root')
+         | selectattr('name', 'in', ansible_facts.getent_passwd | default({}))
+         | list }}

@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The machine loads its kernel modules with this package, and the role writes no settings of its own.
+- name: Say that Kmod stays
+  ansible.builtin.debug:
+    msg: "Nothing to tear down: the machine needs {{ kmod_pkg_names | default(['kmod']) | join(', ') }} to start."

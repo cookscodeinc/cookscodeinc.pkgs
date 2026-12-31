@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ====================================================================
+# PHASE 1: PACKAGES
+# ====================================================================
+- name: Install UxPlay and the GStreamer plugins and panel plugin it uses
+  ansible.builtin.package:
+    name: "{{ uxplay_pkg_names + uxplay_dep_pkg_names }}"
+    state: present
+  become: true
+
+# ====================================================================
+# PHASE 2: CONFIGURATION (every run, so a changed template reaches an installed host)
+# ====================================================================
+- name: Configure UxPlay
+  ansible.builtin.include_tasks: ../configure/main.yml
+  when: sudo_user != "root"

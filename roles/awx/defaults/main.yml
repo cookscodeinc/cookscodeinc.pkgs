@@ -1,0 +1,134 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# present; absent: stopped, the data stays; teardown: removed with its data.
+awx_state: "present"
+# For teardown: the value of awx_name, typed on the command line.
+awx_teardown_confirm: ""
+# Name of this AWX in Kubernetes. Not to be changed later.
+awx_name: "awx"
+# Release of Ascender and of its operator, which have the same number.
+awx_version: "25.7.3"
+# Where the operator's manifests are fetched from.
+awx_operator_repository: "https://github.com/ctrliq/ascender-operator.git"
+# The commit of that release, in full. A tag can be moved, a commit cannot.
+awx_operator_commit: "7540dcaf8a1b504b07381503aeccc1084b615e7e"
+# The Kubernetes AWX runs on: kubernetes (kubeadm, role cookscodeinc.pkgs.kubernetes) or k3s (role
+# cookscodeinc.pkgs.k3s). The next three follow it.
+awx_kubernetes: "kubernetes"
+# How kubectl is called; more arguments may follow. By awx_kubernetes: ["kubectl"] or ["k3s", "kubectl"].
+awx_kubectl: "{{ ['k3s', 'kubectl'] if awx_kubernetes == 'k3s' else ['kubectl'] }}"
+# The file kubectl signs in with. By awx_kubernetes: /etc/kubernetes/admin.conf or /etc/rancher/k3s/k3s.yaml.
+awx_kubeconfig: "{{ '/etc/rancher/k3s/k3s.yaml' if awx_kubernetes == 'k3s' else '/etc/kubernetes/admin.conf' }}"
+# Where that Kubernetes keeps its images; its free space is looked at. By awx_kubernetes: /var/lib/containerd or
+# /var/lib/rancher/k3s.
+awx_images_folder: "{{ '/var/lib/rancher/k3s' if awx_kubernetes == 'k3s' else '/var/lib/containerd' }}"
+# Folder for the manifests. No secret is in it.
+awx_folder: "/opt/awx"
+# The address people open, such as https://awx.example.com. Empty: only by address and port.
+awx_url: ""
+# The port on the machine, plain HTTP. Put a proxy with TLS in front.
+awx_node_port: 30080
+# The machine's own address, where the role itself reaches awx_node_port.
+awx_node_address: "{{ ansible_facts['default_ipv4']['address'] | default('127.0.0.1') }}"
+# The local administrator.
+awx_admin_user: "admin"
+# Its password, at least 12 characters. From your Vault.
+awx_admin_password: ""
+# Password of the database, at least 16 letters and digits. From your Vault. Cannot be changed later.
+awx_database_password: ""
+# Key of AWX's stored credentials, at least 32 characters. From your Vault. Cannot be changed later.
+awx_secret_key: ""
+# Storage class of the database. Empty: the cluster's default.
+awx_storage_class: ""
+# Size of the database's volume.
+awx_database_size: "8Gi"
+# The image that sets the rights of the folder of the jobs' project before AWX starts; it needs a shell, chmod and chgrp. This one
+# AWX runs anyway.
+awx_projects_image: "ghcr.io/valkey-io/valkey:9-alpine"
+# More of AWX's own settings, each with setting and value; the value is Python. LDAP goes here.
+awx_extra_settings: []
+# How long AWX gets until it answers. The first time it fetches some GB of images.
+awx_wait_seconds: 1800
+# Servers with the manifests and images, which have to answer before the first install. Empty: not asked.
+awx_reach: ["https://github.com/", "https://ghcr.io/v2/", "https://quay.io/v2/"]
+# Only look at the settings and stop: no machine is asked, so it also runs before the machine exists.
+awx_look_only: false
+# The run stops on a machine with less memory.
+awx_memory_min_mib: 3700
+# Before the first install: the run stops with less free space in awx_images_folder.
+awx_disk_min_gib: 15
+# A dump of the database every night.
+awx_backup_enabled: true
+# Where the dumps are. The role never removes this folder.
+awx_backup_folder: "/var/backups/awx"
+# When, by the machine's clock.
+awx_backup_time: "02:30"
+# How many dumps stay.
+awx_backup_keep: 14
+# A dump on the machine to go back to in this run, typed on the command line. What AWX holds is replaced.
+awx_restore_file: ""
+# For awx_restore_file: the value of awx_name, typed on the command line.
+awx_restore_confirm: ""
+# A host of your inventory that keeps copies of the dumps. Empty: no copies.
+awx_copy_host: ""
+# The address that machine reaches this one by.
+awx_copy_address: "{{ ansible_host | default(inventory_hostname) }}"
+# The folder there. The role never removes it.
+awx_copy_folder: ""
+# A disk that has to be mounted there first. Empty: not checked.
+awx_copy_mount: ""
+# When it copies, by that machine's clock.
+awx_copy_time: "03:30"
+# How many copies stay.
+awx_copy_keep: 30
+# No copy is made when less of that disk would be free.
+awx_copy_free_percent: 15
+# A host of your inventory whose proxy opens AWX, for AWX in a VM. Empty: no socket.
+awx_door_host: ""
+# AWX's machine as that one reaches it by SSH, and awx_node_port: ADDRESS:PORT.
+awx_door_upstream: ""
+# Folder of the socket http.sock there, one level under /run.
+awx_door_folder: "/run/awx"
+# The group there that may open the socket.
+awx_door_group: "awx-door"
+# Name of the systemd unit there, and of its key in /etc.
+awx_door_unit: "awx-door"
+
+# AWX runs your Ansible (README, "Jobs"). Its own switch, off until you want it: then AWX holds a key to awx_machines.
+awx_jobs_state: "absent"
+# The machines jobs may change: hosts of your inventory, and the account AWX signs in as there. Nothing else is reached.
+awx_machines: []
+awx_machines_user: ""
+# The address jobs come from, as the machines see it; the key is good from there only. Empty: from anywhere.
+awx_machines_from: ""
+# The Git repository with the playbooks and the inventory, and a read-only sign-in for it and for the image.
+awx_project_name: "Ansible"
+awx_project_url: ""
+awx_project_branch: "main"
+awx_project_user: ""
+awx_project_password: ""
+awx_project_password_file: ""
+awx_playbook: "site.yml"
+awx_inventory_sources:
+  - {name: "inventory", path: "inventory.yml"}
+# The folder of the project whose group_vars and host_vars a job reads, as beside an inventory. Empty: the project's own folder.
+awx_vars_folder: ""
+awx_organization: "Ansible"
+# The image jobs run in, with ncat in it when awx_jobs_host is set. Empty: Ascender's own.
+awx_job_image: ""
+awx_job_extra_vars: {}
+# The file with your Vault password, on the machine you run Ansible on. AWX keeps the password, encrypted with awx_secret_key.
+awx_vault_password_file: ""
+# The web proxy through which a project update reaches Ansible Galaxy. Empty: directly.
+awx_galaxy_proxy: ""
+# One job template each: name, tags, and optionally description, playbook, limit (a list), check, extra_vars.
+awx_buttons: []
+# For AWX in a VM that lets in SSH only: the machine around it, which opens the ways for the jobs. Empty: AWX's machine gets there
+# by itself.
+awx_jobs_host: ""
+awx_jobs_unit: "awx-jobs"
+# The Git server as that machine reaches it, ADDRESS:PORT. Empty: no way to one is needed.
+awx_jobs_git_way: ""
+awx_jobs_git_port: 13300
+awx_jobs_socks_port: 1080

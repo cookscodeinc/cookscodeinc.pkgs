@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure nano role inputs."
+    options:
+      nano_state:
+        type: "str"
+        default: "present"
+        choices:
+          - "present"
+          - "absent"
+          - "teardown"
+        description: "`present` installs and writes each user's `~/.nanorc`; `absent` uninstalls; `teardown` also
+          deletes each `~/.nanorc` and nano's history."
+      nano_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

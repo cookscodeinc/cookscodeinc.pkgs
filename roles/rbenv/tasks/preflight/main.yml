@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Preflight: tasks/main.yml imports this before install, uninstall and teardown, so nothing is changed when the
+# inputs are wrong.
+
+# ── PHASE 1: lifecycle state ──────────────────────────────────────────────────
+- name: Check the rbenv lifecycle state
+  ansible.builtin.import_tasks: 01_state.yml
+
+# ── PHASE 2: build packages and plugins ───────────────────────────────────────
+- name: Check the rbenv packages and plugins
+  ansible.builtin.import_tasks: 02_sources.yml

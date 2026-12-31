@@ -1,0 +1,62 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Lifecycle: present installs nginx, writes nginx.conf and the sites below and keeps nginx running; absent removes
+# nginx and keeps every file under /etc/nginx; teardown also removes the site files and links the role made, never
+# others. Web content (site roots such as /var/www) is never touched.
+nginx_state: "present"
+nginx_debug: false
+
+# A server_name without a dot gets ".<nginx_domain_name>" appended (server_name "cockpit" serves cockpit.example.com);
+# "_" (the catch-all) and names with a dot are used as given.
+nginx_top_level_domain: "com"
+nginx_second_level_domain: "example"
+nginx_domain_name: "{{ nginx_second_level_domain }}.{{ nginx_top_level_domain }}"
+
+# Disable the package's own example site: remove Debian's link sites-enabled/default. The file it points at stays, and
+# so does a plain file of that name.
+nginx_remove_default_site: true
+
+# Global settings written to nginx.conf (the worker user comes from the OS family).
+nginx_main_config:
+  worker_processes: "auto"
+  pid: "/run/nginx.pid"
+  error_log: "/var/log/nginx/error.log"
+  events:
+    worker_connections: 768
+    multi_accept: "off"
+  http:
+    sendfile: "on"
+    tcp_nopush: "on"
+    ssl_protocols: "TLSv1.2 TLSv1.3"
+    gzip: "on"
+    access_log: "/var/log/nginx/access.log"
+
+# Sites, passed from the inventory. One file per entry, named <name>.conf; a site the role wrote earlier that is no
+# longer listed is removed, and a file of that name the role did not write stops the run. Keys of an entry (any other
+# key stops the run):
+#   name                  file name, a-z 0-9 . _ - (required)
+#   server_name           host name ("_" = catch-all; without a dot nginx_domain_name is appended)
+#   listen                port (default 80)
+#   root                  folder with the site's files and PHP programs (default /var/www/html)
+#   location_path         path of the single location (default /)
+#   autoindex, autoindex_exact_size, autoindex_localtime   directory listings ("on"/"off")
+#   proxy_pass, is_websocket, append_port                  reverse proxy
+#   restricted + allowed_ips (list) and / or allowed_subnet   only these clients, for the whole site; everyone else
+#                         gets 403 (not together with a redirect)
+#   redirect_target, redirect_code                         redirect
+#   fastcgi_pass                                           PHP through FastCGI
+#   locations             list of locations instead of the single one, each with location_path and any key above but
+#                         name, server_name, listen and root (for example a restricted one in a public site)
+# "Client limits" in the README says which combinations the role refuses.
+# Example:
+#   nginx_sites:
+#     - name: "pxeboot"
+#       server_name: "pxeboot"
+#       root: "/var/www/html/pxe"
+#       autoindex: "on"
+#     - name: "cockpit"
+#       server_name: "cockpit"
+#       proxy_pass: "https://127.0.0.1:9090"
+#       is_websocket: true
+nginx_sites: []

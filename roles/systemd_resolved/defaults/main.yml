@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+systemd_resolved_state: present
+
+systemd_resolved_dns_servers:
+  - "192.168.0.2"
+  - "192.168.0.3"
+
+# Domain Configurations
+systemd_resolved_top_level_domain: "com"
+systemd_resolved_second_level_domain: "example"
+systemd_resolved_domain_name: "{{ systemd_resolved_second_level_domain }}.{{ systemd_resolved_top_level_domain }}"
+
+# Routing-only domains (written as ~name after the search domain). Lookups for these names, and names under them, go
+# only to systemd_resolved_dns_servers, never to DNS servers that DHCP gives a network link. Use it for your own domain
+# and its reverse zones, for example ["example.com", "0.168.192.in-addr.arpa"], so Kerberos and other services that
+# look names up in both directions always get your DNS server's answers.
+systemd_resolved_routing_domains: []
+
+# Opt-in: write this host's own name to /etc/hosts with its real address. Debian puts the host's name on 127.0.1.1,
+# which systemd-resolved then answers for the host's own name; Kerberos and other services then see a loopback address.
+# The line for 127.0.1.1 (or an existing line for the address) is replaced.
+systemd_resolved_manage_host_entry: false
+systemd_resolved_host_entry_address: "{{ ansible_facts['default_ipv4']['address'] | default('') }}"
+systemd_resolved_host_entry_names: "{{ [ansible_facts['fqdn'], ansible_facts['hostname']] | unique }}"

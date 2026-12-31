@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Manage Podman packages."
+    options:
+      podman_state:
+        type: "str"
+        default: "present"
+        choices: ["present", "absent", "teardown"]
+        description: "Package lifecycle; teardown preserves container storage."
+      podman_debug:
+        type: "bool"
+        default: false
+        description: "Enable diagnostic output."
+      podman_manage_compose:
+        type: "bool"
+        default: false
+        description: "Manage the OS-packaged Podman Compose provider alongside the engine."

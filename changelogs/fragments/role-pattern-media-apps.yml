@@ -1,0 +1,19 @@
+---
+minor_changes:
+  - >-
+    handbrake, mkchromecast, uxplay - the roles follow the collection's role pattern (kerberos, openldap):
+    ``tasks/preflight/`` (state and package-name checks before every state), ``tasks/state/install.yml``,
+    ``uninstall.yml`` and a new ``teardown.yml``, and ``<role>_os_*`` names in ``vars/<os_family>.yml``; their lines
+    leave ``tests/data/role_pattern_exceptions.txt``. ``teardown`` purges the package configuration (all three),
+    removes the libdvd-pkg build directory (handbrake) and the toggle script and menu entry (uxplay).
+bugfixes:
+  - >-
+    uxplay - the install, including the toggle script and menu entry, was skipped whenever uxplay was already
+    installed, so changes to them never reached the host; they are now kept up to date on every run, and the
+    menu entry's directory is created first. ``uxplay_desktop_icon`` now controls the menu entry.
+  - >-
+    handbrake - ``dpkg-reconfigure libdvd-pkg`` (download and build of libdvdcss2) ran and reported a change on
+    every run; it now runs only while libdvdcss2 is missing. ``absent`` also removes libdvdcss2.
+  - >-
+    handbrake, mkchromecast, uxplay - package tasks now raise their own privileges (``become``) instead of relying on
+    the play.

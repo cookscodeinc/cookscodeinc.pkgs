@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure i3 role inputs."
+    options:
+      i3_state:
+        type: "str"
+        default: "present"
+        choices:
+          - "present"
+          - "absent"
+          - "teardown"
+        description: "`present` installs and writes each account's `~/.config/i3/config`; `absent` uninstalls;
+          `teardown` also deletes each account's `~/.config/i3`. Both leave the dependencies (`i3_dep_pkg_names`)
+          installed."
+      i3_users:
+        type: "list"
+        elements: "dict"
+        description: "Existing local accounts that get a generated `~/.config/i3/config`. Each entry needs `name`; root
+          is skipped."
+        options:
+          name:
+            type: "str"
+            required: true
+            description: "Local account name."
+      i3_video_ports:
+        type: "list"
+        description: "Display output names."
+        elements: "str"
+      i3_application_launcher:
+        type: "str"
+        description: "Desktop application launcher."
+        default: "rofi"
+      i3_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

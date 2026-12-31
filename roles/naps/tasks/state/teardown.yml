@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure NAPS2 packages are purged
+  ansible.builtin.include_tasks: uninstall.yml
+
+- name: Decommission NAPS Package Repositories via repo_add
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.repo_add
+  vars:
+    repo_add_id: "{{ naps_repo_id | default('naps2') }}"
+    repo_add_name: "{{ naps_repo_name | default('Not Another PDF Scanner 2') }}"
+    repo_add_state: "absent"
+  when:
+    - naps_repo_id is defined
+    - naps_repo_id | length > 0
+    - ansible_os_family in ['Debian', 'RedHat']

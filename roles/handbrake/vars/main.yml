@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The names the tasks use, from the handbrake_os_* names in vars/<os_family>.yml.
+handbrake_pkg_names: "{{ handbrake_os_pkg_names | default([]) }}"
+handbrake_dvdcss_build: "{{ handbrake_os_dvdcss_build | default(false) }}"
+handbrake_dvdcss_pkg_names: [libdvdcss2]
+handbrake_dvdcss_build_dir: /usr/src/libdvd-pkg

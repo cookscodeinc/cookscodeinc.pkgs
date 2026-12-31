@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Remove the Ruby environment from each account's .bashrc
+  ansible.builtin.blockinfile:
+    path: "{{ ansible_facts.getent_passwd[ruby_account.name][4] }}/.bashrc"
+    marker: "{{ ruby_marker }}"
+    state: absent
+  become: true
+  loop: "{{ ruby_accounts }}"
+  loop_control:
+    loop_var: ruby_account
+    label: "{{ ruby_account.name }}"
+
+- name: Uninstall Ruby
+  ansible.builtin.package:
+    name: "{{ ruby_pkg_names }}"
+    state: absent
+  become: true

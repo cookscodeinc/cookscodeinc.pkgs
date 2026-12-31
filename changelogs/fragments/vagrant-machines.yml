@@ -1,0 +1,13 @@
+---
+breaking_changes:
+  - >-
+    vagrant - the machines are the setting ``vagrant_vms``, a list with one entry per machine, so a site sets its own
+    in its inventory. ``vagrant_enabled_boxes`` holds the names of the machines a run makes
+    (``- default-server``); before, it held file names (``- { server_vars: default-server.yml }``).
+  - >-
+    vagrant - the machine files in ``vars/vms/`` are gone, and with them the definitions of one site's machines.
+    ``default-server`` and ``default-workstation`` are the examples in the role's defaults; they use Vagrant's own
+    network, without an address or a network card.
+bugfixes:
+  - >-
+    vagrant - several machines in one run each get their own build folder and only their own settings.

@@ -1,0 +1,93 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Installs or removes Claude Desktop for Linux from Anthropic's apt repository."
+    description: >-
+      Adds Anthropic's Claude Desktop apt repository (deb822, via cookscodeinc.utils.repo_add) after
+      checking the signing key's fingerprint, installs the claude-desktop package, optionally prepares
+      Cowork (kvm group membership, vhost_vsock at boot), and proves the result. absent and teardown
+      remove everything the role added and nothing else.
+    author: "Jared W. Cook"
+    options:
+      # -------------------------------------------------------------------------
+      # Lifecycle
+      # -------------------------------------------------------------------------
+      claude_desktop_state:
+        type: "str"
+        default: "present"
+        choices: ["present", "absent", "teardown"]
+        description: "present installs; absent and teardown remove the package, the dependency packages it
+          pulled in that nothing else needs, the repository entry and key, and the Cowork settings the role
+          added."
+
+      claude_desktop_install_recommends:
+        type: "bool"
+        default: true
+        description: "Install the package's Recommends, which include qemu-system-x86, ovmf and virtiofsd
+          for Cowork."
+
+      # -------------------------------------------------------------------------
+      # Cowork prerequisites
+      # -------------------------------------------------------------------------
+      claude_desktop_cowork_users:
+        type: "list"
+        elements: "dict"
+        default: []
+        description: "Existing local accounts to add to the kvm group for Cowork. The role removes only the
+          memberships it added."
+        options:
+          name:
+            type: "str"
+            required: true
+            description: "Local user name; the run fails if the account does not exist."
+
+      claude_desktop_load_vhost_vsock:
+        type: "bool"
+        default: false
+        description: "Load the vhost_vsock kernel module now and at every boot
+          (/etc/modules-load.d/vhost_vsock.conf) for Cowork."
+
+      # -------------------------------------------------------------------------
+      # Repository and signing key
+      # -------------------------------------------------------------------------
+      claude_desktop_download_url:
+        type: "str"
+        default: "https://downloads.claude.ai/claude-desktop"
+        description: "Base URL of the Claude Desktop downloads; the key and repository URLs default below it."
+
+      claude_desktop_key_url:
+        type: "str"
+        default: "https://downloads.claude.ai/claude-desktop/key.asc"
+        description: "URL of the repository signing key. It is trusted only if it carries exactly
+          claude_desktop_key_fingerprint."
+
+      claude_desktop_key_fingerprint:
+        type: "str"
+        default: "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE"
+        description: "The only fingerprint the signing key may carry (40 hex digits, spaces ignored)."
+
+      claude_desktop_repo_url:
+        type: "str"
+        default: "https://downloads.claude.ai/claude-desktop/apt/stable"
+        description: "URI of the apt repository."
+
+      claude_desktop_repo_suite:
+        type: "str"
+        default: "stable"
+        description: "Suite of the apt repository."
+
+      claude_desktop_repo_component:
+        type: "str"
+        default: "main"
+        description: "Component of the apt repository."
+
+      # -------------------------------------------------------------------------
+      # Bookkeeping
+      # -------------------------------------------------------------------------
+      claude_desktop_record_file:
+        type: "str"
+        default: "/var/lib/claude_desktop_role.json"
+        description: "Host file recording what the role added (kvm memberships, dependency packages, the
+          modules-load file) so that absent removes exactly that. Removed with it."

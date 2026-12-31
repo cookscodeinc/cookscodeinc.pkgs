@@ -1,0 +1,159 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Options, removal, a wrong key, a distribution build, a foreign pin file, teardown
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Apply the role with a language pack, unattended-upgrades and snap removal
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.thunderbird"
+      vars:
+        thunderbird_state: "present"
+        thunderbird_language_packs: ["DE"]
+        thunderbird_unattended_upgrades: true
+        thunderbird_remove_snap: true
+
+    - name: Read the language pack, the unattended-upgrades file and the snap
+      ansible.builtin.shell:
+        cmd: |
+          set -u
+          conf=/etc/apt/apt.conf.d/51mozilla-thunderbird-unattended-upgrades
+          dpkg-query -W -f='${Version} ${Maintainer}\n' thunderbird-l10n-de
+          grep -F 'origin=thunderbird-deb' "$conf"
+          grep -cF 'Managed by cookscodeinc.pkgs.thunderbird' "$conf"
+          snap list thunderbird >/dev/null 2>&1 && echo "snap left" || echo "snap removed"
+          test -e /snap/bin/thunderbird && echo "snap command left" || echo "snap command removed"
+        executable: /bin/bash
+      changed_when: false
+      register: thunderbird_staged_options
+
+    - name: Require the options to have worked
+      ansible.builtin.assert:
+        that:
+          - >-
+            thunderbird_staged_options.stdout_lines[0]
+            is search('^' ~ (thunderbird_staged_version | regex_escape) ~ ' .*tb-builds@thunderbird\.net')
+          - thunderbird_staged_options.stdout_lines[1] is search('"origin=thunderbird-deb";')
+          - thunderbird_staged_options.stdout_lines[2] == "1"
+          - thunderbird_staged_options.stdout_lines[3:] == ["snap removed", "snap command removed"]
+        fail_msg: "{{ thunderbird_staged_options.stdout_lines }}"
+
+    - name: Apply the role with unattended-upgrades turned off
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.thunderbird"
+      vars:
+        thunderbird_state: "present"
+        thunderbird_language_packs: ["de"]
+
+    - name: Check the unattended-upgrades file
+      ansible.builtin.stat:
+        path: /etc/apt/apt.conf.d/51mozilla-thunderbird-unattended-upgrades
+      register: thunderbird_staged_unattended
+
+    - name: Require that turning it off removed it
+      ansible.builtin.assert:
+        that:
+          - not thunderbird_staged_unattended.stat.exists
+
+    - name: Apply the role with state absent
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.thunderbird"
+      vars:
+        thunderbird_state: "absent"
+
+    - name: Require that absent removed everything present added
+      ansible.builtin.include_tasks: "tasks/removed.yml"
+
+    - name: Install the distribution's (stand-in) thunderbird package
+      ansible.builtin.apt:
+        name: "thunderbird={{ thunderbird_staged_transitional_version }}"
+
+    - name: Apply the role with state absent next to a distribution build
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.thunderbird"
+      vars:
+        thunderbird_state: "absent"
+
+    - name: Read the distribution's package
+      ansible.builtin.command:
+        argv: ["dpkg-query", "--show", "--showformat=${Version}", "thunderbird"]
+      changed_when: false
+      register: thunderbird_staged_distro
+
+    - name: Require that absent left the distribution's package alone
+      ansible.builtin.assert:
+        that:
+          - thunderbird_staged_distro.stdout == thunderbird_staged_transitional_version
+
+    - name: Put a pin file the role did not write where the role writes its own
+      ansible.builtin.copy:
+        content: |
+          Explanation: someone else's pin
+          Package: thunderbird*
+          Pin: release o=Ubuntu
+          Pin-Priority: 500
+        dest: /etc/apt/preferences.d/mozilla-thunderbird
+        mode: "0644"
+
+    - name: Refuse to replace it
+      block:
+        - name: Apply the role with state present
+          ansible.builtin.include_role:
+            name: "cookscodeinc.pkgs.thunderbird"
+          vars:
+            thunderbird_state: "present"
+
+        - name: The run must not get here
+          ansible.builtin.fail:
+            msg: "The role replaced a pin file it did not write."
+      rescue:
+        - name: Require that the failure was the ownership check
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result.msg is search('were not written by this role')
+
+    - name: Read the foreign pin file and the repository
+      ansible.builtin.shell:
+        cmd: |
+          set -u
+          head -1 /etc/apt/preferences.d/mozilla-thunderbird
+          test -e /etc/apt/sources.list.d/mozilla-thunderbird.sources && echo "repository added" || echo "no repository"
+          dpkg-query -W -f='${Version}\n' thunderbird
+        executable: /bin/bash
+      changed_when: false
+      register: thunderbird_staged_foreign
+
+    - name: Require that nothing was changed
+      ansible.builtin.assert:
+        that:
+          - >-
+            thunderbird_staged_foreign.stdout_lines == ["Explanation: someone else's pin", "no repository",
+            thunderbird_staged_transitional_version]
+
+    - name: Remove the foreign pin file
+      ansible.builtin.file:
+        path: /etc/apt/preferences.d/mozilla-thunderbird
+        state: absent
+
+    - name: Apply the role over the distribution's package again
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.thunderbird"
+      vars:
+        thunderbird_state: "present"
+
+    - name: Apply the role with state teardown
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.thunderbird"
+      vars:
+        thunderbird_state: "teardown"
+
+    - name: Require that teardown removed everything present added
+      ansible.builtin.include_tasks: "tasks/removed.yml"

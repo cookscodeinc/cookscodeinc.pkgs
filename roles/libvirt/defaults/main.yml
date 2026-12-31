@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# -------------------------------------------------------------------------
+# Lifecycle & System Access Management
+# -------------------------------------------------------------------------
+libvirt_state: "present"
+libvirt_debug: false
+
+# Verified offline bundle for a disposable nested hypervisor
+libvirt_offline: false
+libvirt_offline_bundle_dir: ""
+libvirt_offline_baseline: ""
+libvirt_offline_manifest_sha256: ""
+libvirt_offline_guest_uuid: ""
+libvirt_offline_auto_prepare: false
+libvirt_offline_workspace: ""
+libvirt_offline_baseline_sha256: ""
+libvirt_image_inspection: false

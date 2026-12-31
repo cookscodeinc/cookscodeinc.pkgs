@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Keeps port-forward rules on a UniFi OS gateway through its local Network API."
+    author:
+      - "Jared W. Cook"
+    options:
+      unifi_port_forward_state:
+        type: "str"
+        default: "present"
+        choices: ["present", "absent", "teardown"]
+        description: "present creates or updates the rules; absent and teardown delete them by name."
+      unifi_port_forward_controller:
+        type: "str"
+        default: ""
+        description: "Gateway base URL, e.g. https://192.0.2.1."
+      unifi_port_forward_site:
+        type: "str"
+        default: "default"
+        description: "UniFi site name."
+      unifi_port_forward_username:
+        type: "str"
+        default: ""
+        description: "Local-only admin user (Network Site Admin)."
+      unifi_port_forward_password:
+        type: "str"
+        default: ""
+        no_log: true
+        description: "That admin's password. Never logged."
+      unifi_port_forward_validate_certs:
+        type: "bool"
+        default: true
+        description: "Verify the gateway's TLS certificate."
+      unifi_port_forward_rules:
+        type: "list"
+        elements: "dict"
+        default: []
+        description: "Rules keyed by name: dst_port, fwd, fwd_port, proto, src, enabled, log, interface."

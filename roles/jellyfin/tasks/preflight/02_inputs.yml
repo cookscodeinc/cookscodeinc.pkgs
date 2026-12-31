@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The message names the settings and the accounts, never a password; no value reaches the output.
+- name: Require your own password for every account the role sets up
+  ansible.builtin.assert:
+    that:
+      - jellyfin_unusable_passwords | length == 0
+    fail_msg: >-
+      {{ jellyfin_unusable_passwords | join(', ') }} is not set, or still has a default this collection used to ship.
+      Set your own value in your inventory or vault.
+    quiet: true
+  vars:
+    # Each password the role needs: [the setting it comes from, the password].
+    jellyfin_needed_passwords: >-
+      {{ [['jellyfin_admin_password', jellyfin_admin_password]]
+         if jellyfin_manage_bootstrap | default(true) | bool else [] }}
+    # Blanks and line ends around a password do not make a shipped one your own.
+    jellyfin_unusable_passwords: >-
+      {{ jellyfin_needed_passwords | map(attribute=0)
+         | zip(jellyfin_needed_passwords | map(attribute=1) | map('default', '', true) | map('string') | map('trim')
+               | map('hash', 'sha256'))
+         | selectattr(1, 'in', ['' | hash('sha256')] + jellyfin_published_passwords) | map(attribute=0) | list }}

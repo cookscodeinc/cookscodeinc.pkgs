@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Gather active target systemd service units
+  ansible.builtin.service_facts:
+  become: true
+
+# Where another Docker was removed, now or by an earlier run, its docker.socket can still be active without an open
+# file, and no engine starts: "no sockets found via socket activation". A start after this opens the socket afresh.
+- name: Look whether the engine came up after the installation
+  ansible.builtin.command:
+    argv: ["systemctl", "is-active", "{{ docker_ce_service }}.service"]
+  register: _docker_ce_active
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Put away the socket and the failed starts of an engine that did not come up
+  ansible.builtin.command:
+    argv: ["systemctl", "{{ docker_ce_step }}", "{{ docker_ce_service }}.socket", "{{ docker_ce_service }}.service"]
+  become: true
+  register: _docker_ce_put_away
+  changed_when: true
+  # systemd forgets a unit that is stopped and did not fail, and then has nothing to reset
+  failed_when: _docker_ce_put_away.rc != 0 and docker_ce_step != 'reset-failed'
+  loop: ["stop", "reset-failed"]
+  loop_control:
+    loop_var: docker_ce_step
+    label: "systemctl {{ docker_ce_step }}"
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - docker_ce_service ~ '.service' in ansible_facts.services
+    - _docker_ce_active.stdout | default('') != 'active'
+
+# Before the restart: an engine that cannot start is no unfinished installation; tasks/main.yml speaks of it in every
+# run.
+- name: Note that the installation came to its end
+  ansible.builtin.file:
+    path: "{{ docker_ce_file.unfinished }}"
+    state: absent
+  become: true
+
+- name: Restart the engine now, not at the end of the play, where its configuration changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Ensure Docker service is started and enabled
+  ansible.builtin.systemd:
+    name: "{{ docker_ce_service | default('docker') }}"
+    state: started
+    enabled: true
+  become: true
+  when: (docker_ce_service ~ '.service' in ansible_facts.services)

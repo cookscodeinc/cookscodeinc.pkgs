@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Debian and RedHat get Plex from its own repository; Arch Linux builds it from the AUR (plex-media-server).
+- name: Manage the Plex package repository
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.repo_add
+  vars:
+    repo_add_id: "{{ plex_repo_id }}"
+    repo_add_name: "{{ plex_repo_name }}"
+    repo_add_enabled: true
+    repo_add_state: "{{ plex_repo_state }}"
+    repo_add_debian_uris: "{{ plex_repo_url }}"
+    repo_add_debian_suites: "{{ plex_codename }}"
+    repo_add_debian_components: "{{ plex_component }}"
+    repo_add_debian_signed_by: "{{ plex_gpg_url }}"
+    repo_add_redhat_baseurl: "{{ plex_redhat_baseurl }}"
+    repo_add_redhat_gpgkey: "{{ plex_redhat_gpgkey }}"
+  when: ansible_facts['os_family'] in ['Debian', 'RedHat']

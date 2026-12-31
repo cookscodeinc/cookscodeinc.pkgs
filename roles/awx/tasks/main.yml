@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Run the AWX preflight checks"
+  ansible.builtin.include_tasks:
+    file: "preflight/main.yml"
+    apply: {environment: "{{ awx_environment }}"}
+
+# Before AWX itself, whose settings name what this opens.
+- name: "The ways out for AWX's jobs"
+  ansible.builtin.include_tasks: "ways.yml"
+  when: awx_jobs_host | length > 0 and not awx_look_only | bool
+
+- name: "The password for the jobs' project, from its file"
+  ansible.builtin.slurp:
+    src: "{{ awx_project_password_file }}"
+  become: true
+  delegate_to: "{{ awx_jobs_host | default(inventory_hostname, true) }}"
+  register: __awx_project_file
+  no_log: true
+  when: awx_jobs_on | bool and awx_project_password_file | length > 0 and not awx_look_only | bool
+
+- name: "Install AWX"
+  ansible.builtin.include_tasks:
+    file: "state/install.yml"
+    apply: {environment: "{{ awx_environment }}"}
+  when: awx_state == "present" and not awx_look_only | bool
+
+- name: "No jobs any more: AWX's sign-ins"
+  ansible.builtin.include_tasks:
+    file: "jobs_off.yml"
+    apply: {environment: "{{ awx_environment }}"}
+  when:
+    - awx_state == "present" and awx_jobs_state == "absent" and awx_machines | length > 0
+    - not awx_look_only | bool and not ansible_check_mode
+
+- name: "AWX's key on the machines"
+  ansible.builtin.include_tasks: "machines.yml"
+  when: awx_machines | length > 0 and not awx_look_only | bool
+
+- name: "AWX's jobs"
+  ansible.builtin.include_tasks:
+    file: "jobs.yml"
+    apply: {environment: "{{ awx_environment }}"}
+  when: awx_jobs_on | bool and not awx_look_only | bool and not ansible_check_mode
+
+- name: "Stop AWX and keep its data"
+  ansible.builtin.include_tasks:
+    file: "state/uninstall.yml"
+    apply: {environment: "{{ awx_environment }}"}
+  when: awx_state == "absent" and not awx_look_only | bool
+
+- name: "Remove AWX with its data"
+  ansible.builtin.include_tasks:
+    file: "state/teardown.yml"
+    apply: {environment: "{{ awx_environment }}"}
+  when: awx_state == "teardown" and not awx_look_only | bool
+
+- name: "Copies of the dumps on another machine"
+  ansible.builtin.include_tasks: "copy.yml"
+  when: awx_copy_host | length > 0 and not awx_look_only | bool
+
+- name: "The socket for a proxy on another machine"
+  ansible.builtin.include_tasks: "door.yml"
+  when: awx_door_host | length > 0 and not awx_look_only | bool

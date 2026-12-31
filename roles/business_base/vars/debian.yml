@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Native package names for this OS family.
+business_base_os_cli_pkg_names: []
+business_base_os_gui_pkg_names:
+  - libreoffice
+  - gnucash
+  - keepassxc
+  - pdfarranger
+  - xournalpp
+  - scribus

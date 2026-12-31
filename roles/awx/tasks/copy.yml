@@ -1,0 +1,133 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Copies of the dumps on another machine, awx_copy_host. That machine fetches the newest dump by SSH every night,
+# with a key of its
+# own that can do nothing else here. The tasks run on both machines; AWX's machine needs no way to the other one.
+- name: "Copy: require usable settings"
+  ansible.builtin.assert:
+    that:
+      - awx_copy_host in groups["all"]
+      - awx_copy_folder is match("^/[^/]+/.+")
+      - awx_copy_address is match("^[A-Za-z0-9.:-]+$")
+      - awx_copy_time is match("^([01][0-9]|2[0-3]):[0-5][0-9]$")
+      - awx_copy_keep | int >= 1
+    fail_msg: >-
+      awx_copy_host is a host of the inventory, awx_copy_folder a folder of its own there, awx_copy_time a time such
+      as 03:30.
+    quiet: true
+
+- name: "Copy: set it up"
+  when: awx_state == "present"
+  become: true
+  block:
+    - name: "Copy: the folder for the key"
+      ansible.builtin.file:
+        path: "/etc/awx-copy"
+        state: "directory"
+        owner: "root"
+        group: "root"
+        mode: "0700"
+      delegate_to: "{{ awx_copy_host }}"
+
+    - name: "Copy: make the key once"
+      ansible.builtin.command:
+        argv: ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "awx-copy", "-f", "/etc/awx-copy/key"]
+        creates: "/etc/awx-copy/key"
+      delegate_to: "{{ awx_copy_host }}"
+
+    - name: "Copy: read its public half"
+      ansible.builtin.slurp:
+        src: "/etc/awx-copy/key.pub"
+      register: __awx_copy_key
+      delegate_to: "{{ awx_copy_host }}"
+      when: not ansible_check_mode
+
+    - name: "Copy: read how this machine proves itself"
+      ansible.builtin.slurp:
+        src: "/etc/ssh/ssh_host_ed25519_key.pub"
+      register: __awx_copy_proof
+
+    - name: "Copy: the program that hands out the newest dump"
+      ansible.builtin.template:
+        src: "backup/send.sh.j2"
+        dest: "/usr/local/sbin/awx-backup-send"
+        owner: "root"
+        group: "root"
+        mode: "0755"
+
+    - name: "Copy: the key may run that program and nothing else"
+      ansible.builtin.include_tasks: "account.yml"
+      vars:
+        awx_account: "{{ awx_copy_account }}"
+        awx_account_line: >-
+          restrict,command="/usr/local/sbin/awx-backup-send"
+          {{ __awx_copy_key.content | b64decode | trim if __awx_copy_key.content is defined else '' }}
+
+    - name: "Copy: what the other machine needs"
+      ansible.builtin.template:
+        src: "backup/{{ item.src }}.j2"
+        dest: "{{ item.dest }}"
+        owner: "root"
+        group: "root"
+        mode: "{{ item.mode }}"
+      loop:
+        - {src: "known_hosts", dest: "/etc/awx-copy/known_hosts", mode: "0600"}
+        - {src: "copy.sh", dest: "/usr/local/sbin/awx-copy", mode: "0700"}
+        - {src: "copy.service", dest: "/etc/systemd/system/awx-copy.service", mode: "0644"}
+        - {src: "copy.timer", dest: "/etc/systemd/system/awx-copy.timer", mode: "0644"}
+      loop_control:
+        label: "{{ item.dest }}"
+      register: __awx_copy_files
+      delegate_to: "{{ awx_copy_host }}"
+
+    - name: "Copy: prove the way when something about it is new"
+      when: __awx_copy_files is changed and not ansible_check_mode
+      block:
+        - name: "Copy: make a dump now"
+          ansible.builtin.systemd_service:
+            name: "awx-backup.service"
+            state: "restarted"
+
+        - name: "Copy: fetch it now"
+          ansible.builtin.systemd_service:
+            name: "awx-copy.service"
+            state: "restarted"
+            daemon_reload: true
+          delegate_to: "{{ awx_copy_host }}"
+
+    - name: "Copy: every night"
+      ansible.builtin.systemd_service:
+        name: "awx-copy.timer"
+        enabled: true
+        state: "{{ 'restarted' if __awx_copy_files is changed else 'started' }}"
+      delegate_to: "{{ awx_copy_host }}"
+      when: not ansible_check_mode
+
+# Only on the other machine; on AWX's own the account goes with the nightly dump.
+- name: "Copy: take it away, the copies stay"
+  when: awx_state != "present"
+  become: true
+  delegate_to: "{{ awx_copy_host }}"
+  block:
+    - name: "Copy: look for the timer"
+      ansible.builtin.stat:
+        path: "/etc/systemd/system/awx-copy.timer"
+      register: __awx_copy_there
+
+    - name: "Copy: stop the timer"
+      ansible.builtin.systemd_service:
+        name: "awx-copy.timer"
+        enabled: false
+        state: "stopped"
+      when: __awx_copy_there.stat.exists
+
+    - name: "Copy: remove the program, its units and its key"
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: "absent"
+      loop:
+        - "/etc/systemd/system/awx-copy.timer"
+        - "/etc/systemd/system/awx-copy.service"
+        - "/usr/local/sbin/awx-copy"
+        - "/etc/awx-copy"

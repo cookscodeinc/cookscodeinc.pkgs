@@ -1,0 +1,99 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Acceptance checks: the run fails unless cura, found on the standard PATH, is the role's command, and the role's
+# CuraEngine command slices a 20 mm cube to G-code with the installed version, headless, using the printer
+# definitions shipped in the AppImage. The proof runs in a scratch directory that is removed afterwards.
+- name: Create a private scratch directory for the proof
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: ".ultimaker_cura_verify"
+  changed_when: false
+  become: true
+  register: ultimaker_cura_verify_dir
+
+- name: Prove the installation
+  become: true
+  vars:
+    ultimaker_cura_resources: "{{ ultimaker_cura_version_dir }}/share/cura/resources"
+  block:
+    - name: Write a 20 mm cube as an ASCII STL model
+      ansible.builtin.template:
+        src: "cube.stl.j2"
+        dest: "{{ ultimaker_cura_verify_dir.path }}/cube.stl"
+        mode: "0600"
+      changed_when: false
+
+    - name: Find cura on the standard PATH
+      ansible.builtin.command:
+        argv: ["sh", "-c", "command -v cura"]
+      environment:
+        PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      changed_when: false
+      failed_when: false
+      register: ultimaker_cura_verify_which
+
+    - name: Slice the cube with CuraEngine
+      ansible.builtin.command:
+        argv: >-
+          {{ [ultimaker_cura_bin_dir ~ '/CuraEngine', 'slice',
+              '-j', ultimaker_cura_resources ~ '/definitions/fdmprinter.def.json']
+             + ultimaker_cura_verify_args
+             + ['-e0', '-j', ultimaker_cura_resources ~ '/definitions/fdmextruder.def.json']
+             + ultimaker_cura_verify_args
+             + ['-l', ultimaker_cura_verify_dir.path ~ '/cube.stl',
+                '-o', ultimaker_cura_verify_dir.path ~ '/cube.gcode'] }}
+      environment:
+        HOME: "{{ ultimaker_cura_verify_dir.path }}"
+        CURA_ENGINE_SEARCH_PATH: "{{ ultimaker_cura_resources }}/definitions:{{ ultimaker_cura_resources }}/extruders"
+      changed_when: false
+      failed_when: false
+      register: ultimaker_cura_verify_run
+      vars:
+        # -s name=value for each setting in ultimaker_cura_verify_settings.
+        ultimaker_cura_verify_args: >-
+          {%- set args = [] -%}
+          {%- for name, value in ultimaker_cura_verify_settings.items() -%}
+            {%- set _ = args.extend(['-s', name ~ '=' ~ value]) -%}
+          {%- endfor -%}
+          {{ args }}
+
+    - name: Read the head of the G-code
+      ansible.builtin.command:
+        argv: ["head", "-n", "40", "{{ ultimaker_cura_verify_dir.path }}/cube.gcode"]
+      changed_when: false
+      failed_when: false
+      register: ultimaker_cura_verify_gcode
+
+    - name: Require a working UltiMaker Cura
+      ansible.builtin.assert:
+        that:
+          - ultimaker_cura_verify_run.rc == 0
+          - >-
+            ultimaker_cura_verify_gcode.stdout is search('(?m)^;Generated with Cura_SteamEngine '
+            ~ (ultimaker_cura_selected_version | regex_escape) ~ '$')
+          - ultimaker_cura_verify_gcode.stdout is search('(?m)^;LAYER_COUNT:[1-9][0-9]*$')
+          # A command in a directory on the standard PATH must be the one that PATH finds first.
+          - >-
+            ultimaker_cura_bin_dir not in ultimaker_cura_standard_path_dirs
+            or ultimaker_cura_verify_which.stdout == ultimaker_cura_bin_dir ~ '/cura'
+        fail_msg: >-
+          UltiMaker Cura acceptance failed. cura on the standard PATH: '{{ ultimaker_cura_verify_which.stdout }}'
+          (expected {{ ultimaker_cura_bin_dir }}/cura); CuraEngine rc={{ ultimaker_cura_verify_run.rc }}:
+          {{ (ultimaker_cura_verify_run.stdout | default('')
+              ~ ultimaker_cura_verify_run.stderr | default(''))[-1500:] }}
+          G-code head: {{ ultimaker_cura_verify_gcode.stdout | default('') }}
+        success_msg: >-
+          CuraEngine {{ ultimaker_cura_selected_version }} sliced a 20 mm cube to G-code headless
+          ({{ ultimaker_cura_verify_gcode.stdout | regex_search('LAYER_COUNT:[0-9]+') }} layers line); cura is
+          {{ ultimaker_cura_verify_which.stdout }}.
+      vars:
+        ultimaker_cura_standard_path_dirs:
+          ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"]
+
+  always:
+    - name: Remove the scratch directory
+      ansible.builtin.file:
+        path: "{{ ultimaker_cura_verify_dir.path }}"
+        state: absent
+      changed_when: false

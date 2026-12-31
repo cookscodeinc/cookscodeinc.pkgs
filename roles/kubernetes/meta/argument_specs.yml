@@ -1,0 +1,633 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: Install Kubernetes packages and provision a kubeadm cluster
+    description:
+    - Install Kubernetes packages and provision a kubeadm cluster
+    - Preserve the established lifecycle and role boundaries.
+    author:
+    - Jared W. Cook
+    options:
+      kubernetes_http_proxy:
+        type: "str"
+        default: ""
+        description: "Web proxy for http addresses; empty for none."
+      kubernetes_https_proxy:
+        type: "str"
+        default: ""
+        description: "Web proxy for https addresses; empty for none."
+      kubernetes_no_proxy:
+        type: "str"
+        default: ""
+        description: "Comma-separated hosts, domains and networks reached directly."
+      kubernetes_state:
+        type: str
+        default: present
+        description: Configure kubernetes state.
+        choices:
+        - present
+        - absent
+        - teardown
+      kubernetes_debug:
+        type: bool
+        default: true
+        description: Configure kubernetes debug.
+      kubernetes_download_url:
+        type: str
+        default: https://pkgs.k8s.io/core
+        description: Configure kubernetes download url.
+      kubernetes_kubernetes_version:
+        type: str
+        default: 1.37.2
+        description: Configure kubernetes kubernetes version.
+      kubernetes_manage_engine:
+        type: bool
+        default: true
+        description: Configure kubernetes manage engine.
+      kubernetes_runtime_profile:
+        type: str
+        default: "existing"
+        description: Require a verified standalone containerd runtime for dedicated nodes.
+        choices:
+        - "existing"
+        - "standalone"
+      kubernetes_bootstrap_profile:
+        type: str
+        default: "online"
+        description: "Use externally staged packages and images for a control-plane-only bootstrap."
+        choices:
+        - "online"
+        - "preloaded"
+      kubernetes_preloaded_bootstrap_approved:
+        type: bool
+        default: false
+        description: "Approve isolated preloaded control-plane initialization after containment review."
+      kubernetes_preloaded_guest_uuid:
+        type: str
+        default: ""
+        description: "Exact dedicated KVM guest UUID for preloaded bootstrap."
+      kubernetes_preloaded_package_versions:
+        type: dict
+        default: {}
+        description: "Exact installed Debian package versions from the authenticated offline bundle."
+      kubernetes_preloaded_image_digests:
+        type: dict
+        default: {}
+        description: "Map every kubeadm image reference to its independently reviewed repository digest."
+      kubernetes_engine:
+        type: str
+        default: containerd
+        description: Configure kubernetes engine.
+        choices:
+        - containerd
+      kubernetes_install_crictl:
+        type: bool
+        default: true
+        description: Configure kubernetes install crictl.
+      kubernetes_kubeadm_api_version:
+        type: str
+        default: kubeadm.k8s.io/v1beta4
+        description: Configure kubernetes kubeadm api version.
+      kubernetes_kubelet_api_version:
+        type: str
+        default: kubelet.config.k8s.io/v1beta1
+        description: Configure kubernetes kubelet api version.
+      kubernetes_manage_cluster:
+        type: bool
+        default: true
+        description: Configure kubernetes manage cluster.
+      kubernetes_cluster_name:
+        type: str
+        default: kubernetes
+        description: Configure kubernetes cluster name.
+      kubernetes_control_plane_endpoint:
+        type: str
+        default: ""
+        description: Configure kubernetes control plane endpoint.
+      kubernetes_api_advertise_address:
+        type: str
+        default: ""
+        description: Configure kubernetes api advertise address.
+      kubernetes_api_bind_port:
+        type: int
+        default: 6443
+        description: Configure kubernetes api bind port.
+      kubernetes_pod_subnet:
+        type: str
+        default: ""
+        description: Configure kubernetes pod subnet.
+      kubernetes_service_subnet:
+        type: str
+        default: 10.96.0.0/12
+        description: Configure kubernetes service subnet.
+      kubernetes_dns_domain:
+        type: str
+        default: cluster.local
+        description: Configure kubernetes dns domain.
+      kubernetes_cni_provider:
+        type: str
+        default: calico
+        description: Configure kubernetes cni provider.
+        choices:
+        - calico
+        - cilium
+        - external
+      # -------------------------------------------------------------------
+      # Helm-managed Kubernetes Plugins
+      # -------------------------------------------------------------------
+      kubernetes_manage_plugins:
+        type: bool
+        default: true
+        description: Install and reconcile the selected CNI chart using Helm.
+      kubernetes_calico_chart_version:
+        type: str
+        default: "v3.33.0"
+        description: Pinned Calico Tigera operator and CRD chart version.
+      kubernetes_cilium_chart_version:
+        type: str
+        default: "1.20.5"
+        description: Pinned Cilium CNI chart version.
+      kubernetes_calico_custom_values:
+        type: dict
+        default: {}
+        description: Chart values merged with the managed Calico defaults.
+      kubernetes_cilium_custom_values:
+        type: dict
+        default: {}
+        description: Chart values merged with the managed Cilium defaults.
+      kubernetes_storage_provider:
+        type: str
+        default: "none"
+        description: "Storage class for volumes on the machine's own disk: `none` or `local-path`."
+        choices:
+        - none
+        - local-path
+      kubernetes_local_path_version:
+        type: str
+        default: "v0.0.39"
+        description: "Release of local-path-provisioner."
+      kubernetes_local_path_digest:
+        type: str
+        default: "sha256:1032cd465cdc5be1a30ac0516d19faa853effcb8affba6b5a3d9c71779dc54a7"
+        description: "Digest of that release's image. A new version comes with its own."
+      kubernetes_local_path_helper_image:
+        type: str
+        default: >-
+          docker.io/library/busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+        description: "Image that makes and removes the volumes' folders, with its digest."
+      kubernetes_local_path_folder:
+        type: path
+        default: "/opt/local-path-provisioner"
+        description: "Where the volumes are. The role never removes this folder."
+      kubernetes_local_path_class:
+        type: str
+        default: "local-path"
+        description: "Name of the storage class."
+      kubernetes_local_path_default_class:
+        type: bool
+        default: true
+        description: "Volumes that name no class get this one."
+      kubernetes_allow_control_plane_workloads:
+        type: bool
+        default: true
+        description: Configure kubernetes allow control plane workloads.
+      kubernetes_manage_swap:
+        type: bool
+        default: true
+        description: Configure kubernetes manage swap.
+      kubernetes_manage_kernel_settings:
+        type: bool
+        default: true
+        description: Configure kubernetes manage kernel settings.
+      kubernetes_verify_cluster:
+        type: bool
+        default: true
+        description: Configure kubernetes verify cluster.
+      kubernetes_wait_timeout:
+        type: int
+        default: 600
+        description: Configure kubernetes wait timeout.
+      kubernetes_node_name:
+        type: str
+        default: ""
+        description: Configure kubernetes node name.
+      kubernetes_cri_socket:
+        type: str
+        default: ""
+        description: Configure kubernetes cri socket.
+      kubernetes_kubelet_cgroup_driver:
+        type: str
+        default: systemd
+        description: Configure kubernetes kubelet cgroup driver.
+        choices:
+        - systemd
+      kubernetes_kubelet_rotate_certificates:
+        type: bool
+        default: true
+        description: Configure kubernetes kubelet rotate certificates.
+      kubernetes_kubelet_cluster_dns:
+        type: list
+        default: []
+        description: Configure kubernetes kubelet cluster dns.
+        elements: str
+      kubernetes_kubelet_resolv_conf:
+        type: str
+        default: ""
+        description: Configure kubernetes kubelet resolv conf.
+      kubernetes_join_api_server_endpoint:
+        type: str
+        default: ""
+        description: Configure kubernetes join api server endpoint.
+      kubernetes_join_token:
+        type: str
+        default: ""
+        description: Configure kubernetes join token.
+        no_log: true
+      kubernetes_join_ca_cert_hashes:
+        type: list
+        default: []
+        description: Configure kubernetes join ca cert hashes.
+        elements: str
+      kubernetes_join_control_plane:
+        type: bool
+        default: false
+        description: Configure kubernetes join control plane.
+      kubernetes_join_certificate_key:
+        type: str
+        default: ""
+        description: Configure kubernetes join certificate key.
+        no_log: true
+      kubernetes_join_advertise_address:
+        type: str
+        default: ""
+        description: Configure kubernetes join advertise address.
+      kubernetes_manage_join:
+        type: bool
+        default: false
+        description: Configure kubernetes manage join.
+      kubernetes_manage_user_kubeconfig:
+        type: bool
+        default: true
+        description: Configure kubernetes manage user kubeconfig.
+      kubernetes_kubeconfig_user:
+        type: str
+        default: "{{ ansible_user | default(ansible_user_id) }}"
+        description: Configure kubernetes kubeconfig user.
+      kubernetes_user_kubeconfig_path:
+        type: str
+        default: ""
+        description: Configure kubernetes user kubeconfig path.
+      kubernetes_manage_crictl_config:
+        type: bool
+        default: true
+        description: Configure kubernetes manage crictl config.
+      kubernetes_crictl_runtime_endpoint:
+        type: str
+        default: ""
+        description: Configure kubernetes crictl runtime endpoint.
+      kubernetes_crictl_image_endpoint:
+        type: str
+        default: ""
+        description: Configure kubernetes crictl image endpoint.
+      kubernetes_crictl_timeout:
+        type: int
+        default: 5
+        description: Configure kubernetes crictl timeout.
+      kubernetes_crictl_debug:
+        type: bool
+        default: false
+        description: Configure kubernetes crictl debug.
+      kubernetes_reset_cluster_on_teardown:
+        type: bool
+        default: false
+        description: Configure kubernetes reset cluster on teardown.
+      kubernetes_offline_install_approved:
+        type: bool
+        default: false
+        description: "Explicit approval to install an authenticated offline package closure."
+      kubernetes_offline_bundle_dir:
+        type: str
+        default: ""
+        description: "Controller directory containing the independently reviewed bundle."
+      kubernetes_offline_baseline:
+        type: str
+        default: ""
+        description: "Controller file containing the independently authenticated package baseline."
+      kubernetes_offline_manifest_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted manifest digest."
+      kubernetes_offline_baseline_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted baseline digest."
+      kubernetes_offline_guest_uuid:
+        type: str
+        default: ""
+        description: "Exact dedicated KVM guest UUID."
+      kubernetes_offline_package_versions:
+        type: dict
+        default: {}
+        description: "Exact versions for the seven supported Kubernetes and runtime packages."
+      kubernetes_offline_prepare_approved:
+        type: bool
+        default: false
+        description: "Approve download-only controller preparation."
+      kubernetes_offline_workspace:
+        type: str
+        default: ""
+        description: "Private canonical controller workspace."
+      kubernetes_offline_repository_lock:
+        type: str
+        default: ""
+        description: "Independently reviewed signed repository metadata lock file."
+      kubernetes_offline_repository_lock_sha256:
+        type: str
+        default: ""
+        description: "Trusted SHA-256 of the repository lock."
+      kubernetes_repo_key_url:
+        type: str
+        required: false
+        default: ""
+        description: "Where the online repository's signing key is read from; empty takes the repository's own file."
+      kubernetes_repo_key_fingerprint:
+        type: str
+        required: false
+        default: "DE15B14486CD377B9E876E1A234654DA9A296436"
+        description: "Fingerprint the served key must have; empty switches only this comparison off."
+      kubernetes_repo_key_warning_days:
+        type: int
+        required: false
+        default: 30
+        description: "Days before the key's expiry from which the run says so."
+      kubernetes_offline_keyring:
+        type: str
+        default: ""
+        description: "Reviewed binary Kubernetes repository keyring file."
+      kubernetes_offline_keyring_sha256:
+        type: str
+        default: ""
+        description: "Trusted SHA-256 of the binary keyring."
+      kubernetes_offline_images_prepare_approved:
+        type: bool
+        default: false
+        description: "Explicitly approve local archive construction."
+      kubernetes_offline_images_import_approved:
+        type: bool
+        default: false
+        description: "Explicitly approve the bounded pre-bootstrap image import."
+      kubernetes_offline_images_source:
+        type: str
+        default: ""
+        description: "Controller directory containing reviewed manifest bytes and content blobs."
+      kubernetes_offline_images_workspace:
+        type: str
+        default: ""
+        description: "Private canonical controller archive output directory."
+      kubernetes_offline_images_lock_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted candidate image lock SHA256."
+      kubernetes_offline_images_receipt_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted publisher verification receipt SHA256."
+      kubernetes_offline_images_archive:
+        type: str
+        default: ""
+        description: "Controller path to the reviewed OCI archive."
+      kubernetes_offline_images_archive_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted archive SHA256."
+      kubernetes_offline_cilium_prepare_approved:
+        type: bool
+        default: false
+        description: "Approve unprivileged offline Cilium preparation."
+      kubernetes_offline_cilium_contract:
+        type: dict
+        default: {}
+        description: "Independent chart, values, manifest, Helm and image content locks."
+      kubernetes_offline_cilium_import_approved:
+        type: bool
+        default: false
+        description: "Approve the bounded pre-bootstrap Cilium image import."
+      kubernetes_offline_cilium_archive:
+        type: str
+        default: ""
+        description: "Reviewed Cilium OCI archive."
+      kubernetes_offline_cilium_archive_sha256:
+        type: str
+        default: ""
+        description: "Independent Cilium archive digest."
+      kubernetes_offline_cilium_image_digests:
+        type: dict
+        default: {}
+        description: "Exact two Cilium tags and platform digests."
+      kubernetes_offline_system_network_approved:
+        type: bool
+        default: false
+        description: "Approve only the independently locked offline system networking resources."
+      kubernetes_offline_system_manifests:
+        type: dict
+        default: {}
+        description: "Exact controller paths and independent SHA256 locks for kube-proxy, CoreDNS and Cilium."
+      kubernetes_offline_node_pod_cidr:
+        type: str
+        default: ""
+        description: "Expected IPv4 Pod CIDR allocated to the dedicated node."
+  offline_packages:
+    short_description: "Install a reviewed offline Kubernetes package closure."
+    options:
+      kubernetes_kubernetes_version:
+        type: str
+        default: "1.37.2"
+        description: "Exact Kubernetes release."
+      kubernetes_offline_install_approved:
+        type: bool
+        default: false
+        description: "Explicit approval to install the authenticated closure."
+      kubernetes_offline_bundle_dir:
+        type: str
+        required: true
+        description: "Controller directory of reviewed package archives."
+      kubernetes_offline_baseline:
+        type: str
+        required: true
+        description: "Controller file containing the authenticated package baseline."
+      kubernetes_offline_manifest_sha256:
+        type: str
+        required: true
+        description: "Independently trusted manifest digest."
+      kubernetes_offline_baseline_sha256:
+        type: str
+        required: true
+        description: "Independently trusted baseline digest."
+      kubernetes_offline_guest_uuid:
+        type: str
+        required: true
+        description: "Exact dedicated KVM guest UUID."
+      kubernetes_offline_package_versions:
+        type: dict
+        required: true
+        description: "Exact versions for the seven supported Kubernetes and runtime packages."
+  prepare_offline:
+    short_description: "Prepare a locked offline Kubernetes package bundle on the controller."
+    options:
+      kubernetes_offline_prepare_approved:
+        type: bool
+        default: false
+        description: "Approve download-only controller preparation."
+      kubernetes_offline_workspace:
+        type: str
+        default: ""
+        description: "Private canonical controller workspace."
+      kubernetes_offline_repository_lock:
+        type: str
+        default: ""
+        description: "Independently reviewed signed repository metadata lock file."
+      kubernetes_offline_repository_lock_sha256:
+        type: str
+        default: ""
+        description: "Trusted SHA-256 of the repository lock."
+      kubernetes_offline_keyring:
+        type: str
+        default: ""
+        description: "Reviewed binary Kubernetes repository keyring file."
+      kubernetes_offline_keyring_sha256:
+        type: str
+        default: ""
+        description: "Trusted SHA-256 of the binary keyring."
+      kubernetes_kubernetes_version:
+        type: str
+        required: true
+        description: "Exact Kubernetes release."
+      kubernetes_offline_baseline:
+        type: str
+        required: true
+        description: "Authenticated source package baseline."
+      kubernetes_offline_baseline_sha256:
+        type: str
+        required: true
+        description: "Trusted SHA-256 of the package baseline."
+      kubernetes_offline_package_versions:
+        type: dict
+        required: true
+        description: "Exact seven-package version map."
+  prepare_offline_images:
+    short_description: "Construct an OCI archive from independently verified control-plane images."
+    options:
+      kubernetes_offline_images_prepare_approved:
+        type: bool
+        default: false
+        description: "Explicitly approve local archive construction."
+      kubernetes_offline_images_source:
+        type: str
+        default: ""
+        description: "Controller directory containing reviewed manifest bytes and content blobs."
+      kubernetes_offline_images_workspace:
+        type: str
+        default: ""
+        description: "Private canonical controller archive output directory."
+      kubernetes_offline_images_lock_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted candidate image lock SHA256."
+      kubernetes_offline_images_receipt_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted publisher verification receipt SHA256."
+  offline_images:
+    short_description: "Import only the exact reviewed image archive into a dedicated pre-bootstrap runtime."
+    options:
+      kubernetes_offline_images_import_approved:
+        type: bool
+        default: false
+        description: "Explicitly approve the bounded pre-bootstrap image import."
+      kubernetes_offline_images_archive:
+        type: str
+        default: ""
+        description: "Controller path to the reviewed OCI archive."
+      kubernetes_offline_images_archive_sha256:
+        type: str
+        default: ""
+        description: "Independently trusted archive SHA256."
+      kubernetes_offline_guest_uuid:
+        type: str
+        required: true
+        description: "Exact dedicated KVM guest UUID."
+      kubernetes_kubernetes_version:
+        type: str
+        required: true
+        description: "Exact Kubernetes release."
+      kubernetes_preloaded_image_digests:
+        type: dict
+        required: true
+        description: "Exact reviewed image tags and platform repository digests."
+  prepare_offline_cilium:
+    short_description: "Prepare the reviewed minimal Cilium manifest and OCI archive on the controller."
+    options:
+      kubernetes_offline_cilium_prepare_approved:
+        type: bool
+        default: false
+        description: "Approve unprivileged offline Cilium preparation."
+      kubernetes_offline_cilium_contract:
+        type: dict
+        required: true
+        description: "Independent chart, values, manifest, Helm and image content locks."
+  offline_cilium_images:
+    short_description: "Extend the exact pre-bootstrap control-plane image closure with Cilium."
+    options:
+      kubernetes_offline_cilium_import_approved:
+        type: bool
+        default: false
+        description: "Approve the bounded pre-bootstrap Cilium image import."
+      kubernetes_offline_cilium_archive:
+        type: str
+        default: ""
+        description: "Reviewed Cilium OCI archive."
+      kubernetes_offline_cilium_archive_sha256:
+        type: str
+        default: ""
+        description: "Independent Cilium archive digest."
+      kubernetes_offline_cilium_image_digests:
+        type: dict
+        default: {}
+        description: "Exact two Cilium tags and platform digests."
+      kubernetes_offline_images_archive:
+        type: str
+        required: true
+        description: "Reviewed control-plane OCI archive."
+      kubernetes_offline_images_archive_sha256:
+        type: str
+        required: true
+        description: "Independent control-plane archive digest."
+      kubernetes_preloaded_image_digests:
+        type: dict
+        required: true
+        description: "Exact seven control-plane image tags and digests."
+      kubernetes_offline_guest_uuid:
+        type: str
+        required: true
+        description: "Exact dedicated guest UUID."
+      kubernetes_kubernetes_version:
+        type: str
+        required: true
+        description: "Exact Kubernetes release."
+  offline_system_network:
+    short_description: "Install only reviewed system networking manifests after isolated bootstrap."
+    options:
+      kubernetes_offline_system_network_approved:
+        type: bool
+        default: false
+        description: "Approve only the independently locked offline system networking resources."
+      kubernetes_offline_system_manifests:
+        type: dict
+        default: {}
+        description: "Exact controller paths and independent SHA256 locks for kube-proxy, CoreDNS and Cilium."
+      kubernetes_offline_node_pod_cidr:
+        type: str
+        default: ""
+        description: "Expected IPv4 Pod CIDR allocated to the dedicated node."

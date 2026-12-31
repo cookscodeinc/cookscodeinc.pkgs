@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display vagrant role state
+  ansible.builtin.debug:
+    msg: "{{ vagrant_state }}"
+  when: vagrant_debug | bool
+
+- name: Load Vagrant OS-specific variables
+  ansible.builtin.include_vars: "{{ vagrant_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: vagrant_vars_file
+    label: "Loading variables file: {{ vagrant_vars_file }}"
+
+- name: Run the vagrant preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
+
+- name: Collect running user facts
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.general
+    tasks_from: sudo_user_facts.yml
+  when: sudo_user is not defined
+
+- name: Install Vagrant
+  ansible.builtin.include_tasks: state/install.yml
+  when: vagrant_state == 'present'
+
+- name: Uninstall Vagrant
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: vagrant_state == 'absent'
+
+- name: Teardown Vagrant
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: vagrant_state == 'teardown'

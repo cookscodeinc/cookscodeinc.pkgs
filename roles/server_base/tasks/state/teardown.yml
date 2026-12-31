@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Purge the installed Server Base Packages
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ server_base_pkg_names | select('in', ansible_facts.packages) | list }}"
+    pkg_manager_state: "absent"
+    pkg_manager_remove_level: "purge"
+    pkg_manager_update_cache: false
+  when: server_base_pkg_names | select('in', ansible_facts.packages) | list | length > 0

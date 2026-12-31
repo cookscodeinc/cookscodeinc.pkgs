@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+rustup_state: present
+# The rustup installer (the official script picks the rustup-init build for the host's architecture).
+rustup_init_url: "https://sh.rustup.rs"
+# Toolchain installed with rustup ("stable", "nightly", "1.83.0", or "none" for rustup alone).
+rustup_default_toolchain: "stable"
+rustup_debug: false

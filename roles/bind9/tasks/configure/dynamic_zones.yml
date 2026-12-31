@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Zones that take dynamic updates (bind9_enable_dydns) and have a file already: named writes that file, the role does
+# not. A record of the settings that is not in such a zone would never arrive, so the run ends here and names it.
+- name: Write out the zones as the settings want them
+  ansible.builtin.command:
+    argv: ["named-checkzone", "-q", "-D", "-o", "-", "{{ zone.name }}", "{{ __bind9_new.path }}/{{ zone.filename }}"]
+  register: __bind9_wanted_zones
+  changed_when: false
+  loop: "{{ bind9_zones | difference(__bind9_zones_to_write) }}"
+  loop_control:
+    loop_var: zone
+    label: "{{ zone.name }}"
+
+# -j: with the updates that named has not written into the file yet.
+- name: Write out the zones as named keeps them
+  ansible.builtin.command:
+    argv: ["named-checkzone", "-q", "-j", "-D", "-o", "-", "{{ zone.name }}", "{{ zone.path }}/{{ zone.filename }}"]
+  register: __bind9_kept_zones
+  changed_when: false
+  loop: "{{ bind9_zones | difference(__bind9_zones_to_write) }}"
+  loop_control:
+    loop_var: zone
+    label: "{{ zone.name }}"
+
+- name: Require every record of the settings in them
+  ansible.builtin.assert:
+    that:
+      - __bind9_missing | length == 0
+    fail_msg: >-
+      {{ zone.0.zone.name }} takes dynamic updates, so its file belongs to named and the role does not write it again.
+      These records of the settings are not in it: {{ __bind9_missing | map('split') | map('join', ' ') | join('; ') }}.
+      The role's README says how they get there. Nothing was changed.
+    quiet: true
+  vars:
+    __bind9_missing: >-
+      {{ zone.0.stdout_lines | difference(zone.1.stdout_lines) | reject('search', '\sIN\s+SOA\s') | list }}
+  loop: "{{ __bind9_wanted_zones.results | zip(__bind9_kept_zones.results) | list }}"
+  loop_control:
+    loop_var: zone
+    label: "{{ zone.0.zone.name }}"

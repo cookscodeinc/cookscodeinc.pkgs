@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Manage Webmin control panel installation and repository setups."
+    description: "This role downloads the official setup script, configures upstream package repositories, and manages
+      the Webmin package state."
+    author: "Jared W. Cook"
+    options:
+      webmin_state:
+        type: "str"
+        default: "present"
+        choices:
+          - "present"
+          - "absent"
+          - "teardown"
+        description: "`present` installs; `absent` stops the service and uninstalls; `teardown` also deletes
+          Webmin's settings, state and logs, its repository and its key. Both leave the dependencies
+          (`webmin_dep_pkg_names`) installed."
+      webmin_repo_url:
+        type: "str"
+        required: false
+        default: "https://raw.githubusercontent.com/webmin/webmin/master/webmin-setup-repos.sh"
+        description: "The remote URL targeting the official Webmin repository setup script."

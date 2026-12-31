@@ -1,0 +1,91 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# -------------------------------------------------------------------------
+# Local path storage: volumes in a folder of the machine
+# -------------------------------------------------------------------------
+- name: Load the variables of the local path storage
+  ansible.builtin.include_vars:
+    file: "{{ role_path }}/vars/plugins/local-path.yml"
+
+- name: Require pinned images and a folder of its own
+  ansible.builtin.assert:
+    that:
+      - kubernetes_local_path_version is match("^v[0-9]+[.][0-9]+[.][0-9]+$")
+      - kubernetes_local_path_digest is match("^sha256:[0-9a-f]{64}$")
+      - kubernetes_local_path_helper_image is match("^[^ @]+@sha256:[0-9a-f]{64}$")
+      - kubernetes_local_path_folder is match("^/[^/ ]+/[^ ]+$")
+      - kubernetes_local_path_class is match("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
+    fail_msg: >-
+      kubernetes_local_path_version is a release such as v0.0.39 with the digest of its image, the helper image has a
+      digest too, and kubernetes_local_path_folder is a folder of its own.
+    quiet: true
+
+- name: Look at the storage classes that are there
+  ansible.builtin.command:
+    argv: ["kubectl", "--kubeconfig=/etc/kubernetes/admin.conf", "get", "storageclass", "-o", "json"]
+  register: kubernetes_storage_classes
+  become: true
+  changed_when: false
+  check_mode: false
+
+- name: Refuse a second default storage class, and one that belongs to something else
+  ansible.builtin.assert:
+    that:
+      - >-
+        not kubernetes_local_path_default_class | bool
+        or kubernetes_other_classes | selectattr("metadata.annotations", "defined")
+           | map(attribute="metadata.annotations") | map("dict2items") | flatten
+           | selectattr("key", "equalto", "storageclass.kubernetes.io/is-default-class")
+           | selectattr("value", "equalto", "true") | list | length == 0
+      - >-
+        kubernetes_all_classes | selectattr("metadata.name", "equalto", kubernetes_local_path_class)
+        | rejectattr("provisioner", "equalto", "rancher.io/local-path") | list | length == 0
+    fail_msg: >-
+      The cluster has another default storage class, or {{ kubernetes_local_path_class }} is there and belongs to
+      something else. Set kubernetes_local_path_default_class to false, or give kubernetes_local_path_class another
+      name.
+    quiet: true
+  vars:
+    kubernetes_all_classes: "{{ (kubernetes_storage_classes.stdout | from_json)['items'] }}"
+    kubernetes_other_classes: >-
+      {{ kubernetes_all_classes | rejectattr("metadata.name", "equalto", kubernetes_local_path_class) | list }}
+
+# Only root may look into it; a container sees nothing but its own volume.
+- name: Make the folder for the volumes
+  ansible.builtin.file:
+    path: "{{ kubernetes_local_path_folder }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  become: true
+
+- name: Write the local path storage
+  ansible.builtin.template:
+    src: plugins/local-path.yml.j2
+    dest: "{{ kubernetes_file.local_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  become: true
+
+- name: Apply the local path storage
+  ansible.builtin.command:
+    argv: ["kubectl", "--kubeconfig=/etc/kubernetes/admin.conf", "apply", "-f", "{{ kubernetes_file.local_path }}"]
+  register: kubernetes_local_path_apply
+  become: true
+  changed_when: kubernetes_local_path_apply.stdout_lines | reject("search", " unchanged$") | list | length > 0
+
+- name: Wait until the local path storage is ready
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - --kubeconfig=/etc/kubernetes/admin.conf
+      - "--namespace={{ kubernetes_local_path_namespace }}"
+      - rollout
+      - status
+      - deployment/local-path-provisioner
+      - "--timeout={{ kubernetes_wait_timeout }}s"
+  become: true
+  changed_when: false

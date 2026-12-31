@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure the Xfce autostart directory exists
+  ansible.builtin.file:
+    path: "{{ xfce_autostart_dir }}"
+    state: directory
+    owner: "{{ xfce_user }}"
+    group: "{{ xfce_user }}"
+    mode: "0755"
+  become: true
+  when: xfce_autostart_apps | default([]) | length > 0
+
+- name: Deploy Autostart Desktop Applications
+  ansible.builtin.template:
+    src: autostart.desktop.j2
+    dest: "{{ xfce_autostart_dir }}/{{ app.name | lower | replace(' ', '-') }}.desktop"
+    owner: "{{ xfce_user }}"
+    group: "{{ xfce_user }}"
+    mode: "0644"
+  loop: "{{ xfce_autostart_apps | default([]) }}"
+  loop_control:
+    loop_var: app
+    label: "{{ app.name }}"
+  become: true

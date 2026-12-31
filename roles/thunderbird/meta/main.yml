@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+galaxy_info:
+  author: "Jared W. Cook"
+  description: >-
+    Installs or removes Thunderbird: from Mozilla's own APT repository on Debian and Ubuntu (pinned above the
+    distribution's packages, so no snapd), from the distribution on Red Hat and Arch, with exact removal.
+  company: "Cook's Code, Inc."
+  license: "AGPL-3.0-or-later"
+  min_ansible_version: ">=2.18"
+  role_name: thunderbird
+
+  platforms:
+    - name: EL
+      versions:
+        - "8"
+        - "9"
+    - name: Fedora
+      versions:
+        - all
+    - name: Debian
+      versions:
+        - all
+    - name: Ubuntu
+      versions:
+        - all
+    - name: ArchLinux
+      versions:
+        - all
+
+  galaxy_tags:
+    - packages
+    - desktop
+    - apps
+    - email
+    - thunderbird
+
+dependencies: []

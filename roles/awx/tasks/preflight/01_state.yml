@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: "Require a known lifecycle state"
+  ansible.builtin.assert:
+    that:
+      - awx_state in ["present", "absent", "teardown"]
+      - awx_kubernetes in ["kubernetes", "k3s"]
+      - awx_name is match("^[a-z][a-z0-9-]{0,29}$")
+      - awx_state != "teardown" or awx_look_only | bool or awx_teardown_confirm == awx_name
+      - awx_restore_file | length == 0 or awx_restore_confirm == awx_name
+    fail_msg: >-
+      awx_state is present, absent or teardown; awx_kubernetes is kubernetes or k3s; awx_name is a short plain name.
+      teardown deletes AWX with its database: confirm it with -e awx_teardown_confirm={{ awx_name }}.
+      awx_restore_file replaces everything AWX holds: confirm it with -e awx_restore_confirm={{ awx_name }}.
+    quiet: true

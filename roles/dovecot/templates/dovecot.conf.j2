@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Managed by cookscodeinc.pkgs.dovecot
+protocols = imap lmtp
+listen = {{ dovecot_listen }}
+ssl = required
+ssl_min_protocol = TLSv1.2
+ssl_cert = <{{ dovecot_tls_cert }}
+ssl_key = <{{ dovecot_tls_key }}
+disable_plaintext_auth = yes
+auth_mechanisms = plain login
+auth_username_format = %Lu
+mail_location = maildir:/var/vmail/%d/%n/Maildir
+mail_home = /var/vmail/%d/%n
+first_valid_uid = {{ dovecot_vmail_account.uid }}
+last_valid_uid = {{ dovecot_vmail_account.uid }}
+passdb {
+  driver = passwd-file
+  args = /etc/dovecot/cookscodeinc-users
+}
+userdb {
+  driver = passwd-file
+  args = /etc/dovecot/cookscodeinc-users
+}
+service imap-login {
+  inet_listener imap {
+    port = 0
+  }
+  inet_listener imaps {
+    port = 993
+    ssl = yes
+  }
+}
+service lmtp {
+  unix_listener /var/spool/postfix/private/dovecot-lmtp {
+    mode = 0600
+    user = postfix
+    group = postfix
+  }
+}
+protocol lmtp {
+  postmaster_address = postmaster@%d
+}

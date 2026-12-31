@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display bash role state
+  ansible.builtin.debug:
+    msg: "{{ bash_state }}"
+  when: bash_debug | bool
+
+- name: Collect running user facts
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.general
+    tasks_from: sudo_user_facts.yml
+  when: sudo_user is not defined
+
+- name: Configure Bash
+  ansible.builtin.include_tasks: install.yml
+  when: bash_state | default('present') == 'present'
+
+- name: Remove the Bash settings
+  ansible.builtin.include_tasks: uninstall.yml
+  when: bash_state | default('present') == 'absent'
+
+- name: Teardown Bash
+  ansible.builtin.include_tasks: teardown.yml
+  when: bash_state | default('present') == 'teardown'

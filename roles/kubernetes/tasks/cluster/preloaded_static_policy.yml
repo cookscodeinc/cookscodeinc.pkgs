@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Read actual static Pod definitions
+  ansible.builtin.slurp:
+    src: "/etc/kubernetes/manifests/{{ kubernetes_static_component }}.yaml"
+  loop:
+    - "etcd"
+    - "kube-apiserver"
+    - "kube-controller-manager"
+    - "kube-scheduler"
+  loop_control:
+    loop_var: kubernetes_static_component
+  become: true
+  register: kubernetes_static_manifests
+  no_log: true
+
+- name: Require one exact digest-pinned container and no registry pulls
+  ansible.builtin.assert:
+    that:
+      - kubernetes_static_spec.kind == "Pod"
+      - kubernetes_static_spec.metadata.name == kubernetes_static_result.kubernetes_static_component
+      - kubernetes_static_spec.spec.containers | length == 1
+      - kubernetes_static_spec.spec.initContainers | default([]) | length == 0
+      - kubernetes_static_tags | length == 1
+      - kubernetes_static_spec.spec.containers[0].name == kubernetes_static_result.kubernetes_static_component
+      - kubernetes_static_spec.spec.containers[0].imagePullPolicy == "Never"
+      - >-
+        kubernetes_static_spec.spec.containers[0].image ==
+        kubernetes_static_tags[0] ~ "@" ~ kubernetes_preloaded_image_digests[kubernetes_static_tags[0]].split("@")[1]
+    fail_msg: "Unexpected static Pod image policy; do not automatically replace running control-plane manifests."
+  vars:
+    kubernetes_static_spec: "{{ kubernetes_static_result.content | b64decode | from_yaml }}"
+    kubernetes_static_tags: >-
+      {{ kubernetes_preloaded_image_digests.keys() |
+      select("match", "^registry[.]k8s[.]io/" ~ kubernetes_static_result.kubernetes_static_component ~ ":") | list }}
+  loop: "{{ kubernetes_static_manifests.results }}"
+  loop_control:
+    loop_var: kubernetes_static_result
+    label: "{{ kubernetes_static_result.kubernetes_static_component }}"
+  no_log: true

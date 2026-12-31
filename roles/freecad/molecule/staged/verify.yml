@@ -1,0 +1,148 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Verify the installation from the staged AppImage
+  hosts: molecule_targets
+  gather_facts: false
+  become: true
+  any_errors_fatal: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Inspect the files the role manages
+      ansible.builtin.stat:
+        path: "{{ freecad_staged_path }}"
+        get_checksum: false
+      register: freecad_staged_files
+      loop:
+        - "/opt/freecad/{{ freecad_staged_version }}/AppRun"
+        - "/opt/freecad/{{ freecad_staged_version }}/.installed.json"
+        - "/opt/freecad/{{ freecad_staged_version }}/org.freecad.FreeCAD.svg"
+        - /opt/freecad/role.json
+        - /usr/local/bin/freecad
+        - /usr/local/bin/FreeCAD
+        - /usr/local/bin/freecadcmd
+        - /usr/local/bin/FreeCADCmd
+        - /usr/local/share/applications/org.freecad.FreeCAD.desktop
+      loop_control:
+        loop_var: freecad_staged_path
+        label: "{{ freecad_staged_path }}"
+
+    - name: Inspect what must not be left from the installation
+      ansible.builtin.stat:
+        path: /opt/freecad/.staging
+      register: freecad_staged_staging
+
+    - name: Read the menu entry and the role's record
+      ansible.builtin.slurp:
+        src: "{{ freecad_staged_path }}"
+      register: freecad_staged_read
+      loop:
+        - /usr/local/share/applications/org.freecad.FreeCAD.desktop
+        - /opt/freecad/role.json
+        - "{{ freecad_staged_note }}"
+      loop_control:
+        loop_var: freecad_staged_path
+        label: "{{ freecad_staged_path }}"
+
+    - name: Find the commands on the standard PATH and run the distribution's own copy
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          command -v freecad
+          command -v freecadcmd
+          command -v FreeCADCmd
+          /usr/bin/freecadcmd
+          dpkg-query -W -f='${Status}\n' freecad
+        executable: /bin/bash
+      environment:
+        PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      changed_when: false
+      register: freecad_staged_path_check
+
+    - name: Create a scratch home for an ordinary user
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: ".freecad_staged"
+      register: freecad_staged_home
+
+    - name: Hand the scratch home to the test account
+      ansible.builtin.file:
+        path: "{{ freecad_staged_home.path }}"
+        owner: "{{ freecad_staged_user }}"
+        mode: "0700"
+
+    - name: Write a Part model script
+      ansible.builtin.copy:
+        content: |
+          import sys
+          import FreeCAD
+          import Part
+          doc = FreeCAD.newDocument("Staged")
+          box = doc.addObject("Part::Box", "Box")
+          box.Length, box.Width, box.Height = 10, 20, 30
+          cyl = doc.addObject("Part::Cylinder", "Cylinder")
+          cyl.Radius, cyl.Height = 2, 15
+          cyl.Placement = FreeCAD.Placement(FreeCAD.Vector(5, 10, 0), FreeCAD.Rotation())
+          cut = doc.addObject("Part::Cut", "Cut")
+          cut.Base, cut.Tool = box, cyl
+          doc.recompute()
+          doc.saveAs(sys.argv[-1])
+          print("STAGED valid=%s volume=%.3f" % (cut.Shape.isValid(), cut.Shape.Volume))
+        dest: "{{ freecad_staged_home.path }}/model.py"
+        owner: "{{ freecad_staged_user }}"
+        mode: "0644"
+
+    - name: Run it headless as the ordinary user through FreeCADCmd
+      ansible.builtin.command:
+        argv:
+          - runuser
+          - -u
+          - "{{ freecad_staged_user }}"
+          - --
+          - env
+          - "HOME={{ freecad_staged_home.path }}"
+          - "PATH=/usr/local/bin:/usr/bin:/bin"
+          - FreeCADCmd
+          - "{{ freecad_staged_home.path }}/model.py"
+          - --pass
+          - "{{ freecad_staged_home.path }}/model.FCStd"
+      changed_when: false
+      register: freecad_staged_model
+
+    - name: Check the saved model
+      ansible.builtin.stat:
+        path: "{{ freecad_staged_home.path }}/model.FCStd"
+      register: freecad_staged_model_file
+
+    - name: Remove the scratch home
+      ansible.builtin.file:
+        path: "{{ freecad_staged_home.path }}"
+        state: absent
+
+    - name: Require the expected installation
+      ansible.builtin.assert:
+        that:
+          - freecad_staged_files.results | rejectattr('stat.exists') | list | length == 0
+          - freecad_staged_files.results[4:8] | map(attribute='stat.mode') | unique | list == ['0755']
+          - not freecad_staged_staging.stat.exists
+          - "'Exec=/usr/local/bin/freecad --single-instance %F' in freecad_staged_desktop"
+          - "'Name=FreeCAD ' ~ freecad_staged_version in freecad_staged_desktop"
+          - freecad_staged_record.created_dirs == freecad_staged_expected_dirs
+          - >-
+            freecad_staged_path_check.stdout_lines[:3]
+            == ['/usr/local/bin/freecad', '/usr/local/bin/freecadcmd', '/usr/local/bin/FreeCADCmd']
+          - freecad_staged_path_check.stdout_lines[3] == 'FreeCAD 0.19 distribution stand-in'
+          - freecad_staged_path_check.stdout_lines[4] == 'install ok installed'
+          # 10 x 20 x 30 box minus a radius-2, height-15 cylinder inside it: 6000 - pi * 4 * 15
+          - "'STAGED valid=True volume=5811.504' in freecad_staged_model.stdout"
+          - freecad_staged_model_file.stat.exists
+      vars:
+        freecad_staged_desktop: "{{ freecad_staged_read.results[0].content | b64decode }}"
+        freecad_staged_record: "{{ freecad_staged_read.results[1].content | b64decode | from_json }}"
+        freecad_staged_before_dirs: "{{ freecad_staged_read.results[2].content | b64decode | from_json }}"
+        # Only the directories that were missing before converge belong to the role.
+        freecad_staged_expected_dirs: >-
+          {{ ['/usr/local/bin', '/usr/local/share/applications']
+             | reject('in', freecad_staged_before_dirs | dict2items | selectattr('value') | map(attribute='key') | list)
+             | list }}

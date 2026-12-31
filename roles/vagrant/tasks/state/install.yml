@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ====================================================================
+# PHASE 1: REPOSITORY AND PACKAGE
+# ====================================================================
+- name: Add the HashiCorp repository
+  ansible.builtin.include_tasks: ../configure/01_repository.yml
+  when: ansible_facts['os_family'] == 'Debian'
+
+# Fedora ships Vagrant itself; Enterprise Linux does not.
+- name: Add the HashiCorp repository on Enterprise Linux
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.repo_add
+  vars:
+    repo_add_id: "hashicorp"
+    repo_add_name: "HashiCorp Stable"
+    repo_add_redhat_baseurl: "{{ vagrant_rpm_repo_url }}"
+    repo_add_redhat_gpgkey: "{{ vagrant_rpm_repo_key_url }}"
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - ansible_facts['distribution'] != 'Fedora'
+
+- name: Install Vagrant
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ vagrant_pkg_names }}"
+    pkg_manager_state: present
+    pkg_manager_update_cache: true
+
+# ====================================================================
+# PHASE 2: PLUGINS AND ENABLED VMS
+# ====================================================================
+- name: Configure Vagrant
+  ansible.builtin.include_tasks: ../configure/main.yml

@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+breaking_changes:
+  - >-
+    vagrant - ``teardown`` now destroys the virtual machines the role made (each machine of ``vagrant_vms`` whose build
+    folder holds the role's own Vagrantfile) and removes what was written there; ``absent`` leaves them, as before.
+  - >-
+    ssh - ``absent`` did nothing. It now puts the previous SSH server configuration back, as ``teardown`` does. The
+    packages stay.
+  - >-
+    bash, libvirt - ``absent`` and ``teardown`` now remove what the role installed or wrote; before, bash wrote its
+    files whatever the state was, and libvirt refused both. libvirt stops before anything changes while guests are
+    defined, and names them.
+minor_changes:
+  - >-
+    ansible, i3, libvirt, mutt, postgres, pulseaudio, systemd_resolved, tftpd_hpa, webmin - packages that other software
+    uses too are in ``<role>_dep_pkg_names``: installed as before, and left installed by ``absent`` and ``teardown``.
+    ``absent`` of webmin no longer takes fail2ban and certbot with it, and that of i3 no longer rofi, nitrogen and
+    compton.
+  - >-
+    Every role has install, uninstall and teardown: the uninstall files of libvirt, setupcon, ssh, bash and
+    unifi_port_forward and the missing teardown files of 23 roles are there, and those of ansible, kmod, pulseaudio
+    and setupcon do something. ``tests/test_lifecycle_states.py`` refuses a role without the three.
+  - >-
+    cockpit, google_chrome, grafana, i3, lightdm, mutt, nano, pulseaudio, snap, systemd_resolved, tftpd_hpa, vsftpd,
+    webmin - ``teardown`` also removes the application's own settings, state and logs (see each README); what people
+    made with it stays.
+  - >-
+    kmod - ``teardown`` leaves the package installed: the machine loads its kernel modules with it.
+bugfixes:
+  - >-
+    firewalld, google_chrome, setupcon, snap, unifi_port_forward, wireguard - the argument specification
+    refused ``teardown``.
+  - >-
+    setupcon - the removal used ``setupcon_pkg_names``, which nothing set, and removed nothing.
+  - >-
+    ssh - the removal could not read the path of the oldest ``sshd_config`` copy and failed when there was one.
+  - >-
+    pulseaudio - ``absent`` stops the service in the scope it was started in (the user's, unless system-wide).
+  - >-
+    systemd_resolved - ``absent`` no longer uninstalls the package ``systemd`` on Ubuntu; the service is stopped.

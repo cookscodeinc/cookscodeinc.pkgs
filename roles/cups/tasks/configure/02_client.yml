@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Point the CUPS client at the print servers
+  ansible.builtin.template:
+    src: client.conf.j2
+    dest: "{{ cups_conf_dir }}/client.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true

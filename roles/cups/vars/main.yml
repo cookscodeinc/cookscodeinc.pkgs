@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+cups_service: cups
+# The names the tasks use, from the cups_os_* names in vars/<os_family>.yml.
+cups_pkg_names: "{{ cups_os_pkg_names | default([]) }}"
+cups_conf_dir: "{{ cups_os_conf_dir | default('/etc/cups') }}"

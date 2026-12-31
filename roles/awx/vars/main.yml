@@ -1,0 +1,139 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# git fetches the operator's manifests. It has this name on every distribution.
+awx_pkg_names: ["git"]
+# The operator's own namespace: it watches the one it runs in.
+awx_namespace: "ascender"
+# Every call goes through these two, on either Kubernetes.
+awx_cluster: "{{ awx_kubectl + (['--kubeconfig=' ~ awx_kubeconfig] if awx_kubeconfig | length > 0 else []) }}"
+awx_kube: "{{ awx_cluster + ['-n', awx_namespace] }}"
+# The operator names what it makes after the Ascender object. 18 is the Postgres of the 25.7 releases.
+awx_database: "{{ awx_name }}-postgres-18"
+# A shell inside the database's container, as the start of a shell line.
+awx_in_database: >-
+  {{ (awx_kube + ['exec', '-i', 'statefulset/' ~ awx_database, '--', 'bash', '-c']) | map('quote') | join(' ') }}
+# What a dump holds. The list stands at its beginning, and pg_restore reads no further; kubectl then waits for ever for somebody to
+# take the rest, once a dump is larger than about 1 MB.
+awx_list_dump: "pg_restore --list; code=$?; cat > /dev/null; exit $code"
+# A dump goes back in one step, whole or not at all: everything AWX holds goes, and what the dump holds comes. pg_restore --clean cannot
+# do that. PostgreSQL refuses it as soon as one job has run, because AWX keeps the events of the jobs in partitioned tables. When the
+# dump cannot be read to its end, the last line is no SQL on purpose, and the database stays as it was. Who still uses the
+# database after a minute is a reason to stop too.
+awx_put_dump: >-
+  { echo "SET client_min_messages = warning; SET lock_timeout = 60000; DROP SCHEMA public CASCADE; CREATE SCHEMA public;";
+  pg_restore --no-owner --no-acl --file=- || printf "\n%s\n%s\n" "\\." "The dump could not be read to its end;"; }
+  | PGPASSWORD="$POSTGRESQL_PASSWORD" psql --no-psqlrc --quiet --output=/dev/null --set=ON_ERROR_STOP=1 --single-transaction
+  -h 127.0.0.1 -U "$POSTGRESQL_USER" -d "$POSTGRESQL_DATABASE"; code=$?; cat > /dev/null; exit $code
+awx_front: "http://{{ awx_node_address }}:{{ awx_node_port }}"
+# A machine behind a proxy has it in its environment (/etc/environment). Kubernetes and AWX are on the machine itself.
+awx_direct: "localhost,127.0.0.1,::1,{{ awx_node_address }}"
+awx_environment: {no_proxy: "{{ awx_direct }}", NO_PROXY: "{{ awx_direct }}"}
+# The accounts of the two other machines here: one reaches AWX's port, one fetches the newest dump.
+awx_door_account: "awx-door"
+awx_copy_account: "awx-copy"
+# Its jobs, and what they need. The switch counts only while AWX itself is there.
+awx_jobs_on: "{{ awx_state == 'present' and awx_jobs_state == 'present' }}"
+awx_jobs_etc: "/etc/awx-jobs"
+# What the key may be used for on a machine: from one address only, when there is one.
+awx_key_options: "{{ ('from=' ~ (awx_machines_from | to_json)) if awx_machines_from | length > 0 else '' }}"
+awx_api:
+  controller_host: "{{ awx_front }}"
+  controller_username: "{{ awx_admin_user }}"
+  controller_password: "{{ awx_admin_password }}"
+  validate_certs: false
+# AWX hands a job an inventory file of its own, and beside a playbook Ansible reads group_vars only from the folder of the imported
+# one. So the project's group_vars and host_vars are linked beside that file, before the job's container counts as running. AWX
+# puts the image and the arguments in itself.
+awx_vars_links: >-
+  mkdir -p /runner/inventory && for one in group_vars host_vars; do
+  ln -sfn "../project/{{ awx_vars_folder ~ ('/' if awx_vars_folder | length > 0 else '') }}$one" "/runner/inventory/$one"; done
+awx_job_pod:
+  spec:
+    containers:
+      - name: "worker"
+        image: "{{ awx_job_image }}"
+        args: ["ansible-runner", "worker", "--private-data-dir=/runner"]
+        resources: {requests: {cpu: "250m", memory: "100Mi"}}
+        lifecycle: {postStart: {exec: {command: ["sh", "-c", "{{ awx_vars_links }}"]}}}
+# How the fetching of a project or of an inventory stands when nothing more happens by itself.
+awx_settled: ["successful", "failed", "error", "canceled", "never updated"]
+awx_silent: >-
+  {{ __awx_machines_key.results | default([]) | rejectattr('skipped', 'defined') | rejectattr('keyfile', 'defined')
+     | map(attribute='item') | list }}
+# The ways out that awx_jobs_host opens by SSH (tasks/ways.yml): its account here, its key there, the ports here.
+awx_ways_account: "awx-jobs"
+awx_ways_etc: "/etc/{{ awx_jobs_unit }}"
+awx_ways_sshd: "/etc/ssh/sshd_config.d/60-awx-jobs.conf"
+awx_ways_ports: >-
+  {{ [awx_node_address ~ ':' ~ awx_jobs_socks_port]
+     + ([awx_node_address ~ ':' ~ awx_jobs_git_port, '127.0.0.1:' ~ (awx_jobs_git_way | split(':') | last)]
+        if awx_jobs_git_way | length > 0 else []) }}
+awx_ways_targets: >-
+  {%- set found = [] -%}
+  {%- for name in awx_machines -%}
+  {%- set _ = found.append((hostvars[name].ansible_host | default(name)) ~ ':' ~ (hostvars[name].ansible_port | default(22))) -%}
+  {%- endfor -%}
+  {{ found }}
+awx_ways_proxy: >-
+  {{ '-o ProxyCommand="ncat --proxy ' ~ awx_node_address ~ ':' ~ awx_jobs_socks_port ~ ' --proxy-type socks5 %h %p"'
+     if awx_jobs_host | length > 0 else '' }}
+# The server with the code as AWX's containers reach it. git and AWX's sign-in go by this address, also for the collections.
+awx_git_from: "http://{{ awx_jobs_git_way }}/"
+awx_git_to: "http://{{ awx_node_address }}:{{ awx_jobs_git_port }}/"
+awx_project_address: >-
+  {{ awx_project_url | replace(awx_git_from, awx_git_to) if awx_jobs_git_way | length > 0 else awx_project_url }}
+# AWX fetches the project's collections beside its own Ansible, not in the job image. It gets the collections of that image as a
+# read-only volume, and ansible-galaxy asks nobody for a dependency it finds in Python's path.
+awx_image_collections: "/opt/job-image"
+awx_image_secret: "{{ awx_name }}-job-image"
+awx_image_signed_in: "{{ awx_jobs_on | bool and awx_job_image | length > 0 and awx_project_user | length > 0 }}"
+# What AWX hands to ansible-galaxy.
+awx_galaxy_env: >-
+  {{ {'ANSIBLE_FORCE_COLOR': 'false', 'GIT_SSH_COMMAND': 'ssh -o StrictHostKeyChecking=yes'}
+     | combine({'PYTHONPATH': awx_image_collections} if awx_job_image | length > 0 else {})
+     | combine({'HTTPS_PROXY': awx_galaxy_proxy, 'https_proxy': awx_galaxy_proxy} if awx_galaxy_proxy | length > 0 else {}) }}
+awx_image_name: "Jobs of {{ awx_project_name }}"
+# AWX gives the source of a constructed inventory this name itself.
+awx_together_name: "Auto-created source for: {{ awx_project_name }}"
+awx_update_name: "Get the newest code"
+awx_project_secret: >-
+  {{ __awx_project_file.content | b64decode | trim if __awx_project_file.content is defined else awx_project_password }}
+# A registry reached by the way through awx_jobs_host answers without a certificate, inside SSH; any other one has to have a good one.
+awx_credentials: >-
+  {{ [{'name': 'Machines', 'type': 'Machine',
+       'inputs': {'username': awx_machines_user, 'ssh_key_data': __awx_held.results[0].content | b64decode,
+                  'become_method': 'sudo', 'become_password': 'ASK'}},
+      {'name': 'Vault', 'type': 'Vault',
+       'inputs': {'vault_password': lookup('ansible.builtin.file', awx_vault_password_file | expanduser)}},
+      {'name': 'Way to the machines', 'type': 'Way to the machines',
+       'inputs': {'known_hosts': __awx_held.results[1].content | b64decode, 'way': awx_ways_proxy}}]
+     + ([{'name': 'Code', 'type': 'Source Control',
+          'inputs': {'username': awx_project_user, 'password': awx_project_secret}},
+         {'name': 'Images', 'type': 'Container Registry',
+          'inputs': {'host': awx_job_image | split('/') | first, 'username': awx_project_user,
+                     'password': awx_project_secret, 'verify_ssl': awx_jobs_git_way | length == 0}}]
+        if awx_project_user | length > 0 else []) }}
+awx_job_credentials: ["Machines", "Vault", "Way to the machines"]
+# The key of the machine with the proxy (tasks/door.yml).
+awx_door_etc: "/etc/{{ awx_door_unit }}"
+awx_secrets: "{{ awx_own_secrets + (awx_image_secrets if awx_image_signed_in | bool else []) }}"
+awx_image_secrets:
+  - name: "{{ awx_image_secret }}"
+    type: "kubernetes.io/dockerconfigjson"
+    data:
+      .dockerconfigjson: >-
+        {{ {'auths': {awx_job_image | split('/') | first: {'auth': (awx_project_user ~ ':' ~ awx_project_secret) | b64encode}}}
+           | to_json | b64encode }}
+awx_own_secrets:
+  - {name: "{{ awx_name }}-admin-password", data: {password: "{{ awx_admin_password | b64encode }}"}}
+  - {name: "{{ awx_name }}-secret-key", data: {secret_key: "{{ awx_secret_key | b64encode }}"}}
+  - name: "{{ awx_name }}-postgres-configuration"
+    data:
+      host: "{{ awx_database | b64encode }}"
+      port: "{{ '5432' | b64encode }}"
+      database: "{{ 'ascender' | b64encode }}"
+      username: "{{ 'ascender' | b64encode }}"
+      password: "{{ awx_database_password | b64encode }}"
+      sslmode: "{{ 'prefer' | b64encode }}"
+      type: "{{ 'managed' | b64encode }}"

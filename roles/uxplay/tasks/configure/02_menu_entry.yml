@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure the local applications directory exists
+  ansible.builtin.file:
+    path: "{{ uxplay_menu_entry_path | dirname }}"
+    state: directory
+    owner: "{{ sudo_user }}"
+    group: "{{ sudo_user }}"
+    mode: "0755"
+  become: true
+  become_user: "{{ sudo_user }}"
+
+- name: Deploy the UxPlay menu entry with its icon
+  ansible.builtin.template:
+    src: uxplay.desktop.j2
+    dest: "{{ uxplay_menu_entry_path }}"
+    owner: "{{ sudo_user }}"
+    group: "{{ sudo_user }}"
+    mode: "0644"
+  become: true
+  become_user: "{{ sudo_user }}"

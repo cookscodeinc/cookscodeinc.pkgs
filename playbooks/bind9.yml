@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Install Bind9 to localhost
+  hosts: localhost
+  gather_facts: true
+  become: true
+
+  tasks:
+
+    - name: Gather package facts
+      ansible.builtin.package_facts:
+        manager: auto
+
+    - name: Bind9 install
+      ansible.builtin.include_role:
+        name: cookscodeinc.pkgs.bind9
+
+#    - name: Import Bind9 Variables
+#      ansible.builtin.include_role:
+#        name: bind9
+#        tasks_from: bind9-import-vars.yml

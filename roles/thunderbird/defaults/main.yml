@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Lifecycle: present installs; absent and teardown remove everything the role added.
+thunderbird_state: present
+
+# Mozilla release channel: release (thunderbird), esr (thunderbird-esr), beta (thunderbird-beta) or nightly
+# (thunderbird-nightly). Each channel is its own package in Mozilla's repository.
+thunderbird_channel: "release"
+
+# Language packs for the channel, by Mozilla's language code (for example ["de", "fr", "en-gb"]): installs
+# thunderbird-l10n-<code> (thunderbird-<channel>-l10n-<code> for the other channels).
+thunderbird_language_packs: []
+
+# Mozilla's APT repository (suite thunderbird-deb, component main). A mirror with the same layout works,
+# including a file:// path on the host; its InRelease must still be signed by the key below.
+thunderbird_apt_url: "https://packages.mozilla.org/apt"
+
+# Where the repository's signing key is downloaded from (an https:// URL or a file on the host), handed to
+# cookscodeinc.utils.repo_add.
+thunderbird_apt_key_url: "https://packages.mozilla.org/apt/repo-signing-key.gpg"
+
+# Remove the Thunderbird snap (Ubuntu 24.04 and newer install it through their apt thunderbird package).
+# Off by default. snapd keeps its automatic snapshot of the snap's data; profiles under
+# ~/snap/thunderbird are not moved to ~/.thunderbird. absent and teardown never reinstall the snap.
+thunderbird_remove_snap: false
+
+# Let unattended-upgrades install Thunderbird updates from Mozilla's repository (it only takes the
+# distribution's own origins by default).
+thunderbird_unattended_upgrades: false
+
+# After installing, check that the thunderbird command is Mozilla's package and prints its version.
+thunderbird_verify: true

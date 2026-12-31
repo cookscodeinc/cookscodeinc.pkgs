@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Only reads, so it also runs in check mode. Without virsh there is nothing to list.
+- name: "List the guests Libvirt has defined"
+  ansible.builtin.command:
+    argv: ["/usr/bin/virsh", "--connect", "qemu:///system", "list", "--all", "--name"]
+    removes: "/usr/bin/virsh"
+  become: true
+  register: libvirt_guests
+  changed_when: false
+  check_mode: false
+
+# The command has no start time when it did not run.
+- name: "Stop while guests are defined"
+  ansible.builtin.assert:
+    that:
+      - libvirt_guests.stdout_lines | select | list | length == 0
+    fail_msg: >-
+      Libvirt still has guests defined: {{ libvirt_guests.stdout_lines | select | join(", ") }}.
+      Remove them first; this role does not remove guests it did not make.
+    quiet: true
+  when: libvirt_guests.start is not none
+
+# QEMU and the general tools (libvirt_dep_pkg_names) and libguestfs-tools stay: other software uses them.
+- name: "Uninstall Libvirt"
+  ansible.builtin.include_role:
+    name: "cookscodeinc.utils.pkg_manager"
+    apply:
+      become: true
+  vars:
+    pkg_manager_pkgs: "{{ libvirt_pkg_names }}"
+    pkg_manager_state: "absent"
+    pkg_manager_verbose: "{{ libvirt_debug | bool }}"

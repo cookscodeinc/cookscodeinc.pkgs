@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Put the stand-in quickget in place
+  hosts: molecule_targets
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Refuse a target where the real quickemu is installed
+      ansible.builtin.command:
+        argv: ["dpkg-query", "-W", "quickemu"]
+      register: quickemu_staged_real
+      changed_when: false
+      failed_when: quickemu_staged_real.rc == 0
+
+    - name: Install the stand-in
+      ansible.builtin.copy:
+        src: files/quickget
+        dest: /usr/local/bin/quickget
+        owner: root
+        group: root
+        mode: "0755"

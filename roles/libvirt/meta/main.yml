@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+galaxy_info:
+  author: "Jared W. Cook"
+  description: "Install Libvirt, QEMU and cloud image preparation packages using the OS package manager."
+  company: "Cook's Code, Inc."
+  license: "AGPL-3.0-or-later"
+  min_ansible_version: "2.19"
+  role_name: "libvirt"
+  platforms:
+    - name: "Ubuntu"
+      versions: ["jammy", "noble"]
+  galaxy_tags: ["packages", "apt", "virtualization", "system"]
+dependencies: []

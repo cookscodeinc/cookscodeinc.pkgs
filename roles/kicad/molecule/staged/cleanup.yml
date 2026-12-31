@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Remove the scenario's fixtures and put the target's APT back as it was
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Remove KiCad if a failed stage left it installed
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.kicad"
+      vars:
+        kicad_state: "absent"
+
+    - name: Check for the scenario's notes
+      ansible.builtin.stat:
+        path: "{{ kicad_staged_state }}/before.done"
+      register: kicad_staged_notes
+
+    - name: Remove every package the test installed
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          s={{ kicad_staged_state }}
+          if [ -e "$s/packages.before" ]; then
+            dpkg-query --show --showformat='${db:Status-Abbrev} ${Package}\n' \
+              | awk '$1 ~ /^.i/ {print $2}' | sort > "$s/packages.after"
+            new=$(comm -13 "$s/packages.before" "$s/packages.after" | tr '\n' ' ')
+            if [ -n "$new" ]; then
+              # shellcheck disable=SC2086
+              DEBIAN_FRONTEND=noninteractive apt-get purge -y -qq $new >/dev/null
+              echo changed
+            fi
+          fi
+          exit 0
+        executable: /bin/bash
+      register: kicad_staged_purged
+      changed_when: "'changed' in kicad_staged_purged.stdout"
+      when: kicad_staged_notes.stat.exists
+
+    - name: Put the target's APT sources and lists back
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          s={{ kicad_staged_state }}
+          rm -f /etc/apt/sources.list.d/kicad-staged-ubuntu.list
+          if [ -e "$s/sources.list" ]; then mv "$s/sources.list" /etc/apt/sources.list; fi
+          find "$s/sources.list.d" -maxdepth 1 -type f -exec mv -t /etc/apt/sources.list.d {} +
+          rm -rf /var/lib/apt/lists
+          cp -a "$s/lists" /var/lib/apt/lists
+          echo restored
+        executable: /bin/bash
+      changed_when: true
+      when: kicad_staged_notes.stat.exists
+
+    - name: Remove the staged files and the scenario's notes
+      ansible.builtin.file:
+        path: "{{ kicad_staged_path }}"
+        state: absent
+      loop:
+        - "{{ kicad_staged_dir }}"
+        - "{{ kicad_staged_state }}"
+      loop_control:
+        loop_var: kicad_staged_path
+        label: "{{ kicad_staged_path }}"
+
+    - name: Remove the test account
+      ansible.builtin.user:
+        name: "{{ kicad_staged_user }}"
+        state: absent

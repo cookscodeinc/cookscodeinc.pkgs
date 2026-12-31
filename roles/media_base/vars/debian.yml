@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Native package names for this OS family.
+media_base_os_cli_pkg_names:
+  - ffmpeg
+  - imagemagick
+  - sox
+  - mediainfo
+  - flac
+  - lame
+  - libimage-exiftool-perl
+media_base_os_gui_pkg_names:
+  - audacity
+  - mpv
+  - obs-studio
+  - kdenlive

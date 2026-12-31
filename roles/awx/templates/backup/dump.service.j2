@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Dump of AWX's database
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/awx-backup
+# A dump that hangs has failed, and says so; without this the timer never starts another one.
+TimeoutStartSec=2h

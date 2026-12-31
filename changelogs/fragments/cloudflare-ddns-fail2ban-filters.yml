@@ -1,0 +1,8 @@
+---
+minor_changes:
+  - >-
+    cloudflare_ddns - new role: a sandboxed systemd timer keeps DNS-only Cloudflare A records on the network's current
+    public IPv4 address; the zone-scoped token is stored root-only and reaches the updater only through LoadCredential.
+  - >-
+    fail2ban - ``fail2ban_filters`` writes extra filters to ``filter.d/<name>.conf`` so a jail can watch an application
+    log such as a public nginx access log.

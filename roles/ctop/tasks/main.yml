@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure ctop is installed
+  ansible.builtin.include_tasks: state/install.yml
+  when: ctop_state | default('present') == 'present'
+
+- name: Ensure ctop is uninstalled
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: ctop_state | default('present') == 'absent'
+
+- name: Teardown ctop
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: ctop_state | default('present') == 'teardown'

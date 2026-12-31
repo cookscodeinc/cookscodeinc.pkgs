@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# absent stops and removes the updater (the DNS records stay as they are); teardown also removes the stored token.
+- name: Look for the timer
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ cloudflare_ddns_unit }}.timer"
+  register: __cloudflare_ddns_timer
+  become: true
+
+- name: Stop and disable the timer
+  ansible.builtin.systemd_service:
+    name: "{{ cloudflare_ddns_unit }}.timer"
+    state: "stopped"
+    enabled: false
+  when: __cloudflare_ddns_timer.stat.exists
+  become: true
+
+- name: Remove the units and the updater
+  ansible.builtin.file:
+    path: "{{ path }}"
+    state: "absent"
+  loop:
+    - "/etc/systemd/system/{{ cloudflare_ddns_unit }}.service"
+    - "/etc/systemd/system/{{ cloudflare_ddns_unit }}.timer"
+    - "{{ cloudflare_ddns_program }}"
+  loop_control:
+    loop_var: path
+  notify: Reload systemd after removing the DNS updater units
+  become: true

@@ -1,0 +1,94 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require a supported FreeCAD platform and a known checksum
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['system'] == 'Linux'
+      - ansible_facts['architecture'] in freecad_supported_architectures
+      - freecad_checksum is match('^sha256:[0-9a-f]{64}$')
+    fail_msg: >-
+      FreeCAD publishes Linux AppImages for {{ freecad_supported_architectures | join(' and ') }}; this host is
+      {{ ansible_facts['system'] }} {{ ansible_facts['architecture'] }}. The checksum for FreeCAD
+      {{ freecad_version }} on it is '{{ freecad_checksum }}': the role knows
+      {{ freecad_known_checksums.keys() | list }}; for another version set freecad_appimage_checksum to
+      "sha256:<hex>" from the release page.
+    quiet: true
+
+- name: Refuse an install directory the role did not create
+  ansible.builtin.assert:
+    that:
+      - not freecad_install_dir_stat.stat.exists or freecad_record_stat.stat.exists
+    fail_msg: >-
+      {{ freecad_install_dir }} exists but has no {{ freecad_record_file }}, so this role did not create it.
+      Nothing was changed. Move it away or set freecad_install_dir to another directory.
+    quiet: true
+
+- name: Find out which commands and menu entry are the role's own
+  ansible.builtin.include_tasks: configure/owned.yml
+
+- name: Refuse to replace files the role did not create
+  ansible.builtin.assert:
+    that:
+      - freecad_foreign_paths
+        | difference([] if freecad_desktop_entry | bool else [freecad_desktop_file]) | length == 0
+    fail_msg: >-
+      {{ freecad_foreign_paths }} already exist and were not written by this role (no
+      "{{ freecad_marker }}" line). Nothing was changed. Remove them or set freecad_bin_dir to another directory.
+    quiet: true
+
+- name: Check the directories for the commands and the menu entry
+  ansible.builtin.stat:
+    path: "{{ freecad_needed_dir }}"
+  register: freecad_needed_dirs
+  loop: "{{ [freecad_bin_dir] + ([freecad_applications_dir] if freecad_desktop_entry | bool else []) }}"
+  loop_control:
+    loop_var: freecad_needed_dir
+    label: "{{ freecad_needed_dir }}"
+
+- name: Record the directories this role is about to create
+  ansible.builtin.set_fact:
+    freecad_record: >-
+      {{ freecad_record | combine({'created_dirs':
+           (freecad_record.created_dirs
+            + (freecad_needed_dirs.results | rejectattr('stat.exists') | map(attribute='freecad_needed_dir') | list))
+           | unique | sort}) }}
+
+- name: Create the FreeCAD install directory
+  ansible.builtin.file:
+    path: "{{ freecad_install_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Save what this role added
+  ansible.builtin.include_tasks: record/write.yml
+
+- name: Create the missing directories for the commands and the menu entry
+  ansible.builtin.file:
+    path: "{{ freecad_needed_dir.freecad_needed_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  loop: "{{ freecad_needed_dirs.results | rejectattr('stat.exists') | list }}"
+  loop_control:
+    loop_var: freecad_needed_dir
+    label: "{{ freecad_needed_dir.freecad_needed_dir }}"
+
+- name: Remove the distribution's FreeCAD packages
+  ansible.builtin.include_tasks: configure/distro_package.yml
+  when: freecad_remove_distro_package | bool
+
+- name: Install the FreeCAD release
+  ansible.builtin.include_tasks: configure/appimage.yml
+
+- name: Install the FreeCAD commands and menu entry
+  ansible.builtin.include_tasks: configure/launchers.yml
+
+- name: Prove the installation
+  ansible.builtin.include_tasks: verify.yml
+  when: freecad_verify | bool

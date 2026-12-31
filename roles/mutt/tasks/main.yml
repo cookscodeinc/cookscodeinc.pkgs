@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display mutt role state
+  ansible.builtin.debug:
+    msg:
+      state: "{{ mutt_state }}"
+      users: "{{ mutt_users | default([]) | map(attribute='name') | list }}"
+  when: mutt_debug | bool
+
+- name: Load Mutt OS-specific variables
+  ansible.builtin.include_vars: "{{ mutt_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: mutt_vars_file
+    label: "{{ mutt_vars_file }}"
+
+- name: Resolve Mutt accounts
+  ansible.builtin.include_tasks: users.yml
+
+- name: Install Mutt
+  ansible.builtin.include_tasks: install.yml
+  when: mutt_state | default('present') == 'present'
+
+- name: Uninstall Mutt
+  ansible.builtin.include_tasks: uninstall.yml
+  when: mutt_state | default('present') == 'absent'
+
+- name: Teardown Mutt
+  ansible.builtin.include_tasks: teardown.yml
+  when: mutt_state | default('present') == 'teardown'

@@ -1,0 +1,20 @@
+{#
+# cookscodeinc-docker-cleanup.timer.j2 for cookscodeinc.pkgs.docker_ce
+#
+# SPDX-FileCopyrightText: Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#}
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Managed by Ansible. Manual edits will be overwritten.
+[Unit]
+Description=Run the Cook's Code, Inc. Docker cleanup every {{ docker_ce_cleanup_interval }}
+
+[Timer]
+OnBootSec=20min
+OnUnitActiveSec={{ docker_ce_cleanup_interval }}
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

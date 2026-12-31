@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+vagrant_state: present
+
+# Domain Configurations
+vagrant_top_level_domain: "com"
+vagrant_second_level_domain: "example"
+vagrant_domain_name: "{{ vagrant_second_level_domain }}.{{ vagrant_top_level_domain }}"
+
+# The virtual machines the role knows; a run makes only those that vagrant_enabled_boxes names. One entry per machine:
+#   vagrant_vm_name: default-server     name in Vagrant and VirtualBox, and the host name
+#   vagrant_box: debian/bookworm64      Vagrant box
+#   vagrant_box_version: ">= 0"         box version (left out: any)
+#   vagrant_os_family: debian           debian, ubuntu, redhat, arch or suse: how the guest gets its kernel headers
+#   vagrant_memory_mb: 2048             memory in MB
+#   vagrant_cpus: 1                     processors
+#   vagrant_gui_enabled: false          open the VirtualBox window
+#   vagrant_network_type: nat           nat (Vagrant's own network) or public_network (bridged, with the next three)
+#   vagrant_ip: 192.0.2.25              the machine's address (public_network)
+#   vagrant_netmask: 255.255.255.0      its netmask (public_network)
+#   vagrant_bridge: eth0                the host's network card (public_network)
+#   vagrant_forwarded_ports: []         ports of the host that lead to the machine: {guest: 80, host: 8080}
+#   vagrant_build_dir: /vagrant_builds/default-server   folder of the Vagrantfile, under the user's home
+#   vagrant_admin_user: admin           account with sudo and your SSH key (left out: none is made)
+#   vagrant_roles: []                   roles written into provision.yml beside the Vagrantfile
+vagrant_vms:
+  - vagrant_vm_name: "default-server"
+    vagrant_box: "debian/bookworm64"
+    vagrant_box_version: ">= 0"
+    vagrant_os_family: "debian"
+    vagrant_memory_mb: 2048
+    vagrant_cpus: 1
+    vagrant_gui_enabled: false
+    vagrant_network_type: "nat"
+    vagrant_build_dir: "/vagrant_builds/default-server"
+    vagrant_admin_user: "admin"
+  # "ubuntu/noble64" # (Ubuntu 24.04)
+  - vagrant_vm_name: "default-workstation"
+    vagrant_box: "ubuntu/jammy64" # (Ubuntu 22.04)
+    vagrant_box_version: ">= 0"
+    vagrant_os_family: "ubuntu"
+    vagrant_memory_mb: 4096
+    vagrant_cpus: 2
+    vagrant_gui_enabled: true
+    vagrant_network_type: "nat"
+    vagrant_build_dir: "/vagrant_builds/default-workstation"
+    vagrant_admin_user: "admin"
+
+# The selector: the names (vagrant_vm_name) of the machines a run makes.
+# This is what you override in your playbook or env vars
+# By default, it's empty so nothing happens by accident
+vagrant_enabled_boxes: []
+vagrant_debug: false

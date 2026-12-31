@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# HashiCorp's apt repository (Debian family); other families use their own repositories.
+- name: Install gpg, which reads the key
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: [gnupg]
+    pkg_manager_state: present
+    pkg_manager_update_cache: true
+
+- name: Download HashiCorp GPG Key (Armored)
+  become: true
+  ansible.builtin.get_url:
+    url: "{{ vagrant_repo_key_url }}"
+    dest: "{{ vagrant_repo_key_download }}"
+    mode: "0644"
+
+- name: Dearmor HashiCorp GPG Key
+  become: true
+  ansible.builtin.shell: |
+    set -o pipefail
+    cat {{ vagrant_repo_key_download }} | gpg --dearmor > {{ vagrant_repo_keyring }}
+  args:
+    executable: /bin/bash
+    creates: "{{ vagrant_repo_keyring }}"
+
+- name: Add HashiCorp Repository
+  become: true
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [arch=amd64 signed-by={{ vagrant_repo_keyring }}]
+      {{ vagrant_repo_url }}
+      {{ ansible_distribution_release }}
+      main
+    state: present
+    filename: hashicorp
+    update_cache: true

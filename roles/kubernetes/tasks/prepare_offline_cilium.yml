@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require explicit controller-only Cilium preparation approval
+  ansible.builtin.assert:
+    that:
+      - not ansible_check_mode
+      - kubernetes_offline_cilium_prepare_approved | bool
+      - ansible_play_hosts_all == ["localhost"]
+      - inventory_hostname == "localhost"
+      - ansible_connection == "local"
+      - kubernetes_offline_cilium_contract is mapping
+
+- name: Build the exact reviewed offline Cilium manifest and image archive
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "-I"
+      - "-B"
+      - "{{ role_path }}/files/kubernetes_cilium_prepare.py"
+      - "{{ kubernetes_offline_cilium_contract | to_json }}"
+  become: false
+  register: kubernetes_offline_cilium_preparation
+  changed_when: (kubernetes_offline_cilium_preparation.stdout | from_json).changed | bool
+
+- name: Record the offline Cilium preparation result
+  ansible.builtin.set_fact:
+    kubernetes_offline_cilium_prepared_receipt: "{{ kubernetes_offline_cilium_preparation.stdout | from_json }}"

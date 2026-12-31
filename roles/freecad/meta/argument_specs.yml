@@ -1,0 +1,79 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Installs or removes FreeCAD from the official release AppImage."
+    description: >-
+      Downloads the official FreeCAD Linux AppImage of freecad_version, checks its SHA-256, unpacks it under
+      freecad_install_dir, puts freecad, FreeCAD, freecadcmd and FreeCADCmd commands in freecad_bin_dir and a
+      menu entry in /usr/local/share/applications, and proves that freecadcmd runs headless. absent and
+      teardown remove everything the role created and nothing else.
+    author: "Jared W. Cook"
+    options:
+      # -------------------------------------------------------------------------
+      # Lifecycle
+      # -------------------------------------------------------------------------
+      freecad_state:
+        type: "str"
+        default: "present"
+        choices: ["present", "absent", "teardown"]
+        description: "present installs; absent and teardown remove the commands and menu entry the role wrote,
+          the install directory with every unpacked version, and the directories the role created."
+
+      # -------------------------------------------------------------------------
+      # Release
+      # -------------------------------------------------------------------------
+      freecad_version:
+        type: "str"
+        default: "26.3"
+        description: "FreeCAD release to install. The role knows the AppImage checksums of the versions in
+          vars/main.yml (freecad_known_checksums); for another version set freecad_appimage_checksum too."
+
+      freecad_download_url:
+        type: "str"
+        default: "https://github.com/FreeCAD/FreeCAD/releases/download"
+        description: "Base URL of the release assets; the AppImage is
+          <url>/<version>/FreeCAD_<version>-Linux-<architecture>.AppImage. A file:// URL on the host works."
+
+      freecad_appimage_checksum:
+        type: "str"
+        default: ""
+        description: "SHA-256 of the AppImage for this host's architecture as sha256:<hex>. Empty uses the
+          role's own list; the run fails before downloading if no checksum is known."
+
+      # -------------------------------------------------------------------------
+      # Placement
+      # -------------------------------------------------------------------------
+      freecad_install_dir:
+        type: "path"
+        default: "/opt/freecad"
+        description: "Directory the role owns: the unpacked AppImage per version and the role's record. The
+          role refuses an existing directory it did not create and removes other versions it finds there."
+
+      freecad_bin_dir:
+        type: "path"
+        default: "/usr/local/bin"
+        description: "Directory for the freecad, FreeCAD, freecadcmd and FreeCADCmd commands. The role never
+          replaces a file there that it did not write."
+
+      freecad_desktop_entry:
+        type: "bool"
+        default: true
+        description: "Install a menu entry (FreeCAD <version>) in /usr/local/share/applications; false removes
+          the role's entry."
+
+      # -------------------------------------------------------------------------
+      # Distribution package and proof
+      # -------------------------------------------------------------------------
+      freecad_remove_distro_package:
+        type: "bool"
+        default: false
+        description: "Purge the distribution's own FreeCAD packages (for example freecad 0.19 on Ubuntu
+          22.04). absent and teardown never reinstall them."
+
+      freecad_verify:
+        type: "bool"
+        default: true
+        description: "After installing, run freecadcmd headless (make a Part box and save it) and fail if
+          that does not work."

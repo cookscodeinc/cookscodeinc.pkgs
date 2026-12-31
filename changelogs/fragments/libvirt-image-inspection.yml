@@ -1,0 +1,5 @@
+---
+minor_changes:
+  - >-
+    libvirt - Add opt-in image inspection tools for the connected controller
+    without expanding the isolated guest package bundle.

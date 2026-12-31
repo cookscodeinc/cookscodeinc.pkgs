@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display rust role state
+  ansible.builtin.debug:
+    msg:
+      state: "{{ rust_state }}"
+      users: "{{ rust_users | default([]) | map(attribute='name') | list }}"
+  when: rust_debug | bool
+
+- name: Load Rust OS-specific variables
+  ansible.builtin.include_vars: "{{ rust_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: rust_vars_file
+    label: "{{ rust_vars_file }}"
+
+- name: Resolve Rust accounts
+  ansible.builtin.include_tasks: users.yml
+
+- name: Install Rust
+  ansible.builtin.include_tasks: install.yml
+  when: rust_state | default('present') == 'present'
+
+- name: Uninstall Rust
+  ansible.builtin.include_tasks: uninstall.yml
+  when: rust_state | default('present') == 'absent'
+
+- name: Teardown Rust
+  ansible.builtin.include_tasks: teardown.yml
+  when: rust_state | default('present') == 'teardown'

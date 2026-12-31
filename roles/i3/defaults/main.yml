@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+i3_state: present
+
+# Existing local accounts whose home directories this role manages.
+i3_users:
+  - name: "{{ ansible_user | default(ansible_user_id) }}"
+
+i3_video_ports:
+  - DP-1
+
+# Options: demnu, rofi, wofi
+i3_application_launcher: rofi
+i3_debug: false

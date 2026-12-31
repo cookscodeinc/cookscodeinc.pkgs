@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# light-locker locks by switching to a lightdm greeter on a separate display (VT). On one workstation (NVIDIA,
+# 2026-12-16) the switch back to the desktop's display after unlocking left a black screen. xfce4-screensaver locks
+# inside the running session, so there is no display switch. Xfce's lock command (xflock4), the idle lock and the
+# lock before sleep use it once light-locker is gone; the new locker starts at the next login.
+- name: Install the in-session screen locker
+  ansible.builtin.package:
+    name: "{{ xfce_screen_locker_pkg_names }}"
+    state: present
+  become: true
+
+- name: Remove the screen locker that switches to a separate display
+  ansible.builtin.package:
+    name: "{{ xfce_vt_locker_pkg_names }}"
+    state: absent
+  become: true

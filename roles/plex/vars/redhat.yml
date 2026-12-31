@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+plex_os_pkg_names:
+  - plexmediaserver
+plex_os_service: plexmediaserver
+plex_os_user_groups:
+  - render
+plex_os_data_dir: /var/lib/plexmediaserver
+plex_os_redhat_baseurl: "https://repo.plex.tv/rpm/"
+plex_os_redhat_gpgkey: "https://downloads.plex.tv/plex-keys/PlexSign.v2.key"

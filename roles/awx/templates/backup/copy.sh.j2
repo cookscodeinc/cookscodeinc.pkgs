@@ -1,0 +1,25 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Fetches the newest dump of AWX's database. It counts only when its checksum is right. The oldest above {{ awx_copy_keep }} go.
+set -euo pipefail
+umask 077
+folder={{ awx_copy_folder | quote }}
+{% if awx_copy_mount | length > 0 %}
+mountpoint -q {{ awx_copy_mount | quote }} || { echo {{ (awx_copy_mount ~ " is not mounted, so nothing was copied.") | quote }} >&2; exit 1; }
+{% endif %}
+mkdir -p "$folder"
+part=$(mktemp "$folder/.part.XXXXXX")
+trap 'rm -f -- "$part"' EXIT
+ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -i /etc/awx-copy/key -o StrictHostKeyChecking=yes \
+    -o UserKnownHostsFile=/etc/awx-copy/known_hosts -o ConnectTimeout=20 {{ (awx_copy_account ~ "@" ~ awx_copy_address) | quote }} | {
+    read -r name size sum
+    [[ $name =~ ^awx-[0-9]{8}T[0-9]{6}Z[.]dump$ && $size =~ ^[0-9]{1,15}$ && $sum =~ ^[0-9a-f]{64}$ ]] || { echo "An answer that is no dump." >&2; exit 1; }
+    [ ! -e "$folder/$name" ] || { cat > /dev/null; echo "$folder/$name is here already."; exit 0; }
+    read -r all free < <(df --output=size,avail --block-size=1 "$folder" | tail -n 1)
+    (((free - size) * 100 / all >= {{ awx_copy_free_percent | int }})) || { echo "Too little space for $name: {{ awx_copy_free_percent | int }} percent have to stay free." >&2; exit 1; }
+    head -c "$size" > "$part"
+    [ "$(sha256sum < "$part" | cut -d ' ' -f 1)" = "$sum" ] || { echo "$name did not arrive whole." >&2; exit 1; }
+    mv -- "$part" "$folder/$name"
+    echo "$folder/$name"
+}
+find "$folder" -maxdepth 1 -name 'awx-*.dump' | sort -r | tail -n +{{ awx_copy_keep | int + 1 }} | while read -r old; do rm -f -- "$old"; done

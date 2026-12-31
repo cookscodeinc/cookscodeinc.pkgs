@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+tailscale_service: "{{ tailscale_os_service | default('tailscaled') }}"
+
+tailscale_directory:
+  default: "{{ tailscale_os_directory.default | default('/etc/default') }}"
+  state: "{{ tailscale_os_directory.state | default('/var/lib/tailscale') }}"
+
+tailscale_file:
+  script: /tmp/tailscale-install.sh
+  tailscaled: "{{ tailscale_directory.default }}/tailscaled"
+
+tailscale_pkg_names: "{{ tailscale_os_pkg_names | default(['tailscale']) }}"
+
+# The wanted settings as `tailscale up` / `tailscale set` flags.
+__tailscale_settings_argv: >-
+  {{ ['--accept-dns=' ~ (tailscale_accept_dns | bool | lower),
+      '--accept-routes=' ~ (tailscale_accept_routes | bool | lower),
+      '--advertise-exit-node=' ~ (tailscale_advertise_exit_node | bool | lower),
+      '--ssh=' ~ (tailscale_enable_ssh | bool | lower),
+      '--advertise-routes=' ~ (tailscale_advertise_routes | join(','))]
+     + (['--hostname=' ~ tailscale_hostname] if tailscale_hostname | length > 0 else []) }}
+
+# The routes the daemon advertises when the settings are applied (an exit node advertises both default routes).
+__tailscale_wanted_routes: >-
+  {{ (tailscale_advertise_routes + (['0.0.0.0/0', '::/0'] if tailscale_advertise_exit_node | bool else []))
+     | map('lower') | sort | unique }}
+
+# Whether the daemon's current settings (tailscale debug prefs) differ from the wanted ones.
+__tailscale_settings_differ: >-
+  {{ (tailscale_prefs.CorpDNS | default(true) | bool) != (tailscale_accept_dns | bool)
+     or (tailscale_prefs.RouteAll | default(false) | bool) != (tailscale_accept_routes | bool)
+     or (tailscale_prefs.RunSSH | default(false) | bool) != (tailscale_enable_ssh | bool)
+     or (tailscale_prefs.AdvertiseRoutes | default([], true) | map('lower') | sort | unique | list)
+        != (__tailscale_wanted_routes | list)
+     or (tailscale_hostname | length > 0 and tailscale_prefs.Hostname | default('') != tailscale_hostname) }}
+
+# The daemon is set to another control server than tailscale_login_server (for example Tailscale's own, or an older
+# address): tailscale up then refuses to change --login-server without --force-reauth.
+__tailscale_signed_in_elsewhere: >-
+  {{ tailscale_login_server | length > 0
+     and (tailscale_prefs.ControlURL | default('') | length > 0)
+     and (tailscale_prefs.ControlURL | regex_replace('/+$', ''))
+         != (tailscale_login_server | regex_replace('/+$', '')) }}

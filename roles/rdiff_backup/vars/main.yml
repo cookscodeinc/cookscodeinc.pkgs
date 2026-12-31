@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The names the tasks use, from the rdiff_backup_os_* names in vars/<os_family>.yml.
+rdiff_backup_pkg_names: "{{ rdiff_backup_os_pkg_names | default([]) }}"

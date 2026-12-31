@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The primary list evaluated by the package tasks: the command-line packages, and the graphical programs when
+# media_base_gui is true. _media_base_pkg_names_override replaces the whole list.
+media_base_pkg_names: >-
+  {{
+    _media_base_pkg_names_override |
+      default(
+        (media_base_os_cli_pkg_names | default([]))
+          + (media_base_os_gui_pkg_names | default([]) if media_base_gui | bool else [])
+      )
+  }}

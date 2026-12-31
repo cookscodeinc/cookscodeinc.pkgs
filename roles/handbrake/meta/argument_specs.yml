@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure handbrake role inputs."
+    options:
+      handbrake_state:
+        type: "str"
+        description: "Requested lifecycle state: install (and on Debian build libdvdcss2), remove the packages and
+          the libdvdcss2 build, or also purge their configuration and the libdvd-pkg build directory."
+        default: "present"
+        choices: ["present", "absent", "teardown"]
+      handbrake_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

@@ -1,0 +1,82 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Installs or removes UltiMaker Cura from the official release AppImage."
+    description: >-
+      Picks the UltiMaker Cura release for this host (ultimaker_cura_version, or the one listed for its release in
+      ultimaker_cura_version_map), refuses a release the host's C library cannot run, downloads the official
+      Linux AppImage, checks its SHA-256, unpacks it under ultimaker_cura_install_dir, puts cura, ultimaker-cura
+      and CuraEngine commands in ultimaker_cura_bin_dir and a menu entry in /usr/local/share/applications, and
+      proves that CuraEngine slices a model headless. absent and teardown remove everything the role created and
+      nothing else.
+    author: "Jared W. Cook"
+    options:
+      # -------------------------------------------------------------------------
+      # Lifecycle
+      # -------------------------------------------------------------------------
+      ultimaker_cura_state:
+        type: "str"
+        default: "present"
+        choices: ["present", "absent", "teardown"]
+        description: "present installs; absent and teardown remove the commands and menu entry the role wrote,
+          the install directory with every unpacked version, and the directories the role created."
+
+      # -------------------------------------------------------------------------
+      # Release
+      # -------------------------------------------------------------------------
+      ultimaker_cura_version:
+        type: "str"
+        default: ""
+        description: "UltiMaker Cura release to install. Empty uses the version listed for this host's release in
+          ultimaker_cura_version_map (vars/main.yml). The role knows the checksums and C library needs of the
+          versions in ultimaker_cura_known_releases; for another version set ultimaker_cura_appimage_checksum."
+
+      ultimaker_cura_download_url:
+        type: "str"
+        default: "https://github.com/Ultimaker/Cura/releases/download"
+        description: "Base URL of the release assets; the AppImage is
+          <url>/<version>/UltiMaker-Cura-<version>-linux-X64.AppImage. A file:// URL on the host works."
+
+      ultimaker_cura_appimage_checksum:
+        type: "str"
+        default: ""
+        description: "SHA-256 of the AppImage as sha256:<hex>. Empty uses the role's own list; the run fails
+          before downloading if no checksum is known."
+
+      # -------------------------------------------------------------------------
+      # Placement
+      # -------------------------------------------------------------------------
+      ultimaker_cura_install_dir:
+        type: "path"
+        default: "/opt/ultimaker-cura"
+        description: "Directory the role owns: the unpacked AppImage per version and the role's record. The role
+          refuses an existing directory it did not create and removes other versions it finds there."
+
+      ultimaker_cura_bin_dir:
+        type: "path"
+        default: "/usr/local/bin"
+        description: "Directory for the cura, ultimaker-cura and CuraEngine commands. The role never replaces a
+          file there that it did not write."
+
+      ultimaker_cura_desktop_entry:
+        type: "bool"
+        default: true
+        description: "Install a menu entry (UltiMaker Cura <version>) in /usr/local/share/applications; false
+          removes the role's entry."
+
+      # -------------------------------------------------------------------------
+      # Distribution package and proof
+      # -------------------------------------------------------------------------
+      ultimaker_cura_remove_distro_package:
+        type: "bool"
+        default: false
+        description: "Purge the distribution's own Cura packages (for example cura 4.13 on Ubuntu 22.04).
+          absent and teardown never reinstall them."
+
+      ultimaker_cura_verify:
+        type: "bool"
+        default: true
+        description: "After installing, slice a 20 mm cube to G-code with CuraEngine and fail if that does not
+          work."

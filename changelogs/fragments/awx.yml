@@ -1,0 +1,24 @@
+---
+minor_changes:
+  - >-
+    awx - the role installs AWX: Ascender 25.7.3, the maintained build, with its operator at one pinned commit, on a Kubernetes that is
+    there: regular Kubernetes, or K3s with ``awx_kubernetes: k3s``. It names everything in the way in one list (``awx_look_only`` for the
+    settings alone), ends when the administrator is signed in, dumps the database every night, and can be stopped (``absent``) or removed
+    with its data (``teardown``, confirmed by name). It can go back to a dump (``awx_restore_file``), also on the other kind of
+    Kubernetes, have the dumps copied to another machine (``awx_copy_host``) and keep a socket for a proxy on another machine
+    (``awx_door_host``).
+  - >-
+    awx - AWX runs your Ansible (``awx_jobs_state``): the project from your Git server, its inventory, the sign-ins, the image and one
+    button for each entry of ``awx_buttons`` are written into AWX, and its key is put on the machines in ``awx_machines``. The sudo
+    password is asked for at every start. For AWX in a closed VM the machine around it opens a way to the Git server and to those machines
+    only (``awx_jobs_host``). ``absent`` takes the key and the sign-ins away.
+bugfixes:
+  - >-
+    awx - the nightly dump, and going back to a dump, no longer hang for ever once a dump is larger than about 1 MB. A dump that hangs for
+    another reason fails after two hours, so that the next night has one again.
+  - >-
+    awx - going back to a dump works also after AWX has run jobs. PostgreSQL refused it then, because the tables with the events of the jobs
+    have partitions. Nothing was lost, but nothing went back either. The role now also says why a dump did not go back.
+  - >-
+    awx - the role waits until AWX's operator has finished with other settings, and clears the finished job of the database before, at which
+    the operator failed in every run after such a change.

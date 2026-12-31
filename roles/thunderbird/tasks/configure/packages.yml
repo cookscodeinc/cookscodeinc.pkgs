@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Debian family. A wanted package that is still the distribution's build (Ubuntu's snap transitional package, or
+# Debian's or Ubuntu 22.04's real build) is removed first, then the wanted packages are installed; the pin makes
+# Mozilla's version the candidate. Mozilla's packages that are already installed are left as they are: updates
+# come through apt (and unattended-upgrades when thunderbird_unattended_upgrades).
+- name: Find out which Thunderbird packages are installed
+  ansible.builtin.include_tasks: configure/installed.yml
+
+- name: Remove the distribution's Thunderbird packages that Mozilla's replace
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ thunderbird_pkg_names | intersect(thunderbird_foreign_installed) }}"
+    pkg_manager_state: absent
+    pkg_manager_remove_level: standard
+  when: thunderbird_pkg_names | intersect(thunderbird_foreign_installed) | length > 0
+
+- name: Install Thunderbird from Mozilla's repository
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.pkg_manager
+  vars:
+    pkg_manager_pkgs: "{{ thunderbird_pkg_names | difference(thunderbird_mozilla_installed) }}"
+    pkg_manager_state: present
+    pkg_manager_update_cache: true
+  when: thunderbird_pkg_names | difference(thunderbird_mozilla_installed) | length > 0
+
+- name: Find out which Thunderbird packages are installed now
+  ansible.builtin.include_tasks: configure/installed.yml
+
+- name: Require Mozilla's build of every wanted package
+  ansible.builtin.assert:
+    that:
+      - thunderbird_pkg_names | difference(thunderbird_mozilla_installed) | length == 0
+    fail_msg: >-
+      {{ thunderbird_pkg_names | difference(thunderbird_mozilla_installed) }} are not installed from Mozilla's
+      repository ({{ thunderbird_apt_url }}). Installed: {{ thunderbird_installed }}. Check that the
+      repository has them (language codes as Mozilla names them) and `apt-cache policy` on the host.
+    quiet: true

@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+minor_changes:
+  - >-
+    common_base, desktop_base, dev_base, media_base, server_base, business_base, cad_base - Add <role>_gui
+    (default true) and <role>_gui_packages: graphical programs are installed only when the switch is on, so one
+    role serves workstations (everything) and servers (command-line list only). Removal covers both lists.

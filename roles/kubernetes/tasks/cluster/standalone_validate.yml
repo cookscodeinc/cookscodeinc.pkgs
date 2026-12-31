@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Verify CRI readiness and default runtime configuration
+  ansible.builtin.assert:
+    that:
+      - kubernetes_standalone_info is mapping
+      - >-
+        (kubernetes_standalone_info.status.conditions
+        | selectattr("type", "equalto", "RuntimeReady") | list | length) == 1
+      - >-
+        (kubernetes_standalone_info.status.conditions
+        | selectattr("type", "equalto", "RuntimeReady") | first).status is sameas true
+      - kubernetes_standalone_info.config.containerd.defaultRuntimeName == "runc"
+      - kubernetes_standalone_info.config.containerd.runtimes.runc.runtimeType == "io.containerd.runc.v2"
+      - kubernetes_standalone_info.config.containerd.runtimes.runc.options.SystemdCgroup is sameas true
+    fail_msg: "The live CRI must be ready and use the default runc runtime with systemd cgroups."
+    quiet: true
+  no_log: true

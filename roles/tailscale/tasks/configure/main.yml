@@ -1,0 +1,105 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Deploy Tailscale template
+  ansible.builtin.template:
+    src: "tailscaled.j2"
+    dest: "{{ tailscale_file.tailscaled }}"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: Restart tailscale service
+
+- name: Apply a changed daemon configuration before joining
+  ansible.builtin.meta: flush_handlers
+
+- name: Ensure the Tailscale daemon runs now and at boot
+  ansible.builtin.service:
+    name: "{{ tailscale_service }}"
+    state: started
+    enabled: true
+  become: true
+
+- name: Read whether this machine is on the tailnet
+  ansible.builtin.include_tasks: "../status.yml"
+
+# Joining: only when the machine is not on the tailnet (or is signed in to another control server). The key goes
+# through a root-only file (tailscale up --auth-key=file:...), never on the command line, and the file is removed
+# afterwards whatever happens. A Headscale join key is single use: the caller makes one only for this case.
+- name: Join the tailnet
+  when:
+    - not (tailscale_joined | bool)
+    - tailscale_auth_key | default('', true) | length > 0
+  block:
+    - name: Make a root-only file for the join key
+      ansible.builtin.tempfile:
+        state: file
+        prefix: "tailscale-join."
+      register: __tailscale_key_file
+      become: true
+
+    - name: Write the join key to it
+      ansible.builtin.copy:
+        content: "{{ tailscale_auth_key }}"
+        dest: "{{ __tailscale_key_file.path }}"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      become: true
+
+    - name: Authenticate and configure Tailscale (non-interactive)
+      ansible.builtin.command:
+        argv: "{{ __tailscale_up_argv }}"
+      vars:
+        __tailscale_up_argv: >-
+          {{ ['tailscale', 'up', '--reset', '--timeout=' ~ tailscale_up_timeout,
+              '--auth-key=file:' ~ __tailscale_key_file.path]
+             + (['--login-server=' ~ tailscale_login_server] if tailscale_login_server | length > 0 else [])
+             + (['--force-reauth'] if __tailscale_signed_in_elsewhere | bool else [])
+             + __tailscale_settings_argv
+             + (tailscale_up_extra_flags | split if tailscale_up_extra_flags | length > 0 else []) }}
+      register: tailscale_auth_result
+      changed_when: tailscale_auth_result.rc == 0
+      become: true
+  always:
+    - name: Remove the join key file
+      ansible.builtin.file:
+        path: "{{ __tailscale_key_file.path }}"
+        state: absent
+      when: __tailscale_key_file.path is defined
+      become: true
+
+- name: Report a machine that cannot join without a key
+  ansible.builtin.debug:
+    msg: >-
+      {{ inventory_hostname }} is not on the tailnet and no tailscale_auth_key was given, so it was not joined.
+  when:
+    - not (tailscale_joined | bool)
+    - tailscale_auth_key | default('', true) | length == 0
+
+# Settings on a machine already on the tailnet: `tailscale set` changes them without signing in again, and only when
+# the daemon's current settings differ from the wanted ones.
+- name: Apply changed settings to a machine already on the tailnet
+  ansible.builtin.command:
+    argv: "{{ ['tailscale', 'set'] + __tailscale_settings_argv }}"
+  when:
+    - tailscale_joined | bool
+    - __tailscale_settings_differ | bool
+  changed_when: true
+  become: true
+
+- name: Read the state after joining
+  ansible.builtin.include_tasks: "../status.yml"
+  when: tailscale_auth_result.rc is defined
+
+- name: Require the machine to be on the tailnet after joining
+  ansible.builtin.assert:
+    that: tailscale_joined | bool
+    fail_msg: >-
+      tailscale up finished but the daemon reports {{ tailscale_backend_state | default('nothing') }}; check
+      {{ tailscale_login_server | default('the control server', true) }} and `tailscale status` on
+      {{ inventory_hostname }}.
+    quiet: true
+  when: tailscale_auth_result.rc is defined

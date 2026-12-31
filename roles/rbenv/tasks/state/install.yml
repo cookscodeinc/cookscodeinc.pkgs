@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ====================================================================
+# PHASE 1: BUILD PACKAGES (ruby-build compiles Ruby from source)
+# ====================================================================
+- name: Install the packages rbenv and ruby-build need
+  ansible.builtin.package:
+    name: "{{ rbenv_dep_pkg_names }}"
+    state: present
+  become: true
+
+# ====================================================================
+# PHASE 2: RBENV AND PLUGINS FOR THE DESKTOP USER
+# ====================================================================
+- name: Configure rbenv
+  ansible.builtin.include_tasks: ../configure/main.yml
+  when: sudo_user != "root"

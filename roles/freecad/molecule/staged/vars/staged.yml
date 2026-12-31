@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Controller copy of the release AppImage (FreeCAD_<version>-Linux-<architecture>.AppImage).
+freecad_staged_appimage: "{{ lookup('ansible.builtin.env', 'FREECAD_STAGED_APPIMAGE') }}"
+freecad_staged_version: "26.3"
+
+# Target paths and account used only by this scenario.
+freecad_staged_dir: "/opt/freecad-staged"
+freecad_staged_user: "freecad-staged-user"
+freecad_staged_note: "/var/lib/freecad-staged-before.json"
+
+# Role setting for the staged copy (play vars, above the role defaults): the same file layout as the release page.
+freecad_download_url: "file://{{ freecad_staged_dir }}"

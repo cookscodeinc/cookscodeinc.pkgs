@@ -1,0 +1,8 @@
+---
+major_changes:
+  - >-
+    dhcpd - rebuilt on ISC Kea (ISC DHCP is end of life): ``kea-dhcp4`` with the pool, router, DNS servers, domain and
+    search domains, NTP servers, extra options and fixed addresses; ``kea-dhcp-ddns`` for TSIG-signed dynamic DNS
+    updates to BIND; a hot-standby pair through the HA hook and ``kea-ctrl-agent``. Each file is checked with Kea's
+    ``-t`` before it replaces the live one; the old ``isc-dhcp-server`` package is removed. ISC-only variables
+    (``dhcpd_dydns_update_style``, ``dhcpd_netmask``) are gone.

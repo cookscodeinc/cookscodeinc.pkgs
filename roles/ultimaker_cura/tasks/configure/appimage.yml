@@ -1,0 +1,108 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The AppImage is downloaded with its checksum checked, unpacked with its own --appimage-extract (no FUSE
+# needed at run time) into a staging directory, then moved into place as <install dir>/<version>. A stamp file
+# with the checksum marks a finished installation; the AppImage file itself is not kept.
+- name: Check for a finished installation of this version
+  ansible.builtin.stat:
+    path: "{{ ultimaker_cura_stamp_file }}"
+  register: ultimaker_cura_stamp_stat
+
+- name: Read the installation stamp
+  ansible.builtin.slurp:
+    src: "{{ ultimaker_cura_stamp_file }}"
+  register: ultimaker_cura_stamp_raw
+  when: ultimaker_cura_stamp_stat.stat.exists
+
+- name: Decide whether this version must be installed
+  ansible.builtin.set_fact:
+    ultimaker_cura_needs_install: >-
+      {{ not ultimaker_cura_stamp_stat.stat.exists
+         or (ultimaker_cura_stamp_raw.content | b64decode | from_json).checksum | default('')
+            != ultimaker_cura_checksum }}
+
+- name: Download, check and unpack the UltiMaker Cura AppImage
+  when: ultimaker_cura_needs_install | bool
+  become: true
+  block:
+    - name: Create an empty staging directory
+      ansible.builtin.file:
+        path: "{{ ultimaker_cura_staging_dir }}"
+        state: "{{ ultimaker_cura_staging_state }}"
+        owner: root
+        group: root
+        mode: "0700"
+      loop: ["absent", "directory"]
+      loop_control:
+        loop_var: ultimaker_cura_staging_state
+        label: "{{ ultimaker_cura_staging_dir }} {{ ultimaker_cura_staging_state }}"
+
+    - name: Download the UltiMaker Cura AppImage and check its checksum
+      ansible.builtin.get_url:
+        url: "{{ ultimaker_cura_appimage_url }}"
+        dest: "{{ ultimaker_cura_staging_dir }}/{{ ultimaker_cura_appimage_name }}"
+        checksum: "{{ ultimaker_cura_checksum }}"
+        owner: root
+        group: root
+        mode: "0700"
+        timeout: 60
+
+    - name: Unpack the AppImage
+      ansible.builtin.command:
+        argv: ["{{ ultimaker_cura_staging_dir }}/{{ ultimaker_cura_appimage_name }}", "--appimage-extract"]
+        chdir: "{{ ultimaker_cura_staging_dir }}"
+        creates: "{{ ultimaker_cura_staging_dir }}/squashfs-root/AppRun"
+
+    - name: Make the unpacked files readable by every user
+      ansible.builtin.command:
+        argv: ["chmod", "-R", "u=rwX,go=rX", "{{ ultimaker_cura_staging_dir }}/squashfs-root"]
+      changed_when: true
+
+    - name: Write the installation stamp
+      ansible.builtin.copy:
+        content: >-
+          {{ {'version': ultimaker_cura_selected_version | string, 'checksum': ultimaker_cura_checksum,
+              'url': ultimaker_cura_appimage_url}
+             | to_nice_json(sort_keys=true) }}
+        dest: "{{ ultimaker_cura_staging_dir }}/squashfs-root/.installed.json"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Remove an unfinished copy of this version
+      ansible.builtin.file:
+        path: "{{ ultimaker_cura_version_dir }}"
+        state: absent
+
+    - name: Move the unpacked UltiMaker Cura into place
+      ansible.builtin.command:
+        argv:
+          - "mv"
+          - "--no-target-directory"
+          - "{{ ultimaker_cura_staging_dir }}/squashfs-root"
+          - "{{ ultimaker_cura_version_dir }}"
+      changed_when: true
+
+  always:
+    - name: Remove the staging directory and the downloaded AppImage
+      ansible.builtin.file:
+        path: "{{ ultimaker_cura_staging_dir }}"
+        state: absent
+
+- name: Find other UltiMaker Cura versions in the install directory
+  ansible.builtin.find:
+    paths: "{{ ultimaker_cura_install_dir }}"
+    file_type: directory
+    excludes: ["{{ ultimaker_cura_selected_version | string }}"]
+  register: ultimaker_cura_other_versions
+
+- name: Remove the other UltiMaker Cura versions
+  ansible.builtin.file:
+    path: "{{ ultimaker_cura_other_version.path }}"
+    state: absent
+  become: true
+  loop: "{{ ultimaker_cura_other_versions.files }}"
+  loop_control:
+    loop_var: ultimaker_cura_other_version
+    label: "{{ ultimaker_cura_other_version.path }}"

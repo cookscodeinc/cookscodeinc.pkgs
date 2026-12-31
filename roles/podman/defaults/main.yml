@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+podman_state: present
+podman_debug: false
+
+# Manage the optional OS-packaged Compose provider with Podman.
+podman_manage_compose: false

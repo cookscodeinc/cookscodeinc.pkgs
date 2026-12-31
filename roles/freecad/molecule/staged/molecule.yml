@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Install, repeat (changed=0), remove and teardown with the real FreeCAD AppImage staged on an explicitly
+# supplied disposable Debian-family target (MOLECULE_ALLOW_RUNTIME=1, MOLECULE_TEST_INVENTORY), for targets that
+# cannot reach github.com. FREECAD_STAGED_APPIMAGE names the AppImage on the controller (downloaded from the
+# release page); the role still checks its SHA-256 against its own list. A stand-in distribution package
+# "freecad" 0.19 is installed first to prove PATH precedence and the opt-in removal.
+prerun: false
+ansible:
+  executor:
+    backend: "ansible-playbook"
+    args:
+      ansible_playbook:
+        - "--inventory=${MOLECULE_TEST_INVENTORY}"
+  playbooks:
+    prepare: "prepare.yml"
+    converge: "converge.yml"
+    verify: "verify.yml"
+    side_effect: "side_effect.yml"
+    cleanup: "cleanup.yml"
+scenario:
+  test_sequence:
+    - "prepare"
+    - "converge"
+    - "idempotence"
+    - "verify"
+    - "side_effect"
+    - "cleanup"
+verifier:
+  name: "ansible"

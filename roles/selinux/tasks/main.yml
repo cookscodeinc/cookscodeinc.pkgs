@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display SELinux configuration
+  ansible.builtin.debug:
+    msg: "{{ selinux_state }}"
+  when: selinux_debug | bool
+
+- name: Load SELinux OS-specific variables
+  ansible.builtin.include_vars: "{{ selinux_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: selinux_vars_file
+    label: "Loading variables file: {{ selinux_vars_file }}"
+
+- name: Run the selinux preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
+
+- name: Install SELinux
+  ansible.builtin.include_tasks: state/install.yml
+  when: selinux_state == 'present'
+
+- name: Uninstall SELinux
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: selinux_state == 'absent'
+
+- name: Teardown SELinux
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: selinux_state == 'teardown'

@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# ── PHASE 1: Kea configuration files, each checked by Kea before it is written ─
+- name: Write and check the Kea configuration
+  ansible.builtin.include_tasks: 01_config.yml
+
+# ── PHASE 2: the services this host needs, and none it does not ───────────────
+- name: Run the Kea services
+  ansible.builtin.include_tasks: 02_services.yml
+
+# ── PHASE 3: the generated settings, with dhcpd_debug ─────────────────────────
+- name: Show the generated configuration
+  ansible.builtin.include_tasks: 03_debug.yml
+  when: dhcpd_debug | bool

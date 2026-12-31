@@ -1,0 +1,9 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Hands out the newest dump. The only thing the key of the account {{ awx_copy_account }} may run.
+set -euo pipefail
+newest=$(find {{ awx_backup_folder | quote }} -maxdepth 1 -name 'awx-*.dump' | sort | tail -n 1)
+[ -n "$newest" ] || { echo "There is no dump yet." >&2; exit 1; }
+size=$(stat -c %s "$newest")
+echo "$(basename "$newest") $size $(sha256sum < "$newest" | cut -d ' ' -f 1)"
+exec cat -- "$newest"

@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display lutris role state
+  ansible.builtin.debug:
+    msg: "{{ lutris_state }}"
+  when: lutris_debug | bool
+
+- name: Load Lutris OS-specific variables
+  ansible.builtin.include_vars: "{{ lutris_vars_file }}"
+  with_first_found:
+    - "{{ ansible_distribution | lower }}.yml"
+    - "{{ ansible_os_family | lower }}.yml"
+    - "default.yml"
+  loop_control:
+    loop_var: lutris_vars_file
+    label: "{{ lutris_vars_file }}"
+
+- name: Prepare Lutris repositories for {{ ansible_distribution }}
+  ansible.builtin.include_tasks: "{{ lutris_repo_file }}"
+  with_first_found:
+    - "repo-{{ ansible_distribution | lower }}.yml"
+    - "repo-{{ ansible_os_family | lower }}.yml"
+  loop_control:
+    loop_var: lutris_repo_file
+    label: "{{ lutris_repo_file }}"
+  # Arch doesn't need repo prep, so we skip it
+  when:
+    - lutris_state | default('present') == 'present'
+    - ansible_distribution in ['Ubuntu', 'Debian']
+
+- name: Install Lutris
+  ansible.builtin.include_tasks: install.yml
+  when: lutris_state | default('present') == 'present'
+
+- name: Uninstall Lutris
+  ansible.builtin.include_tasks: uninstall.yml
+  when: lutris_state | default('present') in ['absent', 'teardown']
+
+- name: Remove the Lutris repository
+  ansible.builtin.include_tasks: teardown.yml
+  when:
+    - lutris_state | default('present') == 'teardown'
+    - ansible_distribution in ['Ubuntu', 'Debian']

@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Run the Kea services now and at boot
+  ansible.builtin.service:
+    name: "{{ dhcpd_kea_services[service] }}"
+    state: started
+    enabled: true
+  loop: >-
+    {{ ['dhcp4'] + (['ddns'] if dhcpd_enable_dydns | bool else [])
+       + (['ctrl_agent'] if __dhcpd_ha | bool else []) }}
+  loop_control:
+    loop_var: service
+  become: true
+
+- name: Stop the services this host no longer needs
+  ansible.builtin.service:
+    name: "{{ dhcpd_kea_services[service] }}"
+    state: stopped
+    enabled: false
+  loop: >-
+    {{ ([] if dhcpd_enable_dydns | bool else ['ddns'])
+       + ([] if __dhcpd_ha | bool else ['ctrl_agent']) }}
+  loop_control:
+    loop_var: service
+  failed_when: false
+  become: true

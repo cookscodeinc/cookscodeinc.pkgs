@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Lifecycle execution state for package installation or removal
+tailscale_state: present
+
+# Remote URL targeting the official automated shell installation script
+tailscale_repo_url: https://tailscale.com/install.sh
+
+# The specific UDP port used by Tailscale for peer-to-peer tunnels (default: 41641)
+tailscale_port: 41641
+
+# Extra flags to pass directly to the background service daemon via /etc/default/tailscaled
+tailscale_daemon_extra_flags: ""
+
+# Accept DNS configuration from the tailnet admin console (Set false to prevent Kerberos breaks)
+tailscale_accept_dns: false
+
+# Overrides the automatically discovered system hostname in the admin console dashboard
+tailscale_hostname: ""
+
+# Controls whether this host offers to behave as a full VPN gateway route endpoint
+tailscale_advertise_exit_node: false
+
+# A list of internal private network CIDRs to turn this device into a subnet router
+tailscale_advertise_routes: []
+
+# Pre-authenticated authorization key, used only when the machine is not on the tailnet yet (a Headscale key from
+# cookscodeinc.docker.headscale client_join_key is single use). Passed to tailscale through a root-only file.
+tailscale_auth_key:
+
+# The control server to sign in to. Empty: Tailscale's own. For the company tailnet: the Headscale URL
+# (headscale_server_url, e.g. https://headscale.example.com).
+tailscale_login_server: ""
+
+# Use subnet routes other machines advertise (clients of a subnet router).
+tailscale_accept_routes: false
+
+# How long tailscale up waits for the machine to come up on the tailnet before failing (it otherwise waits forever,
+# for example when the control server cannot be reached).
+tailscale_up_timeout: "60s"
+
+# Custom arbitrary flags passed specifically to the runtime 'tailscale up' execution
+tailscale_up_extra_flags: ""
+
+# Starts the daemon with --no-logs-no-support: no logs or metrics are sent to Tailscale (it then cannot help with
+# support). A daemon flag, set in /etc/default/tailscaled.
+tailscale_no_logs: false
+
+# Enables secure, policy-controlled SSH connectivity directly through the encrypted wire mesh layer
+tailscale_enable_ssh: false

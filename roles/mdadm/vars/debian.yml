@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The monitor (mails or logs a failed disk); mdadm.service itself is masked on current Debian and Ubuntu.
+mdadm_service: "mdmonitor"
+
+mdadm_pkg_names:
+  - mdadm
+
+# Rebuilds the initramfs after mdadm.conf changes, so the arrays assemble at boot under their names.
+mdadm_os_initramfs_command: ["update-initramfs", "-u"]

@@ -1,0 +1,166 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Guard runtime test targets
+  ansible.builtin.import_playbook: "../../../../tests/molecule/runtime-guard.yml"
+
+- name: Remove, refuse a wrong checksum and a foreign command, replace an old version, purge the stand-in, tear down
+  hosts: molecule_targets
+  gather_facts: true
+  become: true
+  any_errors_fatal: true
+  vars_files:
+    - "vars/staged.yml"
+  tasks:
+    - name: Apply the role with state absent
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.freecad"
+      vars:
+        freecad_state: "absent"
+
+    - name: Require that absent removed everything present created
+      ansible.builtin.include_tasks: "tasks/removed.yml"
+
+    - name: Refuse an AppImage whose checksum differs
+      block:
+        - name: Apply the role with an unexpected checksum
+          ansible.builtin.include_role:
+            name: "cookscodeinc.pkgs.freecad"
+          vars:
+            freecad_state: "present"
+            freecad_appimage_checksum: "sha256:{{ '0' * 64 }}"
+
+        - name: The run must not get here
+          ansible.builtin.fail:
+            msg: "The role installed an AppImage with an unexpected checksum."
+      rescue:
+        - name: Require that the failure was the checksum check
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result.msg is search('checksum', ignorecase=true)
+
+    - name: Inspect what the refused run left
+      ansible.builtin.stat:
+        path: "{{ freecad_staged_path }}"
+        get_checksum: false
+      register: freecad_staged_refused
+      loop:
+        - "/opt/freecad/.staging"
+        - "/opt/freecad/{{ freecad_staged_version }}"
+        - /usr/local/bin/freecadcmd
+      loop_control:
+        loop_var: freecad_staged_path
+        label: "{{ freecad_staged_path }}"
+
+    - name: Require that nothing was unpacked or put on PATH
+      ansible.builtin.assert:
+        that:
+          - freecad_staged_refused.results | selectattr('stat.exists') | list | length == 0
+
+    - name: Clean up after the refused run
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.freecad"
+      vars:
+        freecad_state: "absent"
+
+    - name: Require that absent removed what the refused run created
+      ansible.builtin.include_tasks: "tasks/removed.yml"
+
+    - name: Put a command the role did not write where it would put freecadcmd
+      ansible.builtin.copy:
+        content: |
+          #!/bin/sh
+          echo "someone else's freecadcmd"
+        dest: /usr/local/bin/freecadcmd
+        mode: "0755"
+
+    - name: Refuse to replace it
+      block:
+        - name: Apply the role with state present
+          ansible.builtin.include_role:
+            name: "cookscodeinc.pkgs.freecad"
+          vars:
+            freecad_state: "present"
+
+        - name: The run must not get here
+          ansible.builtin.fail:
+            msg: "The role replaced a command it did not write."
+      rescue:
+        - name: Require that the failure was the ownership check
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result.msg is search('were not written by this role')
+
+    - name: Read the foreign command and the install directory
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          /usr/local/bin/freecadcmd
+          if [ ! -e /opt/freecad ]; then echo "no install directory"; fi
+        executable: /bin/bash
+      changed_when: false
+      register: freecad_staged_foreign
+
+    - name: Require that nothing was changed
+      ansible.builtin.assert:
+        that:
+          - freecad_staged_foreign.stdout_lines == ["someone else's freecadcmd", "no install directory"]
+
+    - name: Remove the foreign command
+      ansible.builtin.file:
+        path: /usr/local/bin/freecadcmd
+        state: absent
+
+    - name: Install, then leave an older version behind in the install directory
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.freecad"
+      vars:
+        freecad_state: "present"
+        freecad_verify: false
+
+    - name: Create an older version directory
+      ansible.builtin.file:
+        path: /opt/freecad/1.1
+        state: directory
+        mode: "0755"
+
+    - name: Put a file in it
+      ansible.builtin.copy:
+        content: "older version\n"
+        dest: /opt/freecad/1.1/AppRun
+        mode: "0755"
+
+    - name: Apply the role again, purging the distribution's package
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.freecad"
+      vars:
+        freecad_state: "present"
+        freecad_remove_distro_package: true
+
+    - name: Read what is left of the older version and the distribution's package
+      ansible.builtin.shell:
+        cmd: |
+          set -u
+          test -e /opt/freecad/1.1 && echo "older version left" || echo "older version removed"
+          dpkg-query -W -f='${Status}\n' freecad 2>/dev/null || echo "freecad not installed"
+          test -e /usr/bin/freecadcmd && echo "/usr/bin/freecadcmd left" || echo "/usr/bin/freecadcmd removed"
+        executable: /bin/bash
+      changed_when: false
+      register: freecad_staged_replaced
+
+    - name: Require that the older version and the distribution's package are gone
+      ansible.builtin.assert:
+        that:
+          - freecad_staged_replaced.stdout_lines[0] == "older version removed"
+          - freecad_staged_replaced.stdout_lines[1] in ["freecad not installed", "deinstall ok config-files",
+            "unknown ok not-installed"]
+          - freecad_staged_replaced.stdout_lines[2] == "/usr/bin/freecadcmd removed"
+
+    - name: Apply the role with state teardown
+      ansible.builtin.include_role:
+        name: "cookscodeinc.pkgs.freecad"
+      vars:
+        freecad_state: "teardown"
+
+    - name: Require that teardown removed everything present created
+      ansible.builtin.include_tasks: "tasks/removed.yml"

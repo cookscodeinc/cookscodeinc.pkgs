@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+minor_changes:
+  - >-
+    thunderbird - Support the Red Hat family (RHEL, Fedora) and Arch Linux with the distribution's thunderbird
+    package, with the settings for each OS family in vars/debian.yml, vars/redhat.yml and vars/archlinux.yml
+    like docker_ce. Mozilla's repository and key on Debian and Ubuntu go through cookscodeinc.utils.repo_add only
+    (the separate key fingerprint step and thunderbird_apt_key_fingerprint are removed), and replacing an
+    installed distribution build goes through cookscodeinc.utils.pkg_manager.

@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Remove the NVIDIA kernel module options file
+  ansible.builtin.file:
+    path: "{{ nvidia_modprobe_file }}"
+    state: absent
+  become: true
+  notify:
+    - "Rebuild the initramfs for the NVIDIA module options"
+    - "Report that the NVIDIA module options need a reboot"

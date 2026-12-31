@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Desktop Base Packages: plain distribution packages for this host's OS family."
+    options:
+      desktop_base_state:
+        type: "str"
+        default: "present"
+        choices:
+          - "present"
+          - "absent"
+          - "teardown"
+        description: "`present` installs; `absent` uninstalls the packages; `teardown` also purges their
+          system-wide configuration."
+      desktop_base_gui:
+        type: "bool"
+        default: true
+        description: "Install the graphical programs too; false installs the command-line packages only (servers)."
+      desktop_base_debug:
+        type: "bool"
+        default: false
+        description: "Display the requested role state without exposing configuration secrets."

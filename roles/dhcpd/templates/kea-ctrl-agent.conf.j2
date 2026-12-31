@@ -1,0 +1,13 @@
+{#- SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook -#}
+{#- SPDX-License-Identifier: AGPL-3.0-or-later -#}
+{#- Kea control agent: the HTTP endpoint the two DHCP servers use for high availability. -#}
+{%- set ctrl_agent = {
+      'http-host': dhcpd_ha_listen_ip,
+      'http-port': dhcpd_ha_port | int,
+      'control-sockets': {'dhcp4': {'socket-type': 'unix', 'socket-name': dhcpd_file.dhcp4_socket}},
+      'loggers': [{'name': 'kea-ctrl-agent', 'output_options': [{'output': 'syslog'}], 'severity': 'INFO'}]} -%}
+{%- if dhcpd_ha_auth_password | length > 0 -%}
+{%-   set _ = ctrl_agent.update({'authentication': {'type': 'basic', 'realm': 'kea-ha',
+        'clients': [{'user': dhcpd_ha_auth_user, 'password': dhcpd_ha_auth_password}]}}) -%}
+{%- endif -%}
+{{ {'Control-agent': ctrl_agent} | to_nice_json(indent=2) }}

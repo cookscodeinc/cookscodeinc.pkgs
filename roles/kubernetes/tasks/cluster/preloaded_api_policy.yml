@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Read the actual local API server static Pod manifest
+  ansible.builtin.slurp:
+    src: "/etc/kubernetes/manifests/kube-apiserver.yaml"
+  become: true
+  register: kubernetes_preloaded_api_manifest
+  no_log: true
+
+- name: Require disabled bootstrap-token authentication in the actual API manifest
+  ansible.builtin.assert:
+    that:
+      - kubernetes_preloaded_api_spec.kind == "Pod"
+      - kubernetes_preloaded_api_spec.metadata.name == "kube-apiserver"
+      - kubernetes_preloaded_api_spec.spec.containers | length == 1
+      - >-
+        kubernetes_preloaded_api_spec.spec.containers[0].command |
+        select("match", "^--enable-bootstrap-token-auth(=|$)") | list ==
+        ["--enable-bootstrap-token-auth=false"]
+    fail_msg: "Unexpected API bootstrap authentication policy; no automatic control-plane rewrite."
+  vars:
+    kubernetes_preloaded_api_spec: "{{ kubernetes_preloaded_api_manifest.content | b64decode | from_yaml }}"
+  no_log: true

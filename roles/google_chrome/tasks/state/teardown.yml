@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure Google Chrome is uninstalled
+  ansible.builtin.include_tasks: uninstall.yml
+
+- name: Remove the downloaded Google Chrome package
+  ansible.builtin.file:
+    path: "{{ google_chrome_file.package }}"
+    state: absent
+  become: true
+
+- name: Purge the Google Chrome packages' configuration (Debian)
+  ansible.builtin.apt:
+    name: "{{ google_chrome_pkg_names | default(['google-chrome-stable']) }}"
+    state: absent
+    purge: true
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+# The package itself adds its repository and key when it is installed.
+- name: Remove the repository, key and settings the package added
+  ansible.builtin.file:
+    path: "{{ google_chrome_leftover }}"
+    state: absent
+  loop:
+    - "/etc/apt/sources.list.d/google-chrome.list"
+    - "/etc/apt/trusted.gpg.d/google-chrome.gpg"
+    - "/etc/yum.repos.d/google-chrome.repo"
+    - "/etc/default/google-chrome"
+  loop_control:
+    loop_var: google_chrome_leftover
+    label: "Removing: {{ google_chrome_leftover }}"
+  become: true

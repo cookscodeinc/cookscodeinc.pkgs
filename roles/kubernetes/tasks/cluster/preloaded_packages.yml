@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require an exact staged package lock
+  ansible.builtin.assert:
+    that:
+      - kubernetes_preloaded_package_versions is mapping
+      - >-
+        kubernetes_preloaded_package_versions.keys() | list | sort ==
+        (kubernetes_pkg_names + ["containerd"]) | sort
+    fail_msg: "Supply exact package versions for the reviewed preloaded runtime and Kubernetes packages."
+
+- name: Read the installed package database
+  ansible.builtin.package_facts:
+    manager: "auto"
+  no_log: true
+
+- name: Require exactly the reviewed installed package version
+  ansible.builtin.assert:
+    that:
+      - kubernetes_locked_package.value is string
+      - kubernetes_locked_package.value | length > 0
+      - >-
+        ansible_facts.packages.get(kubernetes_locked_package.key, []) |
+        map(attribute="version") | list == [kubernetes_locked_package.value]
+    fail_msg: "A preloaded package is absent or differs from the reviewed version."
+  loop: "{{ kubernetes_preloaded_package_versions | dict2items }}"
+  loop_control:
+    loop_var: kubernetes_locked_package
+    label: "{{ kubernetes_locked_package.key }}"
+
+- name: Verify the exact kubeadm binary release
+  ansible.builtin.command:
+    argv: ["kubeadm", "version", "-o", "short"]
+  register: kubernetes_preloaded_kubeadm_version
+  changed_when: false
+  check_mode: false
+
+- name: Require the exact configured kubeadm release
+  ansible.builtin.assert:
+    that:
+      - kubernetes_preloaded_kubeadm_version.stdout | trim == "v" ~ kubernetes_kubernetes_version
+    fail_msg: "The preloaded kubeadm binary does not match the configured release."

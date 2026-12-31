@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+plex_user: plex
+plex_group: plex
+plex_repo_id: "plex"
+plex_repo_name: "Plex Media Server"
+# The names the tasks use, from the plex_os_* names in vars/<os_family>.yml.
+plex_pkg_names: "{{ plex_os_pkg_names | default([]) }}"
+plex_service: "{{ plex_os_service | default('plexmediaserver') }}"
+plex_user_groups: "{{ plex_os_user_groups | default([]) }}"
+plex_data_dir: "{{ plex_os_data_dir | default('/var/lib/plexmediaserver') }}"
+plex_repo_url: "{{ plex_os_repo_url | default('') }}"
+plex_gpg_url: "{{ plex_os_gpg_url | default('') }}"
+plex_codename: "{{ plex_os_codename | default('') }}"
+plex_component: "{{ plex_os_component | default('') }}"
+plex_redhat_baseurl: "{{ plex_os_redhat_baseurl | default('') }}"
+plex_redhat_gpgkey: "{{ plex_os_redhat_gpgkey | default('') }}"

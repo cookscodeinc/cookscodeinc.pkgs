@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Stop XFCE config daemon before editing XML files
+  ansible.builtin.command: xfconfd --quit
+  become: true
+  become_user: "{{ xfce_user }}"
+  failed_when: false
+  changed_when: false
+
+- name: Ensure the Xfce settings channel directory exists
+  ansible.builtin.file:
+    path: "{{ xfce_xfconf_dir }}"
+    state: directory
+    owner: "{{ xfce_user }}"
+    group: "{{ xfce_user }}"
+    mode: "0755"
+  become: true
+
+- name: Deploy Core XFCE XML Configuration Channels
+  ansible.builtin.template:
+    src: "{{ xml_file.src }}"
+    dest: "{{ xfce_xfconf_dir }}/{{ xml_file.dest }}"
+    owner: "{{ xfce_user }}"
+    group: "{{ xfce_user }}"
+    mode: "0644"
+  loop: "{{ xfce_xfconf_files }}"
+  loop_control:
+    loop_var: xml_file
+    label: "{{ xml_file.dest }}"
+  become: true

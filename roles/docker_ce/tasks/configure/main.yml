@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Before the seed: a user that cannot be added must not come between a new daemon.json and the restart for it.
+- name: Include Docker User Group Management Tasks
+  ansible.builtin.include_tasks: "01_groups.yml"
+  when: docker_ce_manage_group | default(true) | bool
+
+- name: Execute Docker seeding tasks
+  ansible.builtin.include_tasks: "02_seed.yml"
+
+- name: Execute Docker service seeding tasks
+  ansible.builtin.include_tasks: "03_service.yml"

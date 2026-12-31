@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display rustup role state
+  ansible.builtin.debug:
+    msg: "{{ rustup_state }}"
+  when: rustup_debug | bool
+
+- name: Run the rustup preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
+
+- name: Collect running user facts
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.general
+    tasks_from: sudo_user_facts.yml
+  when: sudo_user is not defined
+
+# rustup installs into the desktop user's home (~/.cargo, ~/.rustup); a root run has no desktop user to install for.
+- name: Install rustup
+  ansible.builtin.include_tasks: state/install.yml
+  when:
+    - rustup_state == 'present'
+    - sudo_user != "root"
+
+- name: Uninstall rustup
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when:
+    - rustup_state == 'absent'
+    - sudo_user != "root"
+
+- name: Teardown rustup
+  ansible.builtin.include_tasks: state/teardown.yml
+  when:
+    - rustup_state == 'teardown'
+    - sudo_user != "root"

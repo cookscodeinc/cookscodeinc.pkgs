@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The primary list evaluated by the package tasks: the command-line packages, and the graphical programs when
+# dev_base_gui is true. _dev_base_pkg_names_override replaces the whole list.
+dev_base_pkg_names: >-
+  {{
+    _dev_base_pkg_names_override |
+      default(
+        (dev_base_os_cli_pkg_names | default([]))
+          + (dev_base_os_gui_pkg_names | default([]) if dev_base_gui | bool else [])
+      )
+  }}

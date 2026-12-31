@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# teardown: absent, then delete the listed certificates and remove the packages. Certificates not in the list stay.
+- name: Stop renewing first
+  ansible.builtin.include_tasks: "uninstall.yml"
+
+- name: Look for the certbot program
+  ansible.builtin.command:
+    argv: ["sh", "-c", "command -v certbot"]
+  register: certbot_program
+  changed_when: false
+  failed_when: false
+
+- name: Delete each listed certificate
+  ansible.builtin.command:
+    argv: ["certbot", "delete", "--non-interactive", "--cert-name", "{{ certbot_certificate.name }}"]
+  register: certbot_deleted
+  changed_when: certbot_deleted.rc == 0
+  failed_when:
+    - certbot_deleted.rc != 0
+    - "'No certificate found' not in (certbot_deleted.stderr + certbot_deleted.stdout)"
+  loop: "{{ certbot_certificates }}"
+  loop_control:
+    loop_var: certbot_certificate
+    label: "{{ certbot_certificate.name }}"
+  become: true
+  when: certbot_program.rc == 0
+
+- name: Remove certbot and its Cloudflare DNS plugin
+  ansible.builtin.package:
+    name: "{{ certbot_pkg_names }}"
+    state: "absent"
+  become: true

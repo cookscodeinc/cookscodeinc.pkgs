@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Configure uxplay role inputs."
+    options:
+      uxplay_state:
+        type: "str"
+        description: "Requested lifecycle state: install and deploy the toggle script and menu entry, remove the
+          package, or also remove the files the role deployed."
+        default: "present"
+        choices: ["present", "absent", "teardown"]
+      uxplay_desktop_icon:
+        type: "bool"
+        description: "Deploy the application menu entry for the toggle script."
+        default: true
+      uxplay_desktop_gui:
+        type: "str"
+        description: "Desktop environment for the launcher."
+        default: "xfce"
+      uxplay_firewall_backend:
+        type: "str"
+        description: "Firewall backend."
+        default: "ufw"
+      uxplay_firewall_rules:
+        type: "list"
+        description: "Firewall rule mappings."
+        elements: "dict"
+      uxplay_debug:
+        type: "bool"
+        description: "Display the requested role state without exposing configuration secrets."
+        default: false

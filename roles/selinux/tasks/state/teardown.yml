@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The role only installs packages; teardown removes them like uninstall and never disables the kernel policy.
+- name: Remove SELinux packages
+  ansible.builtin.include_tasks: uninstall.yml

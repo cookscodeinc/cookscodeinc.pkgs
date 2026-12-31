@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Display rbenv role state
+  ansible.builtin.debug:
+    msg: "{{ rbenv_state }}"
+  when: rbenv_debug | bool
+
+- name: Load rbenv OS-specific variables
+  ansible.builtin.include_vars: "{{ rbenv_vars_file }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+  loop_control:
+    loop_var: rbenv_vars_file
+    label: "Loading variables file: {{ rbenv_vars_file }}"
+
+- name: Load the rbenv plugin definitions
+  ansible.builtin.include_vars:
+    dir: plugins
+    extensions: ["yml"]
+
+- name: Run the rbenv preflight checks
+  ansible.builtin.import_tasks: preflight/main.yml
+
+- name: Collect running user facts
+  ansible.builtin.include_role:
+    name: cookscodeinc.utils.general
+    tasks_from: sudo_user_facts.yml
+  when: sudo_user is not defined
+
+- name: Install rbenv
+  ansible.builtin.include_tasks: state/install.yml
+  when: rbenv_state == 'present'
+
+- name: Uninstall rbenv
+  ansible.builtin.include_tasks: state/uninstall.yml
+  when: rbenv_state == 'absent'
+
+- name: Teardown rbenv
+  ansible.builtin.include_tasks: state/teardown.yml
+  when: rbenv_state == 'teardown'

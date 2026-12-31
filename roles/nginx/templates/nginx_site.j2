@@ -1,0 +1,159 @@
+{#
+# nginx_site.j2 for cookscodeinc.pkgs
+#
+# SPDX-FileCopyrightText: Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#}
+
+{#-
+# build_client_limit macro
+#
+# The allow and deny lines of a site or location that is restricted; nothing when it is not.
+# tasks/preflight/02_inputs.yml refuses a restricted one without clients.
+#}
+{%- macro build_client_limit(place) -%}
+{% if place.restricted | default(false) %}
+{% for client in place.allowed_ips | default([], true) %}
+allow {{ client }};
+{% endfor %}
+{% if place.allowed_subnet | default('', true) %}
+allow {{ place.allowed_subnet }};
+{% endif %}
+deny all;
+{% endif %}
+{%- endmacro -%}
+
+
+{%- macro build_static_location(site, limit='') -%}
+    location {{ site.location_path | default('/') }} {
+{% if limit %}
+{{ limit | indent(8, true) }}
+{% endif %}
+        autoindex {{ site.autoindex | default('on') }};
+        autoindex_exact_size {{ site.autoindex_exact_size | default('off') }};
+        autoindex_localtime {{ site.autoindex_localtime | default('on') }};
+    }
+{%- endmacro -%}
+
+
+{%- macro build_proxy_location(site, limit='') -%}
+    location {{ site.location_path | default('/') }} {
+{% if limit %}
+{{ limit | indent(8, true) }}
+{% endif %}
+        proxy_pass {{ site.proxy_pass }};
+        proxy_set_header Host $host{% if site.append_port | default(false) %}:$server_port{% endif %};
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+        {# Handle WebSockets for Cockpit #}
+        {% if site.is_websocket | default(false) %}
+        proxy_http_version 1.1;
+        proxy_buffering off;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        {% endif %}
+    }
+{%- endmacro -%}
+
+
+{%- macro build_fastcgi_location(site, path, limit='') -%}
+    location {{ path }} {
+{% if limit %}
+{{ limit | indent(8, true) }}
+{% endif %}
+        include fastcgi_params;
+        fastcgi_split_path_info ^(.+\.php)(/.+)$;
+        fastcgi_pass {{ site.fastcgi_pass }};
+        fastcgi_index index.php;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    }
+{%- endmacro -%}
+
+
+{%- macro build_redirect_location(site) -%}
+    location {{ site.location_path | default('/') }} {
+        return {{ site.redirect_code | default(301) }} {{ site.redirect_target }};
+    }
+{%- endmacro -%}
+
+
+{%- macro build_acme_location(site) -%}
+    location /.well-known/acme-challenge/ {
+        root {{ site.acme_root | default('/var/www/html') }};
+        try_files $uri =404;
+    }
+{%- endmacro -%}
+
+
+{%- macro build_location(location, limit='') -%}
+    {% if location.proxy_pass is defined %}
+{{ build_proxy_location(location, limit) }}
+    {% elif location.redirect_target is defined %}
+{{ build_redirect_location(location) }}
+    {% elif location.fastcgi_pass is defined %}
+{{ build_fastcgi_location(location, location.location_path, limit) }}
+    {% else %}
+{{ build_static_location(location, limit) }}
+    {% endif %}
+{%- endmacro -%}
+
+
+{%- macro build_nginx_site(site) -%}
+    {#
+    # build_nginx_site macro
+    #
+    # One server block per site (role cookscodeinc.pkgs.nginx, entries of nginx_sites).
+    #
+    # Parameters:
+    #   site (dict): one entry of nginx_sites:
+    #     - listen (int): Port to bind the server to (Default: 80).
+    #     - server_name (str): "_" or a name with a dot as given, otherwise "<name>.<nginx_domain_name>".
+    #     - root (str): Absolute filesystem path to the site root (Default: /var/www/html).
+    #     - location_path, autoindex*, proxy_pass, redirect_*, fastcgi_pass: the single location.
+    #     - locations (list): several locations instead, each with location_path and the location keys.
+    #     - restricted, allowed_ips, allowed_subnet: on the site they are written once for the whole server; nginx
+    #       hands them down to every location that has no allow or deny of its own.
+    #
+    # Returns:
+    #   A rendered NGINX server configuration block.
+    #}
+{% set name = site.server_name | default('_') | string %}
+server {
+    listen {{ site.listen | default(80) }};
+    server_name {{ name if (name == '_' or '.' in name or nginx_domain_name | length == 0) else name ~ '.' ~ nginx_domain_name }};
+{% if site.restricted | default(false) %}
+{{ build_client_limit(site) | indent(4, true) }}
+{% endif %}
+{% set serving_files = site.locations | default([site])
+   | rejectattr('proxy_pass', 'defined') | rejectattr('redirect_target', 'defined') | list %}
+{% if serving_files or (site.locations is defined and site.root is defined) %}
+    root {{ site.root | default('/var/www/html') }};
+{% endif %}
+{% if site.locations is defined %}
+{% for location in site.locations %}
+{{ build_location(location, build_client_limit(location)) | indent(4, true) }}
+{% endfor %}
+{% elif site.fastcgi_pass is defined %}
+{{ build_fastcgi_location(site, '~ \\.php$') | indent(4, true) }}
+{% else %}
+{{ build_location(site) | indent(4, true) }}
+{% endif %}
+}
+{%- endmacro -%}
+{{ nginx_marker }}
+# Site "{{ nginx_site.name }}"; edit nginx_sites in the inventory, not this file.
+{{ build_nginx_site(nginx_site) }}

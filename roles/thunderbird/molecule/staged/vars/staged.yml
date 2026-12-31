@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Controller directory (THUNDERBIRD_STAGED_DIR) with:
+#   mozilla/       a copy of Mozilla's repository as published: dists/thunderbird-deb/InRelease (signed by
+#                  Mozilla), main/binary-{amd64,all}/Packages, and the pool .deb files of the version installed
+#   mozilla-key.asc  https://packages.mozilla.org/apt/repo-signing-key.gpg
+#   deps/          the distribution's .deb files Thunderbird needs that the target does not have yet
+thunderbird_staged_source: "{{ lookup('ansible.builtin.env', 'THUNDERBIRD_STAGED_DIR') }}"
+thunderbird_staged_version: "1:162.0~build1"
+
+# Target paths used only by this scenario.
+thunderbird_staged_dir: "/opt/thunderbird-staged"
+thunderbird_staged_state: "/var/lib/thunderbird-staged"
+thunderbird_staged_user: "thunderbird-staged-user"
+# Stand-in for Ubuntu 24.04's snap transitional package and for the snap it installs.
+thunderbird_staged_transitional_version: "2:1snap1-0ubuntu3"
+
+# Role settings for the staged copy (play vars, above the role defaults): the real signed repository and key,
+# read from files on the target.
+thunderbird_apt_url: "file://{{ thunderbird_staged_dir }}/mozilla"
+thunderbird_apt_key_url: "{{ thunderbird_staged_dir }}/mozilla-key.asc"

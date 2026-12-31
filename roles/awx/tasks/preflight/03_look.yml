@@ -1,0 +1,95 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Reads only. For "present" everything that is in the way is named in one list, before anything changes.
+- name: "Read the machine's facts when the play did not"
+  ansible.builtin.setup:
+    gather_subset: ["hardware", "network"]
+  when: ansible_facts["memtotal_mb"] is not defined or ansible_facts["default_ipv4"] is not defined
+
+- name: "Look whether AWX is there"
+  ansible.builtin.command:
+    argv: "{{ awx_kube + ['get', 'ascenders.ascender.ansible.com', awx_name, '--ignore-not-found', '-o', 'name'] }}"
+  become: true
+  register: __awx_there
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: "Look at everything the install needs"
+  when: awx_state == "present"
+  block:
+    - name: "Look at the cluster's nodes"
+      ansible.builtin.command:
+        argv: "{{ awx_cluster + ['get', 'nodes', '-o', 'json'] }}"
+      become: true
+      register: __awx_nodes
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: "Look at the storage classes"
+      ansible.builtin.command:
+        argv: "{{ awx_cluster + ['get', 'storageclass', '--no-headers'] }}"
+      become: true
+      register: __awx_classes
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: "Look at the free space"
+      ansible.builtin.command:
+        argv: ["df", "--output=avail", "--block-size=1G", "{{ awx_images_folder }}"]
+      become: true
+      register: __awx_disk
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    # Any answer will do, also "sign in first".
+    - name: "Look whether the servers with the images and manifests answer"
+      ansible.builtin.uri:
+        url: "{{ item }}"
+        status_code: [200, 301, 302, 401, 403, 405]
+        follow_redirects: "none"
+        timeout: 20
+      loop: "{{ awx_reach }}"
+      register: __awx_reached
+      failed_when: false
+      when: __awx_there.stdout | default("") | length == 0
+
+    - name: "Read the secrets AWX was made with"
+      ansible.builtin.command:
+        argv: >-
+          {{ awx_kube + ['get', 'secret', item.name, '--ignore-not-found', '-o', 'jsonpath={.data.' ~ item.key ~
+          '}'] }}
+      become: true
+      loop:
+        - {name: "{{ awx_name }}-secret-key", key: "secret_key", setting: "awx_secret_key"}
+        - {name: "{{ awx_name }}-postgres-configuration", key: "password", setting: "awx_database_password"}
+      loop_control:
+        label: "{{ item.setting }}"
+      register: __awx_kept
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: "Put together what is in the way"
+      ansible.builtin.set_fact:
+        __awx_problems: >-
+          {{ __awx_problems
+             + ((lookup('ansible.builtin.template', 'problems_machine.j2') | default('', true)).splitlines()
+                | map('trim') | select | list) }}
+      vars:
+        __awx_node_list: >-
+          {{ (__awx_nodes.stdout | from_json)['items']
+             if __awx_nodes.rc | default(1) == 0 and __awx_nodes.stdout | default('') is match('[{]') else [] }}
+
+    - name: "Stop with the whole list"
+      ansible.builtin.assert:
+        that: "__awx_problems | length == 0"
+        fail_msg: >-
+          {{ [(__awx_problems | length) ~ ' thing(s) to settle before AWX; nothing was changed:'] + __awx_problems
+          }}
+        success_msg: "Nothing in the way of AWX."

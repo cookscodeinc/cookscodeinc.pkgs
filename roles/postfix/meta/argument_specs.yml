@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Manage postfix."
+    author: "Jared W. Cook"
+    options:
+      postfix_state:
+        type: "str"
+        default: "present"
+        description: "Lifecycle state."
+        choices: ["present", "absent", "teardown"]
+      postfix_hostname:
+        type: "str"
+        default: "mail.example.invalid"
+        description: "Fully qualified mail host name."
+      postfix_domain:
+        type: "str"
+        default: "example.invalid"
+        description: "Virtual mailbox domain."
+      postfix_listen:
+        type: "str"
+        default: "loopback-only"
+        description: "SMTP listener scope: loopback-only or explicit private IPv4 address."
+      postfix_mailboxes:
+        type: "list"
+        elements: "str"
+        default: []
+        description: "Explicit virtual mailbox addresses."
+      postfix_aliases:
+        type: "dict"
+        default: {}
+        description: "Local alias to existing virtual mailbox address mapping."

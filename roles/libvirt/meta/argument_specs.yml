@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+argument_specs:
+  main:
+    short_description: "Install system packages for Libvirt virtualization."
+    options:
+      libvirt_state:
+        type: "str"
+        description: "`present` installs the packages; `absent` and `teardown` uninstall Libvirt, leave QEMU and
+          the other dependencies installed and stop while guests are defined."
+        choices: ["present", "absent", "teardown"]
+        default: "present"
+      libvirt_debug:
+        type: "bool"
+        description: "Display non-sensitive package installation details."
+        default: false
+      libvirt_offline:
+        type: "bool"
+        default: false
+        description: "Install the exact authenticated offline bundle in an explicitly identified guest."
+      libvirt_offline_bundle_dir:
+        type: "str"
+        default: ""
+        description: "Controller path to the verified offline APT bundle."
+      libvirt_offline_baseline:
+        type: "str"
+        default: ""
+        description: "Controller path to the authenticated baseline package status."
+      libvirt_offline_manifest_sha256:
+        type: "str"
+        default: ""
+        description: "Independently trusted SHA-256 of the bundle manifest."
+      libvirt_offline_guest_uuid:
+        type: "str"
+        default: ""
+        description: "Expected DMI product UUID of the dedicated KVM guest."
+      libvirt_offline_auto_prepare:
+        type: "bool"
+        default: false
+        description: "Resolve authenticated offline packages on the controller from a reviewed baseline."
+      libvirt_offline_workspace:
+        type: "str"
+        default: ""
+        description: "Private existing mode 0700 controller directory for authenticated bundle preparation."
+      libvirt_offline_baseline_sha256:
+        type: "str"
+        default: ""
+        description: "Independently verified SHA-256 of the controller baseline package status."
+      libvirt_image_inspection:
+        type: "bool"
+        default: false
+        description: "Install read-only cloud image inspection tools on the connected controller only."

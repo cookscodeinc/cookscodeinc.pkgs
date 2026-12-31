@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Thunderbird keeps no system-wide data or service of its own (Mozilla's package has no conffiles), so
+# teardown removes exactly what absent removes. Per-user profiles (~/.thunderbird) are never touched: they
+# belong to each user.
+- name: Ensure Thunderbird, Mozilla's repository, its key and the role's APT files are removed
+  ansible.builtin.include_tasks: uninstall.yml

@@ -1,0 +1,12 @@
+---
+minor_changes:
+  - >-
+    tailscale - joins a self-hosted control server (``tailscale_login_server``, e.g. Headscale) and only when the
+    machine is not on the tailnet yet; the key goes through a root-only file instead of the command line. Settings on a
+    joined machine are applied with ``tailscale set`` only when they differ, so a re-run changes nothing. New entry
+    point ``status`` (``tailscale_joined``) so a caller makes a single-use join key only when needed; new
+    ``tailscale_accept_routes``.
+bugfixes:
+  - >-
+    tailscale - ``tailscale_no_logs`` now sets the daemon flag ``--no-logs-no-support`` (``tailscale up`` has no
+    ``--no-logs``); the install script is downloaded and run as root.

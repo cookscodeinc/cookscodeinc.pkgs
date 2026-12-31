@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+mutt_pkg_names:
+  - mutt
+
+# Other software uses these too: uninstall and teardown leave them installed.
+mutt_dep_pkg_names:
+  - libsasl2-modules

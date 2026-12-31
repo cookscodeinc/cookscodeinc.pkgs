@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: Copyright © 2026, Jared W. Cook
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# The name servers of this run take turns when they load their new files (configure/turn.yml), the primary first. Each
+# one signs on before its first check: when it fails there, the ones after it are left alone too.
+- name: Take part in the turns
+  ansible.builtin.set_fact:
+    __bind9_came_through: false
+    __bind9_after_the_primary: "{{ not (bind9_is_primary | bool) }}"
+  when: bind9_state | default('present') == 'present'
+
+- name: Gather target host package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Load Bind9 OS-specific variables
+  ansible.builtin.include_vars: "{{ item }}"
+  with_first_found:
+    - "{{ ansible_facts['os_family'] | lower }}.yml"
+
+- name: Run the bind9 preflight checks
+  ansible.builtin.include_tasks: preflight/main.yml
+
+- name: Bind9 Install
+  ansible.builtin.include_tasks: install.yml
+  when: bind9_state | default('present') == 'present'
+
+- name: Bind9 Uninstall
+  ansible.builtin.include_tasks: uninstall.yml
+  when:
+    - bind9_state | default('present') == 'absent'
+    - ansible_facts.packages is defined
+    - bind9_pkg_names[0] in ansible_facts.packages
+
+- name: Teardown Bind9
+  ansible.builtin.include_tasks: teardown.yml
+  when: bind9_state | default('present') == 'teardown'
